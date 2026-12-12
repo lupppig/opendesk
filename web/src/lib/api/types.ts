@@ -72,6 +72,8 @@ export type WorkspaceSettings = {
   collab_ticket_reply_to?: "address" | "mailbox";
   /** Which messages agents may delete: none, their own internal notes, or any agent's notes and replies. Admins may delete any. Default "own". */
   message_delete?: "off" | "own" | "all";
+  /** Statuses a person or an API key can set only with a note saying why: pending, on_hold, solved, closed. Default none; automations, merges and system jobs are not held to it. */
+  note_required_statuses?: ("pending" | "on_hold" | "solved" | "closed")[];
   /** The composer shows "Send and solve" (or close, when solved is labelled Closed) as a button next to Send, not only in its menu. Default false. */
   send_and_finish_button?: boolean;
   /** Heartbeats count toward each member's online time, shown in the agents report. Default true; false records and shows none. */
@@ -2379,6 +2381,8 @@ export type TicketPatch = {
   mailbox_id?: string;
   brand_id?: string;
   snoozed_until?: string | null;
+  /** Plain text: why the status changes, added as an internal note when it does. Needed for the statuses in settings.note_required_statuses (422 note_required). */
+  note?: string;
   spam?: boolean;
   /** Replaces the tags, by name. */
   tags?: string[];

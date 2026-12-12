@@ -12,7 +12,8 @@ import { markHidden } from "@/lib/realtime/store";
 import { useSession } from "@/lib/session";
 import { toast } from "@/components/ui/toast";
 import { isApiError } from "@/lib/api/client";
-import { focusField, isUnknownLabel, requiredFieldKeys } from "./fields";
+import { focusField, isUnknownLabel, requiredFieldKeys, useDisplay } from "./fields";
+import { StatusNoteCancelled, useAskStatusNote } from "./StatusNote";
 import { replyAddressAfterMove } from "./teams";
 
 /** In a private team this person is not on (and not assigned to them): out of their view. */
@@ -109,16 +110,26 @@ export function applyPatch(qc: QueryClient, t: Ticket, p: TicketPatch): Ticket {
 export function useUpdateTicket() {
   const qc = useQueryClient();
   const me = useSession((s) => s.user?.id ?? "");
-  return useMutation({
-    mutationFn: ({ id, patch }: { id: string; patch: TicketPatch; quiet?: boolean }) => api.tickets.update(id, patch),
+  const display = useDisplay();
+  const askNote = useAskStatusNote();
+  const mutation = useMutation({
+    mutationFn: async ({ id, patch }: { id: string; patch: TicketPatch; quiet?: boolean }) => {
+      const status = display.noteFor(patch, cachedTicket(qc, id)?.status);
+      if (!status) return api.tickets.update(id, patch);
+      const note = await askNote(status);
+      if (note === null) throw new StatusNoteCancelled();
+      return api.tickets.update(id, { ...patch, note });
+    },
     onMutate: async ({ id, patch }) => {
       await qc.cancelQueries({ queryKey: qk.ticket(id) });
       const prev = cachedTicket(qc, id);
-      if (prev) patchTicketEverywhere(qc, applyPatch(qc, prev, patch), me);
+      // Asking for a note first: the change shows once it is made.
+      if (prev && !display.noteFor(patch, prev.status)) patchTicketEverywhere(qc, applyPatch(qc, prev, patch), me);
       return { prev };
     },
     onError: (e, _v, ctx) => {
       if (ctx?.prev) patchTicketEverywhere(qc, ctx.prev, me);
+      if (e instanceof StatusNoteCancelled) return;
       // Solving with an empty required field: open that field instead of a bare error.
       const missing = requiredFieldKeys(e);
       if (missing.length) {
@@ -143,20 +154,39 @@ export function useUpdateTicket() {
     },
     onSettled: () => void qc.invalidateQueries({ queryKey: qk.counts }),
   });
+  /** Runs `after` with the change: at once, or when it was made when a note is asked for first (and not at all if the person backs out). */
+  const mutateThen = (vars: { id: string; patch: TicketPatch }, after: () => void) => {
+    if (display.noteFor(vars.patch, cachedTicket(qc, vars.id)?.status)) mutation.mutate(vars, { onSuccess: after });
+    else {
+      mutation.mutate(vars);
+      after();
+    }
+  };
+  return { ...mutation, mutateThen };
 }
 
 export function useBulkUpdate() {
   const qc = useQueryClient();
   const me = useSession((s) => s.user?.id ?? "");
+  const display = useDisplay();
+  const askNote = useAskStatusNote();
   return useMutation({
-    mutationFn: (b: ({ ids: string[] } | { query: TicketBulkQuery }) & { patch?: TicketPatch; delete?: true }) => api.tickets.bulk(b),
+    mutationFn: async (b: ({ ids: string[] } | { query: TicketBulkQuery }) & { patch?: TicketPatch; delete?: true }) => {
+      const status = b.patch && display.noteFor(b.patch);
+      if (!b.patch || !status) return api.tickets.bulk(b);
+      const note = await askNote(status, "ids" in b ? b.ids.length : undefined);
+      if (note === null) throw new StatusNoteCancelled();
+      return api.tickets.bulk({ ...b, patch: { ...b.patch, note } });
+    },
     onMutate: (b) => {
       const ids = "ids" in b ? b.ids : [];
       const { patch, delete: del } = b;
       const prev = ids.map((id) => cachedTicket(qc, id)).filter((t): t is Ticket => !!t);
+      // Asking for a note first: the changes show once they are made.
+      const asking = !!patch && !!display.noteFor(patch);
       for (const t of prev) {
         if (del) removeTicketEverywhere(qc, t.id);
-        else if (patch) {
+        else if (patch && !asking) {
           // Bulk tags add to the existing set (see contracts); single edits replace.
           const p = patch.tags ? { ...patch, add_tags: [...(patch.add_tags ?? []), ...patch.tags], tags: undefined } : patch;
           patchTicketEverywhere(qc, applyPatch(qc, t, p), me);
@@ -169,6 +199,7 @@ export function useBulkUpdate() {
     },
     onError: (e, _v, ctx) => {
       ctx?.prev.forEach((t) => patchTicketEverywhere(qc, t, me));
+      if (e instanceof StatusNoteCancelled) return;
       if (isUnknownLabel(e)) return void toast.error(isApiError(e) && e.detail ? e.detail : "Only admins can create labels. Pick an existing one.");
       const missing = requiredFieldKeys(e);
       if (missing.length) return void toast.error(isApiError(e) && e.detail ? e.detail : "Some tickets have required fields to fill in before solving");

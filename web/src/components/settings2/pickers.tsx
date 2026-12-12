@@ -241,6 +241,7 @@ export function MultiPick({
   disabled,
   className,
   size,
+  valueIcons = true,
 }: {
   items: PickerItem[];
   values: string[];
@@ -252,6 +253,8 @@ export function MultiPick({
   disabled?: boolean;
   className?: string;
   size?: PickSize;
+  /** Draw the chosen rows' icons in the trigger; off keeps them to the list. */
+  valueIcons?: boolean;
 }) {
   useTranslation("settingsInbox");
   const chosen = items.filter((i) => values.includes(i.value));
@@ -274,7 +277,7 @@ export function MultiPick({
     </span>
   );
   const trigger = (
-    <ValueButton placeholder={placeholder} icon={chosen.length ? icons : undefined} disabled={disabled} className={className} size={size}>
+    <ValueButton placeholder={placeholder} icon={chosen.length && valueIcons ? icons : undefined} disabled={disabled} className={className} size={size}>
       {summary}
     </ValueButton>
   );

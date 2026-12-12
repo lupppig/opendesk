@@ -18,9 +18,12 @@ import { TextInput } from "@/components/ui/input";
 import { Picker } from "@/components/ui/picker";
 import { Switch } from "@/components/ui/switch";
 import { Segmented } from "@/components/ui/tabs";
+import { StatusIcon } from "@/components/indicators";
+import { MultiPick } from "@/components/settings2/pickers";
 import { UNDO_SEND_CHAT_DEFAULT, UNDO_SEND_CHOICES, UNDO_SEND_DEFAULT } from "@/components/tickets/detail/outbox";
 import { DEFAULT_SNOOZE_PRESETS, sameSnoozePresets, snoozePresets } from "@/components/tickets/detail/snooze";
 import { SnoozePresetsEditor } from "@/components/settings2/SnoozePresetsEditor";
+import { statusLabel } from "@/components/tickets/bits";
 import { finishWords } from "@/components/tickets/fields";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
@@ -36,10 +39,12 @@ import { atLeast, reloadSession, updateWorkspace, useRole, useSession } from "@/
 import { LOCALE_NAMES, matchLocale, SUPPORTED } from "@/i18n";
 import { sameJSON } from "@/lib/sameJSON";
 
+const NOTE_STATUSES = ["pending", "on_hold", "solved", "closed"] as const;
+
 type DisplaySettings = { status_labels?: Overrides<TicketStatus>; priority_labels?: Overrides<Priority>; send_and_finish_button?: boolean; severity_enabled?: boolean };
 type Draft = {
   name: string;
-  settings: Required<Pick<WS, "tickets_enabled" | "mail_enabled" | "pages_enabled" | "timezone" | "help_center_enabled" | "help_center_title" | "csat_enabled" | "gravatar" | "domain_logos" | "undo_send_seconds" | "undo_send_chat_seconds" | "message_delete" | "collab_ticket_replies" | "collab_ticket_reply_to" | "agent_online_time" | "reports_team_members" | "snooze_presets" | "ticket_number_in_subject">> & {
+  settings: Required<Pick<WS, "tickets_enabled" | "mail_enabled" | "pages_enabled" | "timezone" | "help_center_enabled" | "help_center_title" | "csat_enabled" | "gravatar" | "domain_logos" | "undo_send_seconds" | "undo_send_chat_seconds" | "message_delete" | "collab_ticket_replies" | "collab_ticket_reply_to" | "agent_online_time" | "reports_team_members" | "snooze_presets" | "ticket_number_in_subject" | "note_required_statuses">> & {
     brand_color: string;
     locale: string;
     locale_fixed: boolean;
@@ -78,6 +83,7 @@ function toDraft(w: Workspace): Draft {
       agent_online_time: w.settings.agent_online_time ?? true,
       reports_team_members: w.settings.reports_team_members ?? false,
       ticket_number_in_subject: w.settings.ticket_number_in_subject ?? true,
+      note_required_statuses: w.settings.note_required_statuses ?? [],
       snooze_presets: [...snoozePresets(w.settings)],
     },
   };
@@ -331,6 +337,22 @@ export default function WorkspaceSettings() {
           </Row>
           <Row label={t("workspace.subjectNumber")} description={draft.settings.ticket_number_in_subject ? t("workspace.subjectNumberOn") : t("workspace.subjectNumberOff")}>
             <Switch aria-label={t("workspace.subjectNumber")} checked={draft.settings.ticket_number_in_subject} onCheckedChange={(v) => set("ticket_number_in_subject", v)} disabled={!canEdit} />
+          </Row>
+          <Row label={t("workspace.noteRequired")} description={t("workspace.noteRequiredHint")}>
+            <MultiPick
+              items={NOTE_STATUSES.map((status) => ({
+                value: status,
+                label: draft.display.status_labels[status]?.label || statusLabel(status),
+                icon: <StatusIcon status={status} />,
+              }))}
+              valueIcons={false}
+              values={draft.settings.note_required_statuses}
+              onChange={(v) => set("note_required_statuses", NOTE_STATUSES.filter((status) => v.includes(status)))}
+              placeholder={t("workspace.noteRequiredNone")}
+              searchPlaceholder={t("workspace.noteRequiredSearch")}
+              disabled={!canEdit}
+              className="w-[220px]"
+            />
           </Row>
           <Row label={t("workspace.undoSend")} description={t("workspace.undoSendHint")}>
             <Segmented

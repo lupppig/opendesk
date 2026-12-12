@@ -450,7 +450,7 @@ func PostMessage(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Principal
 		return domain.Message{}, err
 	}
 	if b.Status != nil {
-		if _, err := applyPatch(ctx, tx, d, wid, tid, actor, Patch{Status: b.Status}, applyOpts{Enqueue: true, RequireFields: true}); err != nil {
+		if _, err := applyPatch(ctx, tx, d, wid, tid, actor, Patch{Status: b.Status}, applyOpts{Enqueue: true, RequireFields: true, Explained: true}); err != nil {
 			return domain.Message{}, err
 		}
 	}
@@ -640,7 +640,7 @@ func postInbound(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Principal
 		return domain.Message{}, err
 	}
 	if b.Status != nil {
-		if _, err := applyPatch(ctx, tx, d, wid, tid, actorOf(p), Patch{Status: b.Status}, applyOpts{Enqueue: true, RequireFields: true}); err != nil {
+		if _, err := applyPatch(ctx, tx, d, wid, tid, actorOf(p), Patch{Status: b.Status}, applyOpts{Enqueue: true, RequireFields: true, Explained: true}); err != nil {
 			return domain.Message{}, err
 		}
 	}

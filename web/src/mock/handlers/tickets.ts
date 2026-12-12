@@ -70,6 +70,30 @@ function ticket(ctx: Ctx): Ticket {
   return t;
 }
 
+/** The status a person's patch moves the ticket to: snoozing without a status puts it on hold, as the API does. */
+function statusAfter(t: Ticket, p: TicketPatch): TicketStatus | undefined {
+  const to = p.status ?? (p.snoozed_until ? "on_hold" : undefined);
+  return to && to !== t.status ? to : undefined;
+}
+
+/** A change of status the workspace wants explained must come with a note (settings.note_required_statuses). */
+function checkNote(ws: WsData, t: Ticket, p: TicketPatch) {
+  const to = statusAfter(t, p);
+  if (to && !p.note && (ws.workspace.settings.note_required_statuses ?? []).some((x) => x === to)) {
+    throw new HttpError(422, "note_required", `Say why in a note: this workspace asks for one when a ticket is set to ${to.replace("_", " ")}.`);
+  }
+}
+
+/** The note that explains a status change, added once the change is made. */
+function addStatusNote(ws: WsData, t: Ticket, p: TicketPatch, changes: string[]) {
+  if (!p.note || !changes.includes("status")) return;
+  const html = p.note
+    .split(/\n{2,}/)
+    .map((para) => `<p>${escapeHtml(para.trim()).replace(/\n/g, "<br>")}</p>`)
+    .join("");
+  addMessage(ws, t, { kind: "note", direction: "outbound", html, user: userRef(db.meId) }, { actor: userRef(db.meId) });
+}
+
 /** Team, brand and reply address checks for a patch (contracts/teams.md). */
 function checkPatch(ws: WsData, t: Ticket, p: TicketPatch) {
   if (p.alias && ws.tickets.some((x) => x.id !== t.id && x.alias?.toLowerCase() === p.alias?.toLowerCase())) {
@@ -138,6 +162,7 @@ function readPatch(body: Record<string, unknown>): TicketPatch {
   if (typeof body.mailbox_id === "string") p.mailbox_id = body.mailbox_id;
   if (typeof body.brand_id === "string") p.brand_id = body.brand_id;
   if ("snoozed_until" in body) p.snoozed_until = typeof body.snoozed_until === "string" ? body.snoozed_until : null;
+  if (typeof body.note === "string") p.note = body.note.trim();
   if (typeof body.spam === "boolean") p.spam = body.spam;
   const tags = strArr(body.tags);
   if (tags) p.tags = tags;
@@ -411,8 +436,10 @@ export function registerTickets() {
     const t = ticket(ctx);
     const p = readPatch(ctx.body);
     checkPatch(ctx.ws, t, p);
+    checkNote(ctx.ws, t, p);
     const from = t.team_id;
-    applyPatch(ctx.ws, t, p, userRef(db.meId), true, personOpts(ctx.ws));
+    const { changes } = applyPatch(ctx.ws, t, p, userRef(db.meId), true, personOpts(ctx.ws));
+    addStatusNote(ctx.ws, t, p, changes);
     hideIfPrivate(ctx.ws, t, from);
     return t;
   });
@@ -494,8 +521,10 @@ export function registerTickets() {
         deleted++;
       } else if (p) {
         checkPatch(ctx.ws, t, p);
+        checkNote(ctx.ws, t, p);
         const from = t.team_id;
-        applyPatch(ctx.ws, t, p, userRef(db.meId), true, personOpts(ctx.ws));
+        const { changes } = applyPatch(ctx.ws, t, p, userRef(db.meId), true, personOpts(ctx.ws));
+        addStatusNote(ctx.ws, t, p, changes);
         hideIfPrivate(ctx.ws, t, from);
         updated++;
       }

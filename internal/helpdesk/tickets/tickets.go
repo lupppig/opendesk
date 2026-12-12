@@ -243,11 +243,12 @@ type ticketPatchBody struct {
 	RemoveTags   []string       `json:"remove_tags,omitempty" maxItems:"50" doc:"Removes these labels, by name"`
 	Custom       map[string]any `json:"custom,omitempty" doc:"Merged into custom; null values remove keys"`
 	Fields       map[string]any `json:"fields,omitempty" doc:"Custom field values by key, merged; null clears a field"`
+	Note         string         `json:"note,omitempty" maxLength:"10000" doc:"Plain text: why the status changes, added as an internal note when it does. Needed when the workspace asks for one for that status (settings.note_required_statuses, 422 note_required)"`
 }
 
 func (b ticketPatchBody) toPatch() (Patch, error) {
 	p := Patch{Subject: b.Subject, Alias: b.Alias, Status: b.Status, Priority: b.Priority, Severity: b.Severity, Spam: b.Spam, Tags: b.Tags, AddTags: b.AddTags,
-		RemoveTags: b.RemoveTags, Custom: b.Custom, Fields: b.Fields, Snooze: b.SnoozedUntil}
+		RemoveTags: b.RemoveTags, Custom: b.Custom, Fields: b.Fields, Snooze: b.SnoozedUntil, Note: b.Note}
 	var err error
 	if p.Contact, err = optID(b.ContactID, "contact_id"); err != nil {
 		return p, err
@@ -488,7 +489,7 @@ func registerTickets(d *deps.Deps, api huma.API) {
 				if err := patch.checkCaller(ctx, tx, p, id); err != nil {
 					return err
 				}
-				if _, err := applyPatch(ctx, tx, d, p.WorkspaceID, id, actorOf(p), patch, applyOpts{Enqueue: true, RequireFields: true}); err != nil {
+				if _, err := patchWithNote(ctx, tx, d, p, id, patch, applyOpts{Enqueue: true, RequireFields: true}); err != nil {
 					return err
 				}
 				t, err = domain.LoadTicket(ctx, tx, p.WorkspaceID, id)
@@ -611,7 +612,7 @@ func registerTickets(d *deps.Deps, api huma.API) {
 					if err := patch.checkCaller(ctx, tx, p, id); err != nil {
 						return err
 					}
-					changes, err := applyPatch(ctx, tx, d, p.WorkspaceID, id, actorOf(p), patch, applyOpts{Enqueue: true, RequireFields: true})
+					changes, err := patchWithNote(ctx, tx, d, p, id, patch, applyOpts{Enqueue: true, RequireFields: true})
 					if err != nil {
 						return err
 					}

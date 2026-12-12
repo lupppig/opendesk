@@ -65,6 +65,9 @@ type Patch struct {
 	Fields     map[string]any // custom field values, merged; null clears
 	// CreateLabels lets AddTags/Tags create missing labels (settings.label_creation).
 	CreateLabels bool
+	// Note says why the status changes (plain text): added as an internal note when it does, and
+	// what settings.note_required_statuses asks for.
+	Note string
 }
 
 func (p Patch) empty() bool {
@@ -140,6 +143,9 @@ type applyOpts struct {
 	// RequireFields refuses solving or closing while a required_on_solve field is empty
 	// (people and API keys; automations, merges and system jobs are not held back).
 	RequireFields bool
+	// Explained is a change that comes with a message of its own (a reply or note carrying the
+	// status), which is the note settings.note_required_statuses asks for.
+	Explained bool
 	// Lenient skips unknown or not applicable labels and archived or removed fields
 	// instead of refusing (automations).
 	Lenient bool
@@ -205,6 +211,15 @@ func applyPatch(ctx context.Context, tx pgx.Tx, d *deps.Deps, wid, tid uuid.UUID
 			return nil, httpx.Validation("status must be one of " + strings.Join(domain.Statuses, ", "))
 		}
 		if *p.Status != cur.Status {
+			if o.RequireFields && !o.Explained && strings.TrimSpace(p.Note) == "" {
+				need, err := domain.NoteRequiredFor(ctx, tx, wid, *p.Status)
+				if err != nil {
+					return nil, err
+				}
+				if need {
+					return nil, httpx.E(422, "note_required", "Say why in a note: this workspace asks for one when a ticket is set to "+strings.ReplaceAll(*p.Status, "_", " ")+".")
+				}
+			}
 			next.Status = *p.Status
 			changes = append(changes, "status")
 			acts = append(acts, act{"status_changed", map[string]any{"from": cur.Status, "to": *p.Status}})
@@ -603,8 +618,22 @@ func ApplyPatch(ctx context.Context, tx pgx.Tx, d *deps.Deps, principal *auth.Pr
 	if err := patch.checkCaller(ctx, tx, principal, tid); err != nil {
 		return nil, err
 	}
-	return applyPatch(ctx, tx, d, principal.WorkspaceID, tid, actorOf(principal), patch,
-		applyOpts{Enqueue: true, RequireFields: true})
+	return patchWithNote(ctx, tx, d, principal, tid, patch, applyOpts{Enqueue: true, RequireFields: true})
+}
+
+// patchWithNote applies patch for a person or an API key and, when it changed the status and
+// came with a note, adds the note (an internal note, by the caller) after it.
+func patchWithNote(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Principal, tid uuid.UUID, patch Patch, o applyOpts) ([]string, error) {
+	changes, err := applyPatch(ctx, tx, d, p.WorkspaceID, tid, actorOf(p), patch, o)
+	if err != nil {
+		return nil, err
+	}
+	if note := strings.TrimSpace(patch.Note); note != "" && slices.Contains(changes, "status") {
+		if _, err := PostMessage(ctx, tx, d, p, tid, MessageInput{Kind: "note", BodyHTML: hd.TextToHTML(note)}); err != nil {
+			return nil, err
+		}
+	}
+	return changes, nil
 }
 
 // ApplyPageFields sets the ticket fields a visitor's page sent with a chat message, already

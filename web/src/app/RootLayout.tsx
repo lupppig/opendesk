@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Outlet, useMatches, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { StatusNoteProvider } from "@/components/tickets/StatusNote";
 import { ConfirmProvider } from "@/components/ui/confirm";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -56,7 +57,9 @@ export function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider delayDuration={200} skipDelayDuration={300}>
         <ConfirmProvider>
-          <Outlet />
+          <StatusNoteProvider>
+            <Outlet />
+          </StatusNoteProvider>
           <Toaster />
         </ConfirmProvider>
       </TooltipProvider>

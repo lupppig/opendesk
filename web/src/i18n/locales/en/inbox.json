@@ -116,6 +116,15 @@
     "reopen": "Reopen ticket",
     "team": "Move to team"
   },
+  "statusNote": {
+    "title": "Why set this ticket to {{status}}?",
+    "description_one": "Saved as an internal note on the ticket.",
+    "description_other": "Saved as an internal note on each of the {{count}} tickets.",
+    "label": "Note",
+    "placeholder": "Say why in a few words",
+    "cancel": "Cancel",
+    "submit": "Set to {{status}}"
+  },
   "toast": {
     "solved": "Solved #{{number}}",
     "reopened": "Reopened #{{number}}",

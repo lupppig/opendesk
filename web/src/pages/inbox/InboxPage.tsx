@@ -375,10 +375,11 @@ export default function InboxPage() {
       setTimeout(() => focusField(missing[0].key), 400);
       return;
     }
-    update.mutate({ id: t.id, patch: { status: done ? "open" : display.finish } });
-    toast.success(
-      done ? tr("toast.reopened", { number: t.number }) : display.finishWords.toast(t.number),
-      done ? undefined : { action: { label: tr("toast.undo"), onClick: () => update.mutate({ id: t.id, patch: { status: t.status } }) } },
+    update.mutateThen({ id: t.id, patch: { status: done ? "open" : display.finish } }, () =>
+      toast.success(
+        done ? tr("toast.reopened", { number: t.number }) : display.finishWords.toast(t.number),
+        done ? undefined : { action: { label: tr("toast.undo"), onClick: () => update.mutate({ id: t.id, patch: { status: t.status } }) } },
+      ),
     );
   }
   const quick = useCallback(
@@ -395,10 +396,11 @@ export default function InboxPage() {
         });
       } else if (a === "snooze") {
         const at = snoozeAt(SNOOZE_TOMORROW);
-        update.mutate({ id: t.id, patch: { snoozed_until: at.toISOString() } });
-        toast.success(tr("quick.snoozed", { number: t.number }), {
-          action: { label: tr("toast.undo"), onClick: () => update.mutate({ id: t.id, patch: { snoozed_until: t.snoozed_until } }) },
-        });
+        update.mutateThen({ id: t.id, patch: { snoozed_until: at.toISOString() } }, () =>
+          toast.success(tr("quick.snoozed", { number: t.number }), {
+            action: { label: tr("toast.undo"), onClick: () => update.mutate({ id: t.id, patch: { snoozed_until: t.snoozed_until } }) },
+          }),
+        );
       }
     },
     [canEdit, me, tickets, update, tr], // eslint-disable-line react-hooks/exhaustive-deps

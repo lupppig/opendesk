@@ -228,15 +228,16 @@ export default function TicketDetail({
       toast.error(tr("fields.fill", { name: missing.map((f) => f.name).join(", ") }));
       return;
     }
-    update.mutate({ id: t.id, patch: { status: solved ? "open" : display.finish } });
-    toast.success(
-      solved ? tr("toast.reopened", { number: t.number }) : finish.toast(t.number),
-      solved ? undefined : { action: { label: tr("toast.undo"), onClick: () => update.mutate({ id: t.id, patch: { status: t.status } }) } },
-    );
-    if (solved) return;
-    // A short check burst on the button, then on to the next ticket.
-    setBurst((n) => n + 1);
-    if (onNext) setTimeout(onNext, reduced ? 0 : 520);
+    update.mutateThen({ id: t.id, patch: { status: solved ? "open" : display.finish } }, () => {
+      toast.success(
+        solved ? tr("toast.reopened", { number: t.number }) : finish.toast(t.number),
+        solved ? undefined : { action: { label: tr("toast.undo"), onClick: () => update.mutate({ id: t.id, patch: { status: t.status } }) } },
+      );
+      if (solved) return;
+      // A short check burst on the button, then on to the next ticket.
+      setBurst((n) => n + 1);
+      if (onNext) setTimeout(onNext, reduced ? 0 : 520);
+    });
   };
   // A finish the server will refuse for an empty required field: the reply fails here, in view.
   const refused = (status: TicketStatus) => !!t && (status === "solved" || status === "closed") && missingForSolve(ticketFields, t).length > 0;
@@ -420,11 +421,12 @@ export default function TicketDetail({
             <SnoozeMenu
               open={snoozeOpen}
               onOpenChange={setSnoozeOpen}
-              onSnooze={(at) => {
-                update.mutate({ id: t.id, patch: { snoozed_until: at.toISOString(), status: "on_hold" } });
-                toast.success(tr("toast.snoozed"));
-                if (onNext) onNext();
-              }}
+              onSnooze={(at) =>
+                update.mutateThen({ id: t.id, patch: { snoozed_until: at.toISOString(), status: "on_hold" } }, () => {
+                  toast.success(tr("toast.snoozed"));
+                  if (onNext) onNext();
+                })
+              }
             />
               </>
             )}
