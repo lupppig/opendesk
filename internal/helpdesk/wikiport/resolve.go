@@ -160,6 +160,14 @@ func (d *doc) fixLink(n *html.Node) *html.Node {
 		}
 		n.Attr = []html.Attribute{{Key: "href", Val: href}}
 		return n
+	case d.imp.pageLinks && pagePath.MatchString(href):
+		m := pagePath.FindStringSubmatch(href)
+		n.Attr = []html.Attribute{{Key: "data-type", Val: "page"}, {Key: "data-id", Val: strings.ToLower(m[1])}}
+		if m[2] != "" {
+			n.Attr = append(n.Attr, html.Attribute{Key: "data-block", Val: strings.ToLower(m[2])})
+		}
+		n.Attr = append(n.Attr, html.Attribute{Key: "href", Val: strings.ToLower(href)})
+		return n
 	case strings.HasPrefix(href, "/wiki/") || strings.HasPrefix(href, "/v1/attachments/"):
 		if d.knownRef(refIn(href)) {
 			n.Attr = []html.Attribute{{Key: "href", Val: href}}

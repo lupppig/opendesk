@@ -858,7 +858,7 @@ drops it. Nothing is saved until they do. The app offers it as "Ask Ollie" over 
   the pages it used (`Ref.kind: "wiki_page"`). The page context carries `wiki_page_id` on a wiki
   page. Writing goes through `api_change` and its approval, like other settings.
 - **MCP** (`contracts/agent.md` "opendesk MCP server"): `search_wiki`, `get_wiki_page`
-  (`wiki:read`), `create_wiki_page`, `update_wiki_page` (`wiki:write`; markdown bodies).
+  (`wiki:read`), `create_wiki_page`, `update_wiki_page` (`wiki:write`; markdown bodies, read by the importer's parser (`wikiport.PageBody`): headings, tables, rules, line breaks, task lists, callouts and code blocks keep their shape, a link to a page is `[text](/wiki/<id>)` (`#<block id>` for a block) in both directions, an update gives each block the id it had (`wikiport.KeepBlockIDs`, so links to a heading keep working), and `get_wiki_page`'s text written back changes nothing). The three tools also take `format: "html"`: the body is then the editor's html, every block of this chapter, sanitized when saved like any other, and `get_wiki_page` answers `html` instead of `text`; Markdown cannot hold colours, columns, toggle headings, a table of contents, synced blocks, buttons, mentions or dates.
 - Never the widget agent, the email agent, suggested replies or anything a customer sees.
 - An admin writing an agent procedure may copy a page's text into its instructions once
   (`contracts/agent.md` "Procedures"). The copy is the procedure's own text from then on: nothing stays

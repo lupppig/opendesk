@@ -155,3 +155,16 @@ func TestNewBlocks(t *testing.T) {
 		}
 	}
 }
+
+func TestMarkdownKeepsLinksToPagesAsPaths(t *testing.T) {
+	const body = `<p>See <a data-type="page" data-id="11111111-1111-4111-8111-111111111111" href="/wiki/11111111-1111-4111-8111-111111111111">Escalation</a> and ` +
+		`<a data-type="page" data-id="11111111-1111-4111-8111-111111111111" data-block="22222222-2222-4222-8222-222222222222" href="/wiki/11111111-1111-4111-8111-111111111111#22222222-2222-4222-8222-222222222222">its steps</a>.</p>`
+	got := Markdown(body, MarkdownOptions{PagePaths: true})
+	want := "See [Escalation](/wiki/11111111-1111-4111-8111-111111111111) and [its steps](/wiki/11111111-1111-4111-8111-111111111111#22222222-2222-4222-8222-222222222222).\n"
+	if got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	if plain := Markdown(body, MarkdownOptions{}); plain != "See Escalation and its steps.\n" {
+		t.Fatalf("without the option a link keeps only its text: %q", plain)
+	}
+}

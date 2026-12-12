@@ -13,6 +13,9 @@ type MarkdownOptions struct {
 	// PageLink is the Markdown for a link to the page with this id ("[[Title]]" in an
 	// Obsidian vault, "[Title](Title.md)" elsewhere); ok false keeps only the link's text.
 	PageLink func(id string) (md string, ok bool)
+	// PagePaths writes a link PageLink leaves out as [text](/wiki/<id>), with #<block id> when it
+	// names a block, instead of keeping only its text: the form wikiport.PageBody reads back.
+	PagePaths bool
 }
 
 // Markdown is the page body as Markdown with Obsidian's extensions where Markdown has
@@ -362,6 +365,15 @@ func (m mdWriter) inline(n *html.Node) string {
 	case "page":
 		if s, ok := m.page(attr(n, "data-id")); ok {
 			return s
+		}
+		if id := attr(n, "data-id"); m.opt.PagePaths && id != "" {
+			dest := "/wiki/" + id
+			if block := attr(n, "data-block"); block != "" {
+				dest += "#" + block
+			}
+			if label := strings.TrimSpace(m.inlines(n)); label != "" {
+				return "[" + label + "](" + dest + ")"
+			}
 		}
 		return m.inlines(n)
 	case "a":

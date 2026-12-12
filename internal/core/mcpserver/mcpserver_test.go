@@ -689,6 +689,102 @@ func TestWikiTools(t *testing.T) {
 	}
 }
 
+func TestWikiToolsKeepTheFormattingOfAPage(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(e.APIKey(e.WS, auth.ScopeWikiRead, auth.ScopeWikiWrite))
+	type out struct {
+		ID      string `json:"id"`
+		Text    string `json:"text"`
+		Version int    `json:"version"`
+	}
+	src := "## Refunds\n\nOver *100 euros* goes to the **lead**.\\\nA second line.\n\n" +
+		"| Plan | Limit |\n| --- | --- |\n| Free | 50 |\n\n---\n\n- [x] done\n- [ ] open\n"
+	var page, got out
+	call(t, s, "create_wiki_page", map[string]any{"title": "Refund policy", "body": src}, &page)
+	call(t, s, "get_wiki_page", map[string]any{"page": page.ID}, &got)
+	for _, want := range []string{"## Refunds", "*100 euros*", "**lead**", "| Plan | Limit |", "---", "- [x] done"} {
+		if !strings.Contains(got.Text, want) {
+			t.Fatalf("after create, the text lacks %q:\n%s", want, got.Text)
+		}
+	}
+	// Reading a page and writing its text back changes nothing.
+	read := got.Text
+	call(t, s, "update_wiki_page", map[string]any{"page": page.ID, "body": read, "version": got.Version}, nil)
+	call(t, s, "get_wiki_page", map[string]any{"page": page.ID}, &got)
+	if got.Text != read {
+		t.Fatalf("a read and write back changed the page:\n--- before\n%s\n--- after\n%s", read, got.Text)
+	}
+}
+
+func TestWikiToolsKeepBlockIDsAndLinksToPages(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(e.APIKey(e.WS, auth.ScopeWikiRead, auth.ScopeWikiWrite))
+	type out struct {
+		ID      string `json:"id"`
+		Text    string `json:"text"`
+		Version int    `json:"version"`
+	}
+	var target, page, got out
+	call(t, s, "create_wiki_page", map[string]any{"title": "Escalation", "body": "Steps."}, &target)
+	call(t, s, "create_wiki_page", map[string]any{"title": "Refunds"}, &page)
+	const heading, para = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	e.Exec(`UPDATE wiki_pages SET body_html = $3 WHERE workspace_id = $1 AND id = $2`, e.WS.ID, page.ID,
+		`<h2 data-block-id="`+heading+`">Steps</h2><p data-block-id="`+para+`">See <a data-type="page" data-id="`+target.ID+`" data-block="`+heading+`" href="/wiki/`+target.ID+`#`+heading+`" rel="nofollow noreferrer">Escalation</a>.</p>`)
+
+	call(t, s, "get_wiki_page", map[string]any{"page": page.ID}, &got)
+	if !strings.Contains(got.Text, "[Escalation](/wiki/"+target.ID+"#"+heading+")") {
+		t.Fatalf("the link to a page is lost when it is read:\n%s", got.Text)
+	}
+	edited := strings.Replace(got.Text, "See", "Also see", 1)
+	call(t, s, "update_wiki_page", map[string]any{"page": page.ID, "body": edited, "version": 1}, nil)
+
+	var body string
+	e.Scalar(`SELECT body_html FROM wiki_pages WHERE workspace_id = $1 AND id = $2`, &body, e.WS.ID, page.ID)
+	for _, want := range []string{
+		`<h2 data-block-id="` + heading + `">Steps</h2>`,
+		`data-block-id="` + para + `"`,
+		`data-type="page"`,
+		`data-id="` + target.ID + `"`,
+		`data-block="` + heading + `"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("after an update the page lacks %s:\n%s", want, body)
+		}
+	}
+}
+
+func TestWikiToolsTakeAndGiveHTMLForEveryBlock(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(e.APIKey(e.WS, auth.ScopeWikiRead, auth.ScopeWikiWrite))
+	type out struct {
+		ID      string `json:"id"`
+		Text    string `json:"text"`
+		HTML    string `json:"html"`
+		Version int    `json:"version"`
+	}
+	const blocks = `<div data-type="toc"></div>` +
+		`<p data-color="red" style="text-align: center">Centered</p>` +
+		`<div data-type="columns"><div data-type="column"><p>a</p></div><div data-type="column"><p>b</p></div></div>` +
+		`<details data-heading="2"><summary>Fold</summary><div data-type="detailsContent"><p>inside</p></div></details>` +
+		`<p><time data-type="date" datetime="2026-12-11">Dec 11</time><script>alert(1)</script></p>`
+	var page, got out
+	call(t, s, "create_wiki_page", map[string]any{"title": "Blocks", "format": "html", "body": blocks}, &page)
+	call(t, s, "get_wiki_page", map[string]any{"page": page.ID, "format": "html"}, &got)
+	for _, want := range []string{`data-type="toc"`, `data-color="red"`, `text-align: center`, `data-type="column"`, `data-heading="2"`, `data-type="date"`} {
+		if !strings.Contains(got.HTML, want) {
+			t.Fatalf("after create the html lacks %s:\n%s", want, got.HTML)
+		}
+	}
+	if strings.Contains(got.HTML, "<script") || got.Text != "" {
+		t.Fatalf("html must be sanitized and the markdown text left out:\n%+v", got)
+	}
+	call(t, s, "update_wiki_page", map[string]any{"page": page.ID, "format": "html", "body": got.HTML + `<p>More</p>`, "version": got.Version}, nil)
+	call(t, s, "get_wiki_page", map[string]any{"page": page.ID, "format": "html"}, &got)
+	if !strings.Contains(got.HTML, `data-type="toc"`) || !strings.Contains(got.HTML, "More") {
+		t.Fatalf("after update:\n%s", got.HTML)
+	}
+}
+
 func TestCustomFieldTools(t *testing.T) {
 	e := newEnv(t)
 	tk := e.ticket("Order missing", "My order never arrived.")

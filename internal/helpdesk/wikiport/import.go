@@ -56,6 +56,7 @@ type importer struct {
 	canvases  map[*file]*jsonCanvas
 	obsidian  bool
 	dataN     int
+	pageLinks bool // /wiki/<id>[#<block id>] links are links to pages, as the editor writes them
 }
 
 // Import reads an upload and answers the pages it holds. uploads are one zip, or page
