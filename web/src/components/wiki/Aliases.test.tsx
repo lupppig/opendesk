@@ -88,6 +88,7 @@ describe("alias chips", () => {
       press(input, "Enter");
     });
     expect(api.wiki.update).toHaveBeenLastCalledWith("p1", { aliases: ["Money back", "Returns"] });
+    await settle();
     expect(chips()).toEqual(["Money back", "Returns"]);
     expect(qc.getQueryData<WikiNode[]>(qk.wikiTree)?.[0].aliases).toEqual(["Money back", "Returns"]);
     expect(host!.querySelector("input")).toBeTruthy();
