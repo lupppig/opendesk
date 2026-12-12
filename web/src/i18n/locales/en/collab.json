@@ -374,6 +374,7 @@
     "close": "Close",
     "noAccount": "Connect a mail account to send mail",
     "fwdTitle": "Forwarded message",
+    "replyQuoteTitle": "Original message",
     "fwdFrom": "From",
     "fwdDate": "Date",
     "fwdSubject": "Subject",

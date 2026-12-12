@@ -340,12 +340,12 @@ func (s *service) compose(ctx context.Context, p *auth.Principal, t target, in c
 	}
 	if orig != nil && in.Mode != ModeForward {
 		parent := email.NormalizeMsgID(orig.MessageID)
-		if parent == "" && orig.MessageID != "" {
-			parent = "<" + strings.Trim(orig.MessageID, "<>") + ">"
-		}
 		msg.InReplyTo = parent
-		refs := email.MsgIDList(strings.Join(orig.Refs, " "))
-		if parent != "" {
+		refs := normalizedReferences(orig.Refs)
+		if prior := email.NormalizeMsgID(orig.InReplyTo); len(refs) == 0 && prior != "" && prior != parent {
+			refs = append(refs, prior)
+		}
+		if parent != "" && !slices.Contains(refs, parent) {
 			refs = append(refs, parent)
 		}
 		if len(refs) > 50 {
@@ -355,15 +355,7 @@ func (s *service) compose(ctx context.Context, p *auth.Principal, t target, in c
 	}
 	if d := in.Draft; d != nil {
 		// A draft saved again answers what it answered (it may name a message opendesk never imported).
-		msg.InReplyTo, msg.References = "", nil
-		if id := bare(d.InReplyTo); id != "" {
-			msg.InReplyTo = "<" + id + ">"
-		}
-		for _, r := range d.Refs {
-			if id := bare(r); id != "" {
-				msg.References = append(msg.References, "<"+id+">")
-			}
-		}
+		msg.InReplyTo, msg.References = email.NormalizeMsgID(d.InReplyTo), normalizedReferences(d.Refs)
 	}
 	raw, err := email.BuildMIME(msg, true)
 	if err != nil {
@@ -371,4 +363,15 @@ func (s *service) compose(ctx context.Context, p *auth.Principal, t target, in c
 	}
 	return &composed{Raw: raw, Recipients: slices.Concat(to, cc, bcc), To: to, Cc: cc, Bcc: bcc, Subject: subject, HTML: body,
 		MessageID: msgID, HasFiles: len(files) > 0, From: from.Email}, nil
+}
+
+// Collab stores References without brackets. Restore the header form when composing MIME.
+func normalizedReferences(ids []string) []string {
+	var refs []string
+	for _, id := range ids {
+		if normalized := email.NormalizeMsgID(id); normalized != "" && !slices.Contains(refs, normalized) {
+			refs = append(refs, normalized)
+		}
+	}
+	return refs
 }

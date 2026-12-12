@@ -374,6 +374,7 @@
     "close": "Fermer",
     "noAccount": "Connectez un compte de messagerie pour envoyer des messages",
     "fwdTitle": "Message transféré",
+    "replyQuoteTitle": "Message d’origine",
     "fwdFrom": "De",
     "fwdDate": "Date",
     "fwdSubject": "Objet",

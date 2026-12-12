@@ -403,6 +403,7 @@
     "close": "Zavřít",
     "noAccount": "Pro odesílání pošty připojte e-mailový účet",
     "fwdTitle": "Přeposlaná zpráva",
+    "replyQuoteTitle": "Původní zpráva",
     "fwdFrom": "Od",
     "fwdDate": "Datum",
     "fwdSubject": "Předmět",

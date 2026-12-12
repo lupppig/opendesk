@@ -55,19 +55,20 @@ func collabTools() []*tool {
 		{
 			Name: "draft_collab_reply", Title: "Draft a mail reply for review", Scopes: scopes, Idempotent: true,
 			Description: "Save a reply to a Collab conversation as a draft in the mail account. Nothing is sent: the draft waits, labelled as yours, " +
-				"for a person to review, edit and send. Replies to the latest message unless message_id names another; recipients follow the " +
+				"for a person to review, edit and send. Replies to the latest incoming message unless message_id names another; recipients follow the " +
 				"message unless to or cc are given. Pass draft_id to revise a draft you saved before (a draft a person has saved since is theirs: " +
-				"save a new one). Write the body in markdown, without a signature or the quoted original.",
+				"save a new one). Write the reply in markdown. The original message is quoted below it unless include_quote is false.",
 			Schema: obj(map[string]any{
-				"conversation": str("The conversation id."),
-				"body":         strN("The reply, in markdown.", 1, maxBodyChars),
-				"reply_all":    map[string]any{"type": "boolean", "description": "Reply to everyone on the message (default only its sender)."},
-				"message_id":   str("The message to answer (an id from get_collab_conversation); default the latest one."),
-				"draft_id":     str("A draft_id you saved before, to revise it."),
-				"claim_token":  str("The claim_token from claim_collab_conversation, when replying to a conversation you claimed; refused once the claim has expired or passed to another holder."),
-				"to":           arr("Recipients instead of the message's.", strN("", 3, 254), 20),
-				"cc":           arr("Copied addresses instead of the message's.", strN("", 3, 254), 20),
-				"note":         strN("An internal note for the reviewer, in markdown, saved with the draft as an AI note (never sent): why it needs a person, what to check.", 1, maxNoteChars),
+				"conversation":  str("The conversation id."),
+				"body":          strN("The reply, in markdown.", 1, maxBodyChars),
+				"reply_all":     map[string]any{"type": "boolean", "description": "Reply to everyone on the message (default only its sender)."},
+				"message_id":    str("The message to answer (an id from get_collab_conversation); defaults to the latest incoming message, or the latest sent message in an outgoing-only conversation."),
+				"draft_id":      str("A draft_id you saved before, to revise it."),
+				"include_quote": map[string]any{"type": "boolean", "default": true, "description": "Include the answered message below the reply, including when revising a draft."},
+				"claim_token":   str("The claim_token from claim_collab_conversation, when replying to a conversation you claimed; refused once the claim has expired or passed to another holder."),
+				"to":            arr("Recipients instead of the message's.", strN("", 3, 254), 20),
+				"cc":            arr("Copied addresses instead of the message's.", strN("", 3, 254), 20),
+				"note":          strN("An internal note for the reviewer, in markdown, saved with the draft as an AI note (never sent): why it needs a person, what to check.", 1, maxNoteChars),
 			}, "conversation", "body"),
 			Run: draftCollabReply,
 		},
@@ -233,10 +234,12 @@ type apiMailMessage struct {
 	Cc          []mailAddress `json:"cc"`
 	ReplyTo     []mailAddress `json:"reply_to"`
 	Subject     string        `json:"subject"`
+	BodyHTML    string        `json:"body_html"`
 	BodyText    string        `json:"body_text"`
 	SentAt      time.Time     `json:"sent_at"`
 	Draft       bool          `json:"draft"`
 	DraftID     *string       `json:"draft_id"`
+	InReplyToID string        `json:"in_reply_to_id"`
 	DraftedByAI *string       `json:"drafted_by_ai"`
 	Outgoing    bool          `json:"outgoing"`
 	Attachments []struct {
@@ -635,6 +638,7 @@ func draftCollabReply(ctx context.Context, c *caller, raw json.RawMessage) (any,
 		ReplyAll     bool     `json:"reply_all"`
 		MessageID    string   `json:"message_id"`
 		DraftID      string   `json:"draft_id"`
+		IncludeQuote *bool    `json:"include_quote"`
 		ClaimToken   string   `json:"claim_token"`
 		To           []string `json:"to"`
 		Cc           []string `json:"cc"`
@@ -663,6 +667,7 @@ func draftCollabReply(ctx context.Context, c *caller, raw json.RawMessage) (any,
 	if err != nil {
 		return nil, err
 	}
+	includeQuote := a.IncludeQuote == nil || *a.IncludeQuote
 	var saved struct {
 		DraftID     *string       `json:"draft_id"`
 		To          []mailAddress `json:"to"`
@@ -683,6 +688,17 @@ func draftCollabReply(ctx context.Context, c *caller, raw json.RawMessage) (any,
 		}
 		if draft == nil {
 			return nil, invalid("draft_id is not a draft of this conversation")
+		}
+		if includeQuote {
+			// A revision replaces the reply text and reuses its own quote. Legacy drafts
+			// without a quote get it from their original parent when it is still visible.
+			quote := savedCollabReplyQuote(draft.BodyHTML)
+			if quote == "" && draft.InReplyToID != "" {
+				if original, err := answered(d, draft.InReplyToID); err == nil {
+					quote = collabReplyQuote(original)
+				}
+			}
+			html += quote
 		}
 		to, cc := emailsOf(draft.To), emailsOf(draft.Cc)
 		if a.To != nil {
@@ -705,6 +721,9 @@ func draftCollabReply(ctx context.Context, c *caller, raw json.RawMessage) (any,
 		orig, err := answered(d, a.MessageID)
 		if err != nil {
 			return nil, err
+		}
+		if includeQuote {
+			html += collabReplyQuote(orig)
 		}
 		to, cc := replyRecipients(d, orig, a.ReplyAll)
 		if a.To != nil {
@@ -746,7 +765,8 @@ func draftCollabReply(ctx context.Context, c *caller, raw json.RawMessage) (any,
 	return out, nil
 }
 
-// answered is the message a reply answers: the one named, else the latest that is not a draft.
+// answered picks the named message, or the latest incoming mail. An outgoing-only
+// conversation can still be followed up by replying to its latest sent message.
 func answered(d *apiMailDetail, rawID string) (*apiMailMessage, error) {
 	if rawID != "" {
 		id, err := idRef(rawID, "message_id")
@@ -760,10 +780,21 @@ func answered(d *apiMailDetail, rawID string) (*apiMailMessage, error) {
 		}
 		return nil, invalid("message_id is not a message of this conversation")
 	}
+	var latestSent *apiMailMessage
 	for i := len(d.Messages) - 1; i >= 0; i-- {
-		if !d.Messages[i].Draft {
-			return &d.Messages[i], nil
+		m := &d.Messages[i]
+		if m.Draft {
+			continue
 		}
+		if !m.Outgoing {
+			return m, nil
+		}
+		if latestSent == nil {
+			latestSent = m
+		}
+	}
+	if latestSent != nil {
+		return latestSent, nil
 	}
 	return nil, invalid("the conversation has no message to reply to")
 }

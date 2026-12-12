@@ -16,6 +16,8 @@ import (
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/google/uuid"
+
+	"github.com/useopendesk/opendesk/internal/email"
 )
 
 // Drafts per provider (contracts/collab.md "Drafts"), and a draft made in Gmail synced
@@ -389,7 +391,8 @@ func testGraphDrafts(t *testing.T, shared bool) {
 	g := newFakeGraph(t)
 	w.s.graphBase = g.srv.URL
 	a := g.account(w, shared, VisibilityPrivate, Audience{})
-	g.add("g1", "c1", "f-inbox", false, testMail{from: "frank@example.com", to: a.Email, subject: "Order", msgID: "o1@example.com", body: "Where?"})
+	g.add("g1", "c1", "f-inbox", false, testMail{from: "frank@example.com", to: a.Email, subject: "Order", msgID: "o1@example.com",
+		inReplyTo: "prior@example.com", body: "Where?"})
 	if err := w.s.syncAccount(w.ctx, a.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -397,13 +400,22 @@ func testGraphDrafts(t *testing.T, shared bool) {
 	srv := w.api(w.agent)
 	var d MailMessage
 	st := doJSON(t, "POST", srv.URL+"/v1/collab/drafts", map[string]any{"account_id": a.ID, "mode": "reply", "message_id": g1.ID,
-		"to": []string{"frank@example.com"}, "bcc": []string{"boss@example.com"}, "subject": "Re: Order", "body_html": "<p>Soon</p>"}, &d)
+		"to": []string{"frank@example.com"}, "bcc": []string{"boss@example.com"}, "subject": "Re: Order",
+		"body_html": `<p>Soon</p><blockquote class="gmail_quote"><p>----- Original Message -----</p><p>Where?</p></blockquote>`}, &d)
 	if st != 200 || d.ThreadID != g1.ThreadID || !slices.Contains(d.FolderIDs, w.folderByRemote(a, "f-drafts").ID) || len(d.Bcc) != 1 {
 		t.Fatalf("create: %d %+v", st, d)
 	}
 	if len(g.drafts) != 1 || !strings.Contains(g.drafts[0], "In-Reply-To: <o1@example.com>") || !strings.Contains(g.drafts[0], "Bcc: <boss@example.com>") ||
 		!strings.Contains(g.drafts[0], `From: "Box" <`+a.Email+">") {
 		t.Fatalf("draft at Microsoft: %v", g.drafts)
+	}
+	parsed, err := email.ParseMail([]byte(g.drafts[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.InReplyTo != "<o1@example.com>" || !slices.Equal(parsed.References, []string{"<prior@example.com>", "<o1@example.com>"}) ||
+		!strings.Contains(parsed.Text, "Where?") || !strings.Contains(parsed.HTML, `<blockquote class="gmail_quote">`) {
+		t.Fatalf("Microsoft draft MIME did not contain the quote and reply headers: %+v", parsed)
 	}
 	remote := w.messageByID(d.ID).RemoteID
 	// Saved again without files: updated in place.

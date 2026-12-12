@@ -384,6 +384,7 @@
     "close": "Cerrar",
     "noAccount": "Conecta una cuenta de correo para enviar",
     "fwdTitle": "Mensaje reenviado",
+    "replyQuoteTitle": "Mensaje original",
     "fwdFrom": "De",
     "fwdDate": "Fecha",
     "fwdSubject": "Asunto",

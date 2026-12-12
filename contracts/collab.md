@@ -522,6 +522,9 @@ a reply in its conversation, a new message or a forward in a conversation of its
   written; sending or discarding it is `502` or done, and the next sync shows the provider's state.
 - The web composer saves a draft about two seconds after typing stops and when it closes, and
   sends the draft when there is one.
+- A new reply in the web composer starts with an editable quote of the answered message's text
+  and visible headers under the signature. The composer saves and sends the quote as edited.
+  A new incoming message while writing leaves the draft's original reply target intact.
 - Undo send: with the workspace's `undo_send_seconds` (contracts/api.md, the window ticket email
   replies use; 0 turns it off), Send saves the draft and the web app holds it that long before
   `POST /v1/collab/drafts/{id}/send` with no body, so the draft goes as saved; Undo and Send now
@@ -860,6 +863,10 @@ Any AI client, whatever model runs it (local or hosted), may draft replies for a
 - **MCP tools** (contracts/agent.md): `list_collab_conversations`, `get_collab_conversation`,
   `draft_collab_reply`, `claim_collab_conversation`, `release_collab_conversation`,
   `add_collab_note` and `list_collab_draft_outcomes`, offered to a key with `collab:draft`.
+  `draft_collab_reply` quotes the text of the named message or the latest incoming message.
+  In a conversation with only outgoing mail it answers the latest sent message. Revising a
+  draft keeps the same original quote, or adds it from the stored reply target for an older
+  draft. `include_quote: false` omits it.
 
 ### Mail organization
 

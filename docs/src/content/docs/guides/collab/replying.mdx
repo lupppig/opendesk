@@ -30,7 +30,7 @@ Check **From**, **To**, **Cc** and **Bcc**. A reply normally uses the account ad
 </Step>
 <Step title="Write the message">
 
-Type your reply and attach files if needed. Drafts save about two seconds after typing stops and when the composer closes. A draft is also saved at the provider, so it can appear in Gmail, Outlook or another mail app.
+Type your reply above the quoted message and attach files if needed. You can shorten or remove the quote directly in the editor. Drafts save about two seconds after typing stops and when the composer closes. A draft is also saved at the provider, so it can appear in Gmail, Outlook or another mail app.
 
 </Step>
 <Step title="Send">
@@ -104,7 +104,7 @@ Microsoft and IMAP signatures live in opendesk. From names or signatures using s
 
 ## AI drafts and privacy
 
-An AI client you choose, using a local or hosted model, can draft replies through an API key explicitly given `collab:draft`. The key acts as the member who created it and reads only conversations that member can see, including their messages and internal comments. It can save reply drafts but cannot send, discard, archive, mark read, assign, share or comment. Reading through the key does not mark mail read.
+An AI client you choose, using a local or hosted model, can draft replies through an API key explicitly given `collab:draft`. The key acts as the member who created it and reads only conversations that member can see, including their messages and internal comments. It can save reply drafts but cannot send, discard, archive, mark read, assign, share or comment. Reading through the key does not mark mail read. The MCP tool `draft_collab_reply` includes the answered message as a quote by default. Set `include_quote: false` for a draft without it.
 
 The key's name appears in **AI draft by …**. Review the facts, tone and recipients before sending. Saving your edits takes over the draft so the AI key cannot overwrite your work. [Ready for review](/guides/collab/handling/#review-ai-drafts) brings waiting drafts together.
 

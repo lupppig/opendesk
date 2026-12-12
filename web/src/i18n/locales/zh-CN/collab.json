@@ -337,6 +337,7 @@
     "close": "关闭",
     "noAccount": "连接邮件账户后才能发送邮件",
     "fwdTitle": "转发的邮件",
+    "replyQuoteTitle": "原始邮件",
     "fwdFrom": "发件人",
     "fwdDate": "日期",
     "fwdSubject": "主题",

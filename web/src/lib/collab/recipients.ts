@@ -93,10 +93,11 @@ export function hasReplyAll(m: MailMessage, ownEmail: string | readonly string[]
   return all.to.length + all.cc.length > one.to.length + one.cc.length;
 }
 
-/** The header block a forward starts with, above the original message (its HTML was sanitized by the server). */
-export function forwardHeader(m: MailMessage, labels: { title: string; from: string; date: string; subject: string; to: string }, date: string): string {
+/** Header fields shown above the original message in a reply or forward. */
+export function quotedMessageHeader(m: MailMessage, labels: { title: string; from: string; date: string; subject: string; to: string; cc?: string }, date: string): string {
   const row = (k: string, v: string) => `${escapeHtml(k)}: ${escapeHtml(v)}<br>`;
-  return `<p>---------- ${escapeHtml(labels.title)} ----------<br>${row(labels.from, formatAddress(m.from))}${row(labels.date, date)}${row(labels.subject, m.subject)}${row(labels.to, m.to.map(formatAddress).join(", "))}</p>`;
+  const cc = labels.cc && m.cc.length ? row(labels.cc, m.cc.map(formatAddress).join(", ")) : "";
+  return `<p>---------- ${escapeHtml(labels.title)} ----------<br>${row(labels.from, formatAddress(m.from))}${row(labels.date, date)}${row(labels.subject, m.subject)}${row(labels.to, m.to.map(formatAddress).join(", "))}${cc}</p>`;
 }
 
 /** Participants as a short line: first names, the account's own address as "me". */

@@ -81,7 +81,7 @@ import { AccountDot, LabelPill } from "./bits";
 import { CommentBar, Comments, Count, type CommentBarHandle } from "./Comments";
 import { DraftRow } from "./DraftRow";
 import { FollowUpNotice } from "./FollowUps";
-import { draftFromMessage, MailComposer, startDraft, useForwardBlock } from "./MailComposer";
+import { draftFromMessage, MailComposer, startDraft, useMessageQuote } from "./MailComposer";
 import { MailMessageItem } from "./MailMessageItem";
 import { useHeldSends, useUndoneSends } from "./outbox";
 import { PersonPanel } from "./PersonPanel";
@@ -305,7 +305,7 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
   const ownEmail = useMemo(() => (detail ? ownEmails(detail.account) : []), [detail]);
   // A reply goes out from the address the answered message was written to.
   const replyFrom = detail ? replyIdentity(detail.account, composer === "new" ? undefined : target) : undefined;
-  const forwardBlock = useForwardBlock(composer === "forward" ? target : undefined);
+  const quote = useMessageQuote(composer, target);
   const gmail = detail?.account.provider === "google";
   // Gmail labels and Outlook categories; IMAP has folders only.
   const hasLabels = !!detail && detail.account.provider !== "imap";
@@ -953,7 +953,7 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
                   accounts={composerAccounts}
                   accountId={detail.account.id}
                   message={target}
-                  initial={startDraft(composer, { message: target, ownEmail, signature: replyFrom ? identitySignature(replyFrom) : detail.account.signature_html, from: replyFrom?.email, forwardBlock })}
+                  initial={startDraft(composer, { message: target, ownEmail, signature: replyFrom ? identitySignature(replyFrom) : detail.account.signature_html, from: replyFrom?.email, quote })}
                   suggestions={participants}
                   autoFocus
                   onDraftId={setComposerDraftId}

@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { Editor } from "@tiptap/core";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { ConfirmProvider } from "@/components/ui/confirm";
@@ -146,6 +147,65 @@ it("puts the focus back in the open reply when a comment switches back to it", a
   const editor = host.querySelector<HTMLElement>('[contenteditable="true"]');
   expect(editor).not.toBeNull();
   expect(document.activeElement).toBe(editor);
+});
+
+it("sends the edited quote and keeps its reply target when more mail arrives", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  vi.stubGlobal("requestAnimationFrame", vi.fn());
+  const threadId = "reply-quote-thread";
+  const original = {
+    ...detail.messages[0], id: "original-message", thread_id: threadId,
+    body_text: "Original text.\nSecond line.", body_html: "<p>Original text.</p><img src=\"https://example.com/tracker\">",
+  };
+  detail = { ...detail, thread: { ...detail.thread, id: threadId }, messages: [original] };
+  const loadThread = vi.spyOn(api.collab.threads, "get").mockImplementation(async () => detail);
+  qc.setQueryData(qk.mailThread(detail.thread.id), detail);
+  const workspace = db.workspaces[0].workspace;
+  qc.setQueryData(qk.workspace, { ...workspace, settings: { ...workspace.settings, undo_send_seconds: 0 } });
+  const send = vi.spyOn(api.collab, "send").mockResolvedValue({ ...original, id: "sent-reply", outgoing: true });
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => {
+    root?.render(<QueryClientProvider client={qc}><TooltipProvider><ConfirmProvider>
+      <ThreadView threadId={detail.thread.id} onClose={() => undefined} onAction={() => undefined} markReadOnOpen={false} />
+    </ConfirmProvider></TooltipProvider></QueryClientProvider>);
+  });
+  await act(async () => host?.querySelector<HTMLButtonElement>("footer button[aria-label='Reply all']")?.click());
+  const editable = host.querySelector<HTMLElement & { editor: Editor }>('.tiptap[contenteditable="true"]');
+  const originalQuote = editable?.querySelector("blockquote.gmail_quote");
+  expect(originalQuote?.textContent).toContain("Original message");
+  expect(originalQuote?.textContent).toContain("Cc: Other <other@example.com>");
+  expect(originalQuote?.textContent).toContain("Original text.");
+  expect(originalQuote?.querySelector("img")).toBeNull();
+  const sendButton = [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Send");
+  await act(async () => sendButton?.click());
+  expect(send).not.toHaveBeenCalled(); // The quote alone is an empty reply.
+  const dialog = document.querySelector("[role=alertdialog], [role=dialog]");
+  const cancel = [...(dialog?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find((b) => b.textContent === "Cancel");
+  expect(cancel).toBeTruthy();
+  await act(async () => cancel?.click());
+  if (!editable) throw new Error("Missing mail editor");
+  await act(async () => {
+    const edited = editable.editor.getHTML().replace("Second line.", "Trimmed quote.");
+    editable.editor.commands.setContent("<p>My reply.</p>" + edited);
+    detail = {
+      ...detail,
+      messages: [original, { ...original, id: "newer-message", body_text: "Newer mail.", from: { name: "Second sender", email: "second@example.com" } }],
+    };
+    qc.setQueryData(qk.mailThread(detail.thread.id), detail);
+  });
+  await act(async () => sendButton?.click());
+  expect(send).toHaveBeenCalledTimes(1);
+  const sent = send.mock.calls[0][0];
+  expect(sent.message_id).toBe(original.id);
+  expect(sent.body_html).toContain("My reply.");
+  expect(sent.body_html).toContain('<blockquote class="gmail_quote">');
+  expect(sent.body_html).toContain("Trimmed quote.");
+  expect(sent.body_html).not.toContain("Second line.");
+  send.mockRestore();
+  loadThread.mockRestore();
 });
 
 it("asks for feedback on the AI draft open in the composer from the bar under it, right of Comment", async () => {

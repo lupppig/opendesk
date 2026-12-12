@@ -351,6 +351,7 @@
     "close": "Schließen",
     "noAccount": "Verbinde ein E-Mail-Konto, um E-Mails zu senden",
     "fwdTitle": "Weitergeleitete Nachricht",
+    "replyQuoteTitle": "Ursprüngliche Nachricht",
     "fwdFrom": "Von",
     "fwdDate": "Datum",
     "fwdSubject": "Betreff",

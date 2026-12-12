@@ -17,6 +17,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/useopendesk/opendesk/internal/auth"
+	"github.com/useopendesk/opendesk/internal/collab"
 	"github.com/useopendesk/opendesk/internal/core"
 	"github.com/useopendesk/opendesk/internal/domain"
 	"github.com/useopendesk/opendesk/internal/helpdesk"
@@ -47,6 +48,7 @@ func newEnv(t *testing.T) *env {
 	d := *base
 	cfg := *base.Cfg
 	cfg.CORSOrigins = []string{appOrigin}
+	cfg.Collab = true
 	d.Cfg = &cfg
 	// Rate limits per test, not per process.
 	d.Limiter = httpx.NewLimiter()
@@ -59,6 +61,7 @@ func newEnv(t *testing.T) *env {
 	api := humachi.New(r, huma.DefaultConfig("opendesk test", "test"))
 	core.Register(&d, api, r)
 	helpdesk.Register(&d, api, r)
+	collab.Register(&d, api, r)
 	integrations.Register(&d, api, r)
 	Register(&d, api, r)
 	srv := httptest.NewServer(r)
