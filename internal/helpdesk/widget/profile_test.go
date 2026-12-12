@@ -38,6 +38,8 @@ func TestSessionCompanyAndFields(t *testing.T) {
 		"company": map[string]any{"id": "acct-9", "name": "Renamed", "domain": "evil.example"},
 		"fields":  map[string]any{"widget_plan": "pro", "widget_seats": 12, "vip": "yes", "widget_unknown": "x", "widget_bad": "x"}}
 	s := start(t, e, signed)
+	// The session remembers them until the first message makes the contact.
+	s = talked(t, e, s, map[string]any{"key": ws.WidgetKey, "user_id": "user-7", "user_hash": hash})
 	if ext := linked(s.Contact.ID); ext == nil || *ext != "acct-9" {
 		t.Fatalf("linked to %v", ext)
 	}
@@ -69,6 +71,7 @@ func TestSessionCompanyAndFields(t *testing.T) {
 		h := crypto.HMACHex([]byte("s3cret"), "user-"+id)
 		u := start(t, e, map[string]any{"key": ws.WidgetKey, "user_id": "user-" + id, "user_hash": h,
 			"company": map[string]any{"id": id, "name": "New Co", "domain": "new.example"}})
+		u = talked(t, e, u, map[string]any{"key": ws.WidgetKey, "user_id": "user-" + id, "user_hash": h})
 		if ext := linked(u.Contact.ID); ext != nil || companies() != 1 {
 			t.Fatalf("%s: linked to %v, %d companies", id, ext, companies())
 		}
@@ -82,6 +85,7 @@ func TestSessionCompanyAndFields(t *testing.T) {
 	// Without a verified identity none of it is applied.
 	anon := start(t, e, map[string]any{"key": ws.WidgetKey, "company": map[string]any{"id": "acct-9", "name": "Evil"},
 		"fields": map[string]any{"widget_plan": "enterprise"}})
+	anon = talked(t, e, anon, map[string]any{"key": ws.WidgetKey})
 	var co *string
 	e.Scalar(`SELECT company_id::text FROM contacts WHERE id = $1`, &co, anon.Contact.ID)
 	if companies() != 1 || co != nil {
@@ -102,7 +106,7 @@ func TestSessionPhone(t *testing.T) {
 	hash := crypto.HMACHex([]byte("s3cret"), "user-phone")
 	body := map[string]any{"key": ws.WidgetKey, "user_id": "user-phone", "user_hash": hash, "email": "phone@example.com", "phone": " +34 600 111 222 ",
 		"fields": map[string]any{"widget_signed_up": "2024-05-14"}}
-	s := start(t, e, body)
+	s := written(t, e, body)
 	// The sign-up date a page sends lands in a date field, as the docs say.
 	var signedUp *string
 	e.Scalar(`SELECT fields->>'widget_signed_up' FROM contacts WHERE id = $1`, &signedUp, s.Contact.ID)
@@ -120,13 +124,13 @@ func TestSessionPhone(t *testing.T) {
 
 	// The page changing it later, with the same session, leaves it: only an empty number is filled.
 	body["phone"], body["visitor_token"] = "+34 999 999 999", s.VisitorToken
-	start(t, e, body)
+	written(t, e, body)
 	if got := phone(s.Contact.ID); got != "+34 600 111 222" {
 		t.Fatalf("replaced with %q", got)
 	}
 	// A teammate's number is kept, and an emptied one is filled again.
 	e.Exec(`UPDATE contacts SET phone = '020 7946 0000' WHERE id = $1`, s.Contact.ID)
-	start(t, e, body)
+	written(t, e, body)
 	if got := phone(s.Contact.ID); got != "020 7946 0000" {
 		t.Fatalf("a teammate's number was replaced by %q", got)
 	}
@@ -134,14 +138,14 @@ func TestSessionPhone(t *testing.T) {
 	// Anything that is not a phone number as kept is ignored, and the session still starts.
 	for name, bad := range map[string]string{"control": "060\x00 1", "long": "0123456789012345678901234567890123456789012345678901"} {
 		h := crypto.HMACHex([]byte("s3cret"), "user-"+name)
-		u := start(t, e, map[string]any{"key": ws.WidgetKey, "user_id": "user-" + name, "user_hash": h, "phone": bad})
+		u := written(t, e, map[string]any{"key": ws.WidgetKey, "user_id": "user-" + name, "user_hash": h, "phone": bad})
 		if got := phone(u.Contact.ID); got != "" {
 			t.Fatalf("%s: stored %q", name, got)
 		}
 	}
 
 	// Without a verified identity none is set.
-	anon := start(t, e, map[string]any{"key": ws.WidgetKey, "phone": "+1 555 0100"})
+	anon := written(t, e, map[string]any{"key": ws.WidgetKey, "phone": "+1 555 0100"})
 	if got := phone(anon.Contact.ID); got != "" {
 		t.Fatalf("anonymous visitor set %q", got)
 	}

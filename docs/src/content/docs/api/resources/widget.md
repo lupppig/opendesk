@@ -51,9 +51,11 @@ curl https://api.opendesk.sh/v1/widget/session \
 | `fields` | with a verified identity only: contact custom fields by key. Only keys that start with `widget_` are set; others are ignored |
 | `phone` | with a verified identity only: the user's phone number, set only while the contact has none; more than 50 characters or a control character is ignored |
 
+A session makes no contact. Until the visitor starts a conversation, `contact` is `null`, `ws_token` is empty and the session remembers what you sent (the email, the name, and with a verified identity the user id, picture, company and fields). The first message, or a file attached to it, makes the contact from that; a verified user who already has a contact gets it right away. Call the session again after the first message to get the contact and its socket token (the widget does).
+
 `ws_token` is a 5-minute `widget_ws` token for the [realtime gateway](/api/realtime/#the-chat-widget)'s widget endpoint. It lets the visitor join only their own contact topic.
 
-The session also carries `verification`: `status` is `verified` (the visitor confirmed their address, or signed in with `user_hash`), `unverified` (they gave an address that is not confirmed) or `none` (no address). While unverified, `email` is the address, `sent_at` when the newest working link went out, and `resend_at` the earliest time another can.
+The session also carries `verification`: `status` is `verified` (the visitor confirmed their address, or signed in with `user_hash`), `unverified` (they gave an address that is not confirmed) or `none` (no address, or no contact yet: a visitor who has not written has nothing to verify). While unverified, `email` is the address, `sent_at` when the newest working link went out, and `resend_at` the earliest time another can.
 
 ## Verification
 
@@ -68,7 +70,7 @@ curl https://api.opendesk.sh/v1/widget/verification \
 { "status": "unverified", "email": "ana@example.com", "sent_at": "2026-11-13T10:00:00Z", "resend_at": "2026-11-13T10:01:00Z" }
 ```
 
-Emails the visitor a link to verify the address they gave, in `locale` (the language the widget shows them; else the brand's, else the workspace's) and in the brand's email design. While a link still works, nothing is sent unless `resend` is `true`, so calling it again never sends a duplicate. A verified visitor, or one without an address, gets nothing. Resending waits a minute after the last link, and one visitor or one address gets at most five a day: before `resend_at` the answer is `429 verification_too_soon`. The chat works whether or not the visitor verifies. When they confirm the link, the widget's socket gets `contact.verified`, and agents see the contact's `verification` change through `contact.updated`.
+Emails the visitor a link to verify the address they gave, in `locale` (the language the widget shows them; else the brand's, else the workspace's) and in the brand's email design. While a link still works, nothing is sent unless `resend` is `true`, so calling it again never sends a duplicate. A verified visitor, one without an address, or one who has not written yet (no contact) gets nothing: call it again after the first message. Resending waits a minute after the last link, and one visitor or one address gets at most five a day: before `resend_at` the answer is `429 verification_too_soon`. The chat works whether or not the visitor verifies. When they confirm the link, the widget's socket gets `contact.verified`, and agents see the contact's `verification` change through `contact.updated`.
 
 ## Conversations
 

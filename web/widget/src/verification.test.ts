@@ -109,8 +109,8 @@ describe("verification", () => {
     await vi.advanceTimersByTimeAsync(100);
     const s = c.store.get();
     // The old session ended with the merged contact: a new one, of a new visitor, with nothing of the old.
-    expect(s.session?.contact.id).not.toBe(before.contact.id);
-    expect(s.session?.contact.email).toBeNull();
+    expect(s.session?.contact?.id).not.toBe(before.contact?.id);
+    expect(s.session?.contact?.email).toBeNull();
     expect(s.view).toBe("home");
     expect(s.active).toBeNull();
     expect(s.conversations).toEqual([]);

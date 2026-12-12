@@ -13,12 +13,15 @@ import (
 func TestSessionCompanyHash(t *testing.T) {
 	e, ws := setup(t)
 	secret := []byte("s3cret")
-	e.Exec(`INSERT INTO custom_fields (workspace_id, entity, key, name, type) VALUES
-		($1, 'company', 'widget_tier', 'Tier', 'text'),
-		($1, 'company', 'widget_seats', 'Seats', 'number'),
-		($1, 'company', 'region', 'Region', 'text'),
-		($1, 'contact', 'widget_plan', 'Plan', 'text')`, ws.ID)
-	e.Exec(`INSERT INTO companies (workspace_id, name, domain, external_id) VALUES ($1, 'Acme Ltd', 'acme.example', 'acct-9')`, ws.ID)
+	seed := func() {
+		e.Exec(`INSERT INTO custom_fields (workspace_id, entity, key, name, type) VALUES
+			($1, 'company', 'widget_tier', 'Tier', 'text'),
+			($1, 'company', 'widget_seats', 'Seats', 'number'),
+			($1, 'company', 'region', 'Region', 'text'),
+			($1, 'contact', 'widget_plan', 'Plan', 'text')`, ws.ID)
+		e.Exec(`INSERT INTO companies (workspace_id, name, domain, external_id) VALUES ($1, 'Acme Ltd', 'acme.example', 'acct-9')`, ws.ID)
+	}
+	seed()
 	type company struct {
 		Name, Domain string
 		Fields       map[string]any
@@ -64,7 +67,7 @@ func TestSessionCompanyHash(t *testing.T) {
 			"fields": map[string]any{"widget_tier": "gold", "widget_seats": 40, "region": "eu", "widget_unknown": "x"}},
 		"fields": map[string]any{"widget_plan": "pro"},
 	})
-	s := start(t, e, body)
+	s := written(t, e, body)
 	c := load("acct-new")
 	if c == nil || c.Name != "New Co" || c.Domain != "newco.example" {
 		t.Fatalf("created %+v", c)
@@ -87,7 +90,7 @@ func TestSessionCompanyHash(t *testing.T) {
 	// Again on the same session: the fields follow the page, the name and domain stay as created.
 	body["visitor_token"] = s.VisitorToken
 	body["company"] = map[string]any{"id": "acct-new", "name": "Renamed", "domain": "other.example", "fields": map[string]any{"widget_tier": "platinum"}}
-	again := start(t, e, body)
+	again := written(t, e, body)
 	c = load("acct-new")
 	if again.Contact.ID != s.Contact.ID || c.Name != "New Co" || c.Domain != "newco.example" || c.Fields["widget_tier"] != "platinum" || c.Fields["widget_seats"] != float64(40) {
 		t.Fatalf("update: %+v", c)
@@ -96,13 +99,13 @@ func TestSessionCompanyHash(t *testing.T) {
 		t.Fatalf("events: %d company.created, %d company.updated", count("company.created"), count("company.updated"))
 	}
 	// Nothing new: nothing announced.
-	start(t, e, body)
+	written(t, e, body)
 	if count("company.updated") != 1 {
 		t.Fatal("an unchanged company was announced")
 	}
 
 	// A company the team made keeps its name and domain; only its widget_ fields are set.
-	u2 := start(t, e, identify("user-2", map[string]any{
+	u2 := written(t, e, identify("user-2", map[string]any{
 		"company_hash": crypto.HMACHex(secret, "user-2\nacct-9"),
 		"company":      map[string]any{"id": "acct-9", "name": "Evil", "domain": "evil.example", "fields": map[string]any{"widget_tier": "silver", "region": "us"}},
 	}))
@@ -112,7 +115,7 @@ func TestSessionCompanyHash(t *testing.T) {
 	}
 
 	// A domain another company has is left off the new one; without a name it is named by its id.
-	start(t, e, identify("user-3", map[string]any{
+	written(t, e, identify("user-3", map[string]any{
 		"company_hash": crypto.HMACHex(secret, "user-3\nacct-3"),
 		"company":      map[string]any{"id": "acct-3", "domain": "acme.example"},
 	}))
@@ -121,7 +124,7 @@ func TestSessionCompanyHash(t *testing.T) {
 	}
 
 	// Values of the wrong type are ignored, and the session still starts.
-	start(t, e, identify("user-4", map[string]any{
+	written(t, e, identify("user-4", map[string]any{
 		"company_hash": crypto.HMACHex(secret, "user-4\nacct-4"),
 		"company":      map[string]any{"id": "acct-4", "name": 42, "domain": true, "fields": "gold"},
 	}))
@@ -132,25 +135,28 @@ func TestSessionCompanyHash(t *testing.T) {
 	// Hashes that do not vouch for this user and this company: another user's, the company id's
 	// alone (which is the user_hash of a user with that id), one keyed with another secret, and an
 	// id with a control character. A known id still links, as without a hash; nothing is created
-	// or written.
+	// or written. They run in a workspace of their own: each visitor's first message is a second
+	// session request, and sessions are limited per address and workspace.
+	e, ws = setup(t)
+	seed()
 	tierBefore := load("acct-9").Fields["widget_tier"]
 	for name, hash := range map[string]string{
 		"other user":   crypto.HMACHex(secret, "user-1\nacct-9"),
 		"company only": crypto.HMACHex(secret, "acct-9"),
 		"other secret": crypto.HMACHex([]byte("other"), "user-5\nacct-9"),
 	} {
-		u := start(t, e, identify("user-5", map[string]any{"company_hash": hash,
+		u := written(t, e, identify("user-5", map[string]any{"company_hash": hash,
 			"company": map[string]any{"id": "acct-9", "fields": map[string]any{"widget_tier": "hacked"}}}))
 		if linked(u.Contact.ID) != "acct-9" || load("acct-9").Fields["widget_tier"] != tierBefore {
 			t.Fatalf("%s: wrote %v", name, load("acct-9").Fields)
 		}
-		start(t, e, identify("user-5", map[string]any{"company_hash": hash,
+		written(t, e, identify("user-5", map[string]any{"company_hash": hash,
 			"company": map[string]any{"id": "acct-ghost", "name": "Ghost"}}))
 		if load("acct-ghost") != nil {
 			t.Fatalf("%s: created a company", name)
 		}
 	}
-	start(t, e, identify("user-6", map[string]any{"company_hash": crypto.HMACHex(secret, "user-6\nacct\x01x"),
+	written(t, e, identify("user-6", map[string]any{"company_hash": crypto.HMACHex(secret, "user-6\nacct\x01x"),
 		"company": map[string]any{"id": "acct\x01x", "name": "Control"}}))
 	if load("acct\x01x") != nil {
 		t.Fatal("a control character in the id created a company")
@@ -158,7 +164,7 @@ func TestSessionCompanyHash(t *testing.T) {
 
 	// The same id as both a user and an account: that user's user_hash is no company_hash.
 	e.Exec(`INSERT INTO companies (workspace_id, name, external_id) VALUES ($1, 'Account 77', '77')`, ws.ID)
-	start(t, e, identify("77", map[string]any{"company_hash": crypto.HMACHex(secret, "77"),
+	written(t, e, identify("77", map[string]any{"company_hash": crypto.HMACHex(secret, "77"),
 		"company": map[string]any{"id": "77", "fields": map[string]any{"widget_tier": "hacked"}}}))
 	if f := load("77").Fields; len(f) != 0 {
 		t.Fatalf("a user_hash wrote company fields: %v", f)
@@ -169,7 +175,7 @@ func TestSessionCompanyHash(t *testing.T) {
 		"user_id": "user-1\nacct-new", "user_hash": crypto.HMACHex(secret, "user-1\nacct-new")}).Want(t, 401)
 
 	// Without a verified identity a company_hash does nothing.
-	anon := start(t, e, map[string]any{"key": ws.WidgetKey, "company_hash": crypto.HMACHex(secret, "\nacct-anon"),
+	anon := written(t, e, map[string]any{"key": ws.WidgetKey, "company_hash": crypto.HMACHex(secret, "\nacct-anon"),
 		"company": map[string]any{"id": "acct-anon", "name": "Anon"}})
 	if load("acct-anon") != nil || linked(anon.Contact.ID) != "" {
 		t.Fatal("an anonymous visitor created or linked a company")

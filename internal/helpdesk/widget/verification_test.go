@@ -42,6 +42,19 @@ func startVerify(t *testing.T, e *hdtest.Env, body map[string]any) verifySession
 	return s
 }
 
+// wroteVerify has the visitor write their first message, which makes their contact, and resumes
+// the session, which then names it: before it the session holds no contact, so nothing to verify.
+func wroteVerify(t *testing.T, e *hdtest.Env, s verifySession, resume map[string]any) verifySession {
+	t.Helper()
+	e.Do("POST", "/v1/widget/conversations", hdtest.Auth{Visitor: s.VisitorToken}, map[string]any{"body": "Hello"}).Want(t, 201)
+	resume["visitor_token"] = s.VisitorToken
+	r := startVerify(t, e, resume)
+	if r.VisitorToken != s.VisitorToken || r.Contact.ID == uuid.Nil {
+		t.Fatalf("resumed after the first message: %+v", r)
+	}
+	return r
+}
+
 func requestVerification(t *testing.T, e *hdtest.Env, a hdtest.Auth, resend bool, status int) verification {
 	t.Helper()
 	var v verification
@@ -113,9 +126,22 @@ func TestVerificationSendsOneLinkAndLimitsResends(t *testing.T) {
 		t.Fatalf("no address: %+v", v)
 	}
 
-	// The form takes the address: unverified, and no link until the widget asks for one.
+	// The form takes the address. The visitor has not written, so there is no contact to verify
+	// yet, and asking sends nothing.
 	addr := "ada-" + ws.Slug + "@example.com"
 	s := startVerify(t, e, map[string]any{"key": ws.WidgetKey, "visitor_token": anon.VisitorToken, "email": addr, "name": "Ada"})
+	if s.Verification.Status != "none" || s.Contact.ID != uuid.Nil {
+		t.Fatalf("after the form, before the first message: %+v %+v", s.Contact, s.Verification)
+	}
+	if v := requestVerification(t, e, a, false, 200); v.Status != "none" || v.SentAt != nil {
+		t.Fatalf("no contact yet: %+v", v)
+	}
+	if n := len(verifyMails(t, e, addr)); n != 0 {
+		t.Fatalf("mailed before the first message: %d", n)
+	}
+	// The first message makes the contact with that address: unverified, and no link until the
+	// widget asks for one.
+	s = wroteVerify(t, e, s, map[string]any{"key": ws.WidgetKey})
 	if s.Verification.Status != "unverified" || s.Verification.Email == nil || *s.Verification.Email != addr || s.Verification.SentAt != nil {
 		t.Fatalf("after the form: %+v", s.Verification)
 	}
@@ -172,6 +198,7 @@ func TestVerificationLinkVerifiesOnConfirmOnly(t *testing.T) {
 	addr := "grace-" + ws.Slug + "@example.com"
 	anon := startVerify(t, e, map[string]any{"key": ws.WidgetKey})
 	s := startVerify(t, e, map[string]any{"key": ws.WidgetKey, "visitor_token": anon.VisitorToken, "email": addr})
+	s = wroteVerify(t, e, s, map[string]any{"key": ws.WidgetKey})
 	a := hdtest.Auth{Visitor: s.VisitorToken}
 	requestVerification(t, e, a, false, 200)
 	tok := linkToken(t, verifyMails(t, e, addr)[0])
@@ -246,14 +273,16 @@ func TestVerificationMergesTheDuplicate(t *testing.T) {
 	var kim uuid.UUID
 	e.Scalar(`INSERT INTO contacts (id, workspace_id, email, name) VALUES (gen_random_uuid(), $1, $2, 'Kim') RETURNING id`, &kim, ws.ID, addr)
 
-	// A visitor types Kim's address: they get a contact of their own, the address only a claim.
+	// A visitor types Kim's address and writes: their first message makes them a contact of
+	// their own, the address only a claim.
 	s := startVerify(t, e, map[string]any{"key": ws.WidgetKey, "email": addr})
-	if s.Contact.ID == kim || s.Contact.Email != nil || s.Verification.Status != "unverified" {
-		t.Fatalf("visitor: %+v %+v", s.Contact, s.Verification)
-	}
 	a := hdtest.Auth{Visitor: s.VisitorToken}
 	chat := e.Do("POST", "/v1/widget/conversations", a, map[string]any{"body": "Where is my order?"}).Want(t, 201).Map(t)
 	chatID := chat["conversation"].(map[string]any)["id"].(string)
+	s = startVerify(t, e, map[string]any{"key": ws.WidgetKey, "visitor_token": s.VisitorToken})
+	if s.Contact.ID == uuid.Nil || s.Contact.ID == kim || s.Contact.Email != nil || s.Verification.Status != "unverified" {
+		t.Fatalf("visitor: %+v %+v", s.Contact, s.Verification)
+	}
 	requestVerification(t, e, a, false, 200)
 	tok := linkToken(t, verifyMails(t, e, addr)[0])
 
@@ -310,7 +339,7 @@ func TestVerificationKeepsApartWhatCannotMerge(t *testing.T) {
 	addr := "lee-" + ws.Slug + "@example.com"
 	var lee uuid.UUID
 	e.Scalar(`INSERT INTO contacts (id, workspace_id, email, name, blocked) VALUES (gen_random_uuid(), $1, $2, 'Lee', true) RETURNING id`, &lee, ws.ID, addr)
-	s := startVerify(t, e, map[string]any{"key": ws.WidgetKey, "email": addr})
+	s := wroteVerify(t, e, startVerify(t, e, map[string]any{"key": ws.WidgetKey, "email": addr}), map[string]any{"key": ws.WidgetKey})
 	requestVerification(t, e, hdtest.Auth{Visitor: s.VisitorToken}, false, 200)
 	e.Do("POST", "/v1/public/chat-verification/confirm", hdtest.Auth{}, map[string]any{"token": linkToken(t, verifyMails(t, e, addr)[0])}).Want(t, 200)
 	// A blocked contact and one that is not stay two: the visitor is verified on their own.
@@ -326,7 +355,7 @@ func TestVerificationKeepsApartWhatCannotMerge(t *testing.T) {
 func TestVerificationLinkExpires(t *testing.T) {
 	e, ws := setup(t)
 	addr := "lin-" + ws.Slug + "@example.com"
-	s := startVerify(t, e, map[string]any{"key": ws.WidgetKey, "email": addr})
+	s := wroteVerify(t, e, startVerify(t, e, map[string]any{"key": ws.WidgetKey, "email": addr}), map[string]any{"key": ws.WidgetKey})
 	requestVerification(t, e, hdtest.Auth{Visitor: s.VisitorToken}, false, 200)
 	tok := linkToken(t, verifyMails(t, e, addr)[0])
 	e.Exec(`UPDATE contact_email_verifications SET created_at = now() - interval '49 hours', expires_at = now() - interval '1 hour'
@@ -346,7 +375,13 @@ func TestVerificationByIdentity(t *testing.T) {
 	e, ws := setup(t)
 	hash := crypto.HMACHex([]byte("s3cret"), "user-9")
 	addr := "sam-" + ws.Slug + "@example.com"
-	s := startVerify(t, e, map[string]any{"key": ws.WidgetKey, "user_id": "user-9", "user_hash": hash, "email": addr})
+	signed := map[string]any{"key": ws.WidgetKey, "user_id": "user-9", "user_hash": hash, "email": addr}
+	s := startVerify(t, e, signed)
+	// A new user has no contact before their first message, and nothing to verify.
+	if s.Contact.ID != uuid.Nil || s.Verification.Status != "none" {
+		t.Fatalf("signed-in session before the first message: %+v %+v", s.Contact, s.Verification)
+	}
+	s = wroteVerify(t, e, s, signed)
 	if s.Verification.Status != "verified" {
 		t.Fatalf("signed-in session: %+v", s.Verification)
 	}
@@ -360,8 +395,13 @@ func TestVerificationByIdentity(t *testing.T) {
 	if n := len(verifyMails(t, e, addr)); n != 0 {
 		t.Fatalf("mailed a signed-in visitor: %d", n)
 	}
+	// A user who has a contact is verified from the session on.
+	again := startVerify(t, e, map[string]any{"key": ws.WidgetKey, "user_id": "user-9", "user_hash": hash})
+	if again.Contact.ID != s.Contact.ID || again.Verification.Status != "verified" {
+		t.Fatalf("known signed-in user: %+v %+v", again.Contact, again.Verification)
+	}
 	// An address the host page sends without user_hash proves nothing.
-	anon := startVerify(t, e, map[string]any{"key": ws.WidgetKey, "email": "page-" + addr})
+	anon := wroteVerify(t, e, startVerify(t, e, map[string]any{"key": ws.WidgetKey, "email": "page-" + addr}), map[string]any{"key": ws.WidgetKey})
 	if anon.Verification.Status != "unverified" {
 		t.Fatalf("unsigned address: %+v", anon.Verification)
 	}
@@ -370,7 +410,7 @@ func TestVerificationByIdentity(t *testing.T) {
 func TestVerificationMergeKeepsProof(t *testing.T) {
 	e, ws := setup(t)
 	addr := "mo-" + ws.Slug + "@example.com"
-	s := startVerify(t, e, map[string]any{"key": ws.WidgetKey, "email": addr})
+	s := wroteVerify(t, e, startVerify(t, e, map[string]any{"key": ws.WidgetKey, "email": addr}), map[string]any{"key": ws.WidgetKey})
 	requestVerification(t, e, hdtest.Auth{Visitor: s.VisitorToken}, false, 200)
 	e.Do("POST", "/v1/public/chat-verification/confirm", hdtest.Auth{}, map[string]any{"token": linkToken(t, verifyMails(t, e, addr)[0])}).Want(t, 200)
 

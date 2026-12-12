@@ -61,7 +61,13 @@ func (h *handler) syncCompany(ctx context.Context, tx pgx.Tx, w widgetRow, conta
 	if err != nil || externalID == "" {
 		return err
 	}
-	wid := w.WorkspaceID
+	return applyVouchedCompany(ctx, tx, w.WorkspaceID, contactID, externalID, company)
+}
+
+// applyVouchedCompany is syncCompany once company_hash vouched for externalID. A session whose
+// visitor has not written yet remembers the id and applies it when their first message makes
+// the contact.
+func applyVouchedCompany(ctx context.Context, tx pgx.Tx, wid, contactID uuid.UUID, externalID string, company *widgetCompany) error {
 	companyID, created, err := ensureCompany(ctx, tx, wid, externalID, company)
 	if err != nil || companyID == uuid.Nil {
 		return err

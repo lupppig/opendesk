@@ -41,6 +41,8 @@ export class Controller {
   readonly store: Store;
   private live: Live | null = null;
   private identity: SessionIdentity = {};
+  /** The email form took an address before the session had a contact: verify it once the first message made one. */
+  private verifyWhenContact = false;
   /** The host page's ticket fields (`opendesk("ticket")`), sent with each chat the visitor starts and each message they send. */
   private ticketFields: TicketFields = {};
   private listeners: Record<EventName, Set<Listener>> = { message: new Set(), open: new Set(), close: new Set(), conversation: new Set() };
@@ -126,12 +128,20 @@ export class Controller {
       this.set({ unread: s.unread ?? 0, teaser: latest && (!this.persist || load(this.teaserKey) !== latest.id) ? latest : null });
     }
     this.live?.stop();
+    // No contact yet (the visitor has not written), so no socket, whose topic is the
+    // contact's, and no conversations.
+    const contact = s.contact;
+    if (!contact) {
+      this.live = null;
+      this.set({ conversations: [] });
+      return;
+    }
     this.live = new Live(
       this.env.socketFactory,
       // Already the widget endpoint (…/socket/widget); used exactly as returned.
       s.gateway_url,
       s.ws_token,
-      s.contact.id,
+      contact.id,
       async () => {
         const fresh = await this.session();
         this.set({ session: fresh });
@@ -424,8 +434,10 @@ export class Controller {
     this.remember(s.visitor_token);
     this.set({ session: s });
     // The address the form took proves nothing yet: a link emailed to it verifies it. The chat
-    // goes on meanwhile, so the queued message does not wait for the email.
-    void this.requestVerification(false);
+    // goes on meanwhile, so the queued message does not wait for the email. A session without a
+    // contact has nothing to verify until the first message makes it (joinAsContact asks then).
+    this.verifyWhenContact = !s.contact;
+    if (s.contact) void this.requestVerification(false);
     await this.flushQueued();
   }
 
@@ -464,7 +476,7 @@ export class Controller {
    */
   private async onVerified(contactId: unknown, status: unknown, merged: boolean) {
     const s = this.s.session;
-    if (!s || contactId !== s.contact.id || status !== "verified") return;
+    if (!s?.contact || contactId !== s.contact.id || status !== "verified") return;
     if (merged) {
       const email = s.verification?.email ?? s.contact.email ?? "";
       this.identity = { ...this.identity, email: undefined, name: undefined };
@@ -497,7 +509,7 @@ export class Controller {
 
   needsEmail(): boolean {
     const { config, session } = this.s;
-    return !!config?.require_email && !!session && !(session.email_collected ?? !!session.contact.email);
+    return !!config?.require_email && !!session && !(session.email_collected ?? !!session.contact?.email);
   }
 
   typing() {
@@ -568,6 +580,9 @@ export class Controller {
         });
         if (!message) void this.openConversation(conversation.id);
         this.emit("conversation", { conversation_id: conversation.id });
+        // The first message made the contact; the session now names it, with the socket
+        // the replies stream on.
+        if (!this.s.session?.contact && !this.s.preview) await this.joinAsContact(conversation.id);
       } else {
         const msg = await this.api.send(key, local.body_text, ids.length ? ids : undefined, page, this.pageFields());
         this.set((s) => ({
@@ -578,6 +593,20 @@ export class Controller {
       }
     } catch {
       this.patchLocal(key, local.id, { local: "failed" });
+    }
+  }
+
+  /** The session again once it has a contact: its socket, then what was posted before it joined. */
+  private async joinAsContact(conversationId: string) {
+    try {
+      await this.startSession();
+      if (this.verifyWhenContact && this.s.session?.contact) {
+        this.verifyWhenContact = false;
+        void this.requestVerification(false);
+      }
+      await this.refresh(conversationId);
+    } catch {
+      /* the next page load or reconnect catches up */
     }
   }
 
@@ -685,6 +714,7 @@ export class Controller {
     void this.api.endSession().catch(() => {});
     this.remember(null);
     this.api.visitorToken = null;
+    this.verifyWhenContact = false;
     this.ticketFields = {};
   }
 

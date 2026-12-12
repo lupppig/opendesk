@@ -381,8 +381,8 @@ func (h *handler) registerVerification(api huma.API) {
 	huma.Register(api, huma.Operation{OperationID: "widget-request-verification", Method: http.MethodPost, Path: "/v1/widget/verification",
 		Summary: "Email the visitor a link to verify their address", Tags: []string{"Widget"},
 		Description: "The widget calls this after the visitor gives their address in its email form. An unverified visitor gets one link at a " +
-			"time: while one still works, nothing is sent again unless resend is true. A verified visitor, or one without an address, gets " +
-			"nothing. Resending waits a minute after the last link, and one contact, or one address, gets at most 5 links a day " +
+			"time: while one still works, nothing is sent again unless resend is true. A verified visitor, one without an address, or one " +
+			"whose session has no contact yet (they have not written) gets nothing. Resending waits a minute after the last link, and one contact, or one address, gets at most 5 links a day " +
 			"(429 verification_too_soon before resend_at). The chat goes on whether or not the visitor verifies."},
 		func(ctx context.Context, in *struct {
 			Origin string `header:"Origin"`
@@ -397,6 +397,11 @@ func (h *handler) registerVerification(api huma.API) {
 			}
 			if err := h.allowWrite(p, "verify", visitorVerifyRequests); err != nil {
 				return nil, err
+			}
+			// A visitor who has not written yet has no contact, so no address to verify: the first
+			// message makes the contact, and the widget asks again then.
+			if p.ContactID == uuid.Nil {
+				return &struct{ Body visitorVerification }{visitorVerification{Status: domain.VerificationNone}}, nil
 			}
 			now := time.Now()
 			var out visitorVerification

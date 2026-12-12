@@ -183,6 +183,8 @@ export type MockOptions = {
    * preview, which follows unsaved edits).
    */
   bot?: BotRef | null;
+  /** The session has no contact until a conversation is started (contracts/api.md "Widget"). */
+  lazyContact?: boolean;
 };
 
 export type Mock = {
@@ -220,6 +222,7 @@ export function createMock(o: MockOptions = {}): Mock {
   };
   const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
   const b64 = (x: object) => btoa(JSON.stringify(x)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+  let hasContact = !o.lazyContact;
   const wsToken = () => `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ purpose: "widget_ws", sub: contact.id, wid: WID, exp: Date.now() / 1000 + 300 })}.mock`;
   let n = 0;
   const uid = () => {
@@ -448,6 +451,17 @@ export function createMock(o: MockOptions = {}): Mock {
     if (path === "/v1/widget/session") {
       if (typeof body.email === "string") contact.email = body.email;
       if (typeof body.name === "string") contact.name = body.name;
+      // No contact until the first message: no socket and nothing to verify yet.
+      if (!hasContact) {
+        return json({
+          email_collected: !!contact.email,
+          visitor_token: "od_vis_mock",
+          contact: null,
+          ws_token: "",
+          gateway_url: "wss://mock.invalid/socket/widget",
+          verification: { status: "none", email: null, sent_at: null, resend_at: null },
+        });
+      }
       return json({
         email_collected: !!contact.email,
         visitor_token: "od_vis_mock",
@@ -459,6 +473,7 @@ export function createMock(o: MockOptions = {}): Mock {
     }
     // One link while one still works; another a minute after the last (contracts/api.md "Contact verification").
     if (path === "/v1/widget/verification" && method === "POST") {
+      if (!hasContact) return json({ status: "none", email: null, sent_at: null, resend_at: null });
       const v = verification();
       if (v.status !== "unverified" || (v.sent_at && body.resend !== true)) return json(v);
       if (v.resend_at && Date.parse(v.resend_at) > Date.now()) {
@@ -475,6 +490,7 @@ export function createMock(o: MockOptions = {}): Mock {
         return json({ status: 422, title: "Unprocessable Entity", code: "validation_failed", detail: "topic_id is not a topic of this widget" }, 422);
       }
       lastTopic = typeof body.topic_id === "string" ? body.topic_id : null;
+      hasContact = true;
       const cid = uid();
       const text = String(body.body ?? "");
       const c: Conversation = { id: cid, subject: text.slice(0, 60) || "New conversation", status: "open", last_message_preview: text, last_message_at: ago(0) };
@@ -600,7 +616,7 @@ export function createMock(o: MockOptions = {}): Mock {
       return links;
     },
     verify(merged = false) {
-      if (verified || !contact.email) return false;
+      if (verified || !hasContact || !contact.email) return false;
       const id = contact.id;
       const data = { contact_id: id, verification: { status: "verified", via: "email", verified_at: new Date().toISOString() }, merged };
       if (merged) {
