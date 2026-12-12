@@ -228,8 +228,8 @@ type graphHistoryFolder struct {
 // graphHistoryStart is the first page of a folder's history round. Its window reaches at
 // least as far back as the folder's live round (the connect, less the first sync's 30
 // days), so its link can take that round's place; mail before since is listed and left out.
-func (s *service) graphHistoryStart(r *historyRun, f *folderRow) string {
-	target := s.graphBase + "/me/mailFolders/" + url.PathEscape(f.RemoteID) + "/messages/delta?$select=" + graphDeltaSelect
+func (s *service) graphHistoryStart(r *historyRun, g *graphProvider, f *folderRow) string {
+	target := s.graphBase + g.mailboxPath() + "/mailFolders/" + url.PathEscape(f.RemoteID) + "/messages/delta?$select=" + graphDeltaSelect
 	if r.h.Since == nil {
 		return target
 	}
@@ -256,7 +256,7 @@ func (s *service) graphHistory(ctx context.Context, r *historyRun, g *graphProvi
 				var out struct {
 					TotalItemCount int `json:"totalItemCount"`
 				}
-				err := g.do(ctx, http.MethodGet, "/me/mailFolders/"+url.PathEscape(f.RemoteID)+"?$select=totalItemCount", nil, &out)
+				err := g.do(ctx, http.MethodGet, g.mailboxPath()+"/mailFolders/"+url.PathEscape(f.RemoteID)+"?$select=totalItemCount", nil, &out)
 				if isNotFound(err) {
 					continue
 				}
@@ -280,7 +280,7 @@ func (s *service) graphHistory(ctx context.Context, r *historyRun, g *graphProvi
 			}
 			target := fs.Next
 			if target == "" {
-				target = s.graphHistoryStart(r, f)
+				target = s.graphHistoryStart(r, g, f)
 			}
 			var page graphDeltaPage
 			err := s.callJSON(ctx, r.p.a, "Microsoft", http.MethodGet, target, nil, &page,

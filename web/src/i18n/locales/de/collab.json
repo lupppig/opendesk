@@ -484,6 +484,8 @@
       "oauth_state": "Die Anmeldung ist abgelaufen oder kam aus einem anderen Browser. Versuch es noch einmal.",
       "access_denied": "Die Anmeldung wurde abgebrochen oder von Google blockiert. Bei Google Workspace muss ein Admin opendesk eventuell erst vertrauen: Die Schritte findest du unter Konto verbinden, Google.",
       "provider_error": "Der Anbieter hat die Verbindung abgelehnt. Versuch es gleich noch einmal.",
+      "shared_mailbox_permissions": "Microsoft hat den Zugriff auf freigegebene Postfächer nicht erteilt. Bitte deinen Microsoft-365-Admin, die Berechtigungen dafür freizugeben.",
+      "shared_mailbox_access": "Microsoft konnte das freigegebene Postfach nicht öffnen. Prüfe seine Adresse und melde dich mit einem Microsoft-365-Konto an, das Vollzugriff darauf hat.",
       "account_conflict": "Jemand in diesem Workspace hat diese Adresse schon verbunden.",
       "collab_required": "Collab gibt es in den Tarifen Pro und Premium. Upgrade, um es zu nutzen.",
       "forbidden": "Du kannst in diesem Workspace keine Konten verbinden.",
@@ -505,6 +507,12 @@
     "googleHint": "Gmail und Google Workspace",
     "microsoft": "Microsoft",
     "microsoftHint": "Outlook und Microsoft 365",
+    "microsoftShared": {
+      "add": "Freigegebenes Microsoft-365-Postfach hinzufügen",
+      "address": "Adresse des freigegebenen Postfachs",
+      "addressHint": "Gib die primäre E-Mail-Adresse des freigegebenen Postfachs ein.",
+      "loginHint": "Deine Microsoft-365-Anmeldeadresse"
+    },
     "imap": "Andere (IMAP)",
     "imapHint": "Jeder Server mit IMAP und SMTP",
     "none": "Auf dieser Instanz ist noch kein Anbieter eingerichtet. Bitte die Person, die sie betreibt, einen Google- oder Microsoft-Client hinzuzufügen oder IMAP einzuschalten.",
@@ -647,6 +655,7 @@
       },
       "none": {
         "microsoft": "Verbinde das Konto neu, um seine automatischen Antworten in Outlook hier zu sehen und zu ändern.",
+        "microsoftShared": "Verwalte automatische Antworten für dieses freigegebene Postfach in Outlook.",
         "imap": "IMAP-Server teilen automatische Antworten nicht mit Apps. Richte eine bei deinem E-Mail-Anbieter ein."
       },
       "start": "Beginnt",

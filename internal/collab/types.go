@@ -142,6 +142,8 @@ type MailAccount struct {
 	IMAP                 *IMAPSettings `json:"imap,omitempty"`
 	CreatedAt            time.Time     `json:"created_at"`
 
+	MicrosoftSharedMailbox bool `json:"microsoft_shared_mailbox,omitempty" doc:"Connected through a Microsoft 365 user's delegated access"`
+
 	// How its own settings sync with the provider (contracts/collab.md "Account settings").
 	SignatureSync     string       `json:"signature_sync" enum:"two_way,read_only,none"`
 	SignatureSyncedAt *time.Time   `json:"signature_synced_at"`

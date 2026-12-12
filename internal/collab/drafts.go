@@ -237,7 +237,7 @@ func (g *graphProvider) createFromMIME(ctx context.Context, raw []byte) (string,
 	if len(encoded) > graphMaxRequest {
 		return "", "", &providerError{msg: "Microsoft accepts messages up to about 3 MB (attachments included).", permanent: true}
 	}
-	body, err := g.s.call(ctx, g.a, "Microsoft", restRequest{method: http.MethodPost, url: g.s.graphBase + "/me/messages",
+	body, err := g.s.call(ctx, g.a, "Microsoft", restRequest{method: http.MethodPost, url: g.s.graphBase + g.mailboxPath() + "/messages",
 		body: []byte(encoded), contentType: "text/plain", headers: graphHeaders})
 	if err != nil {
 		return "", "", err
@@ -276,7 +276,7 @@ func (g *graphProvider) SaveDraft(ctx context.Context, d draftSave) (draftRef, e
 			ID             string `json:"id"`
 			ConversationID string `json:"conversationId"`
 		}
-		err := g.do(ctx, http.MethodPatch, "/me/messages/"+url.PathEscape(d.Existing.RemoteID), patch, &out)
+		err := g.do(ctx, http.MethodPatch, g.mailboxPath()+"/messages/"+url.PathEscape(d.Existing.RemoteID), patch, &out)
 		if err == nil {
 			return draftRef{RemoteID: d.Existing.RemoteID, ThreadRemoteID: out.ConversationID, FolderRemoteIDs: drafts}, nil
 		}
@@ -290,7 +290,7 @@ func (g *graphProvider) SaveDraft(ctx context.Context, d draftSave) (draftRef, e
 		return draftRef{}, err
 	}
 	if d.Existing != nil {
-		if err := g.do(ctx, http.MethodDelete, "/me/messages/"+url.PathEscape(d.Existing.RemoteID), nil, nil); err != nil && !isNotFound(err) {
+		if err := g.do(ctx, http.MethodDelete, g.mailboxPath()+"/messages/"+url.PathEscape(d.Existing.RemoteID), nil, nil); err != nil && !isNotFound(err) {
 			g.s.log.Info("collab old draft version not deleted", "account_id", g.a.ID, "reason", safeError(err))
 		}
 	}
@@ -298,7 +298,7 @@ func (g *graphProvider) SaveDraft(ctx context.Context, d draftSave) (draftRef, e
 }
 
 func (g *graphProvider) DeleteDraft(ctx context.Context, ref MessageRef, _ string) error {
-	err := g.do(ctx, http.MethodDelete, "/me/messages/"+url.PathEscape(ref.RemoteID), nil, nil)
+	err := g.do(ctx, http.MethodDelete, g.mailboxPath()+"/messages/"+url.PathEscape(ref.RemoteID), nil, nil)
 	if isNotFound(err) {
 		return nil
 	}
@@ -307,7 +307,7 @@ func (g *graphProvider) DeleteDraft(ctx context.Context, ref MessageRef, _ strin
 
 // SendDraft sends the draft; the sent copy keeps its (immutable) id in Sent Items.
 func (g *graphProvider) SendDraft(ctx context.Context, ref MessageRef, _ string, _ []byte, _ SendInfo) (SentRef, error) {
-	if err := g.do(ctx, http.MethodPost, "/me/messages/"+url.PathEscape(ref.RemoteID)+"/send", nil, nil); err != nil {
+	if err := g.do(ctx, http.MethodPost, g.mailboxPath()+"/messages/"+url.PathEscape(ref.RemoteID)+"/send", nil, nil); err != nil {
 		return SentRef{}, err
 	}
 	out := SentRef{RemoteID: ref.RemoteID, ThreadRemoteID: ref.ThreadRemoteID}

@@ -463,6 +463,8 @@
       "oauth_state": "登录已过期，或来自其他浏览器。请重试。",
       "access_denied": "登录被取消，或被 Google 阻止。在 Google Workspace 上，可能需要管理员先信任 opendesk：相关步骤见“连接账户”的 Google 部分。",
       "provider_error": "服务商拒绝了连接。请稍后重试。",
+      "shared_mailbox_permissions": "Microsoft 未授予共享邮件权限。请让 Microsoft 365 管理员批准相关权限，然后重试。",
+      "shared_mailbox_access": "Microsoft 无法打开此共享邮箱。请检查邮箱地址，并使用对此邮箱具有完全访问权限的 Microsoft 365 帐户登录。",
       "account_conflict": "此工作区里已有人连接了该地址。",
       "collab_required": "Pro 和 Premium 套餐包含 Collab。升级后即可使用。",
       "forbidden": "你不能在此工作区连接账户。",
@@ -484,6 +486,12 @@
     "googleHint": "Gmail 和 Google Workspace",
     "microsoft": "Microsoft",
     "microsoftHint": "Outlook 和 Microsoft 365",
+    "microsoftShared": {
+      "add": "添加 Microsoft 365 共享邮箱",
+      "address": "共享邮箱地址",
+      "addressHint": "请输入共享邮箱的主电子邮件地址。",
+      "loginHint": "你的 Microsoft 365 登录地址"
+    },
     "imap": "其他（IMAP）",
     "imapHint": "任何支持 IMAP 和 SMTP 的服务器",
     "none": "此实例还没有配置任何服务商。请联系实例管理员添加 Google 或 Microsoft 客户端，或开启 IMAP。",
@@ -634,6 +642,7 @@
       },
       "none": {
         "microsoft": "重新连接账户后即可在这里查看和修改它的 Outlook 自动回复。",
+        "microsoftShared": "请在 Outlook 中管理此共享邮箱的自动答复。",
         "imap": "IMAP 服务器不向应用共享自动回复。请在你的邮件服务商处设置。"
       },
       "start": "开始",

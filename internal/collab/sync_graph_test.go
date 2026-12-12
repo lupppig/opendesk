@@ -28,6 +28,7 @@ type fakeGraph struct {
 	// place in them, so a link read again answers the same, as Graph's do.
 	changes  map[string][]map[string]any
 	pageSize int      // delta items a page
+	mailbox  string   // delegated target, or empty when the API should use /me
 	moves    []string // "id->folder"
 	patches  []string // "id:json"
 	drafts   []string // MIME of created drafts
@@ -61,6 +62,16 @@ func newFakeGraph(t *testing.T) *fakeGraph {
 	g.srv = httptest.NewServer(g)
 	t.Cleanup(g.srv.Close)
 	return g
+}
+
+func (g *fakeGraph) account(w *world, delegated bool, visibility string, audience Audience) *accountRow {
+	a := w.account(w.agent, ProviderMicrosoft, visibility, audience)
+	if delegated {
+		g.mailbox = a.Email
+		a.Config.MicrosoftDelegate = "delegate@example.com"
+		mustExec(w.t, w.d, `UPDATE collab_accounts SET config = $2 WHERE id = $1`, a.ID, a.Config)
+	}
+	return a
 }
 
 func (g *fakeGraph) item(m *graphFakeMsg) map[string]any {
@@ -116,6 +127,15 @@ func (g *fakeGraph) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(v)
 	}
 	p := r.URL.Path
+	if g.mailbox != "" && !strings.HasPrefix(p, "/delta/") && !strings.HasPrefix(p, "/next/") {
+		target, ok := strings.CutPrefix(p, "/users/"+g.mailbox+"/")
+		if !ok {
+			g.t.Errorf("request escaped the delegated mailbox: %s %s", r.Method, p)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		p = "/me/" + target
+	}
 	parts := strings.Split(strings.Trim(p, "/"), "/")
 	switch {
 	case p == "/me" || strings.HasPrefix(p, "/me/mailboxSettings"):
@@ -412,10 +432,15 @@ func TestGraphSyncBurstKeepsReadingTheFolder(t *testing.T) {
 }
 
 func TestGraphSync(t *testing.T) {
+	t.Run("personal", func(t *testing.T) { testGraphSync(t, false) })
+	t.Run("shared", func(t *testing.T) { testGraphSync(t, true) })
+}
+
+func testGraphSync(t *testing.T, delegated bool) {
 	w := newWorld(t)
 	g := newFakeGraph(t)
 	w.s.graphBase = g.srv.URL
-	a := w.account(w.agent, ProviderMicrosoft, VisibilityShared, Audience{Everyone: true})
+	a := g.account(w, delegated, VisibilityShared, Audience{Everyone: true})
 	g.add("g1", "c1", "f-inbox", false, testMail{from: "Frank <frank@example.com>", to: a.Email, subject: "Order", msgID: "o1@example.com", body: "Where is it?"})
 	g.add("g2", "c1", "f-sent", true, testMail{from: a.Email, to: "frank@example.com", subject: "Re: Order", msgID: "o2@acme.test",
 		inReplyTo: "o1@example.com", body: "On its way"})

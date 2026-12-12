@@ -10,6 +10,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/useopendesk/opendesk/internal/httpx"
 )
 
 // Labels beyond Gmail (contracts/collab.md "Labels and colours"): Outlook categories are
@@ -24,6 +26,8 @@ import (
 // colours, until the account is connected again.
 
 const categoryPrefix = "category:"
+
+var errSharedMasterCategories = httpx.E(422, "shared_master_categories_unsupported", "Manage the shared mailbox's category list in Outlook.")
 
 func isCategory(remoteID string) bool { return strings.HasPrefix(remoteID, categoryPrefix) }
 
@@ -101,6 +105,9 @@ func (c graphCategory) remote() RemoteFolder {
 // masterCategories reads the account's category list; ok is false when the account may
 // not read it (no MailboxSettings scope) or Microsoft did not answer.
 func (g *graphProvider) masterCategories(ctx context.Context) ([]graphCategory, bool) {
+	if g.a.Config.MicrosoftDelegate != "" {
+		return nil, false
+	}
 	var out struct {
 		Value []graphCategory `json:"value"`
 	}
@@ -152,6 +159,9 @@ func (g *graphProvider) categories(ctx context.Context) ([]RemoteFolder, error) 
 
 // findCategory is the master category with the label's name.
 func (g *graphProvider) findCategory(ctx context.Context, f RemoteFolder) (*graphCategory, error) {
+	if g.a.Config.MicrosoftDelegate != "" {
+		return nil, errSharedMasterCategories
+	}
 	var out struct {
 		Value []graphCategory `json:"value"`
 	}
@@ -169,6 +179,9 @@ func (g *graphProvider) findCategory(ctx context.Context, f RemoteFolder) (*grap
 
 // CreateLabel adds a master category.
 func (g *graphProvider) CreateLabel(ctx context.Context, name, tone string) (RemoteFolder, error) {
+	if g.a.Config.MicrosoftDelegate != "" {
+		return RemoteFolder{}, errSharedMasterCategories
+	}
 	preset := "none"
 	if p, ok := tonePresets[tone]; ok {
 		preset = p
@@ -228,7 +241,7 @@ func (g *graphProvider) applyCategories(ctx context.Context, op ApplyOp) error {
 	}
 	name := categoryName(op.Target.RemoteID)
 	for _, m := range op.Messages {
-		path := "/me/messages/" + url.PathEscape(m.RemoteID)
+		path := g.mailboxPath() + "/messages/" + url.PathEscape(m.RemoteID)
 		var cur struct {
 			Categories []string `json:"categories"`
 		}

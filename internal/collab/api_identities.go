@@ -342,7 +342,7 @@ func (s *service) registerIdentityRoutes(api huma.API) {
 				}
 			}{}
 			out.Body.Addresses = []string{}
-			if a.Provider != ProviderMicrosoft || a.Config.Demo {
+			if a.Provider != ProviderMicrosoft || a.Config.Demo || a.Config.MicrosoftDelegate != "" {
 				return out, nil
 			}
 			idents, err := accountIdentities(ctx, s.d.DB.Pool, a)

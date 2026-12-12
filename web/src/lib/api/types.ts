@@ -3289,6 +3289,8 @@ export type MailAccount = {
   id: string;
   provider: MailProvider;
   email: string;
+  /** Connected through a Microsoft 365 user's delegated access. */
+  microsoft_shared_mailbox?: boolean;
   /** How the sidebar names it; the address by default. */
   name: string;
   /** The From name of its mail. */

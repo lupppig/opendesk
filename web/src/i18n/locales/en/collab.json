@@ -507,6 +507,8 @@
       "oauth_state": "The sign-in expired or came from another browser. Try again.",
       "access_denied": "The sign-in was cancelled or Google blocked it. On Google Workspace, an admin may need to trust opendesk first: the steps are under Connect account, Google.",
       "provider_error": "The provider refused the connection. Try again in a moment.",
+      "shared_mailbox_permissions": "Microsoft did not grant access to shared mail. Ask your Microsoft 365 admin to approve the shared mail permissions and try again.",
+      "shared_mailbox_access": "Microsoft could not open this shared mailbox. Check its address and sign in with a Microsoft 365 account that has Full Access to it.",
       "account_conflict": "Someone in this workspace already connected that address.",
       "collab_required": "Collab is on the Pro and Premium plans. Upgrade to use it.",
       "forbidden": "You cannot connect accounts in this workspace.",
@@ -528,6 +530,12 @@
     "googleHint": "Gmail and Google Workspace",
     "microsoft": "Microsoft",
     "microsoftHint": "Outlook and Microsoft 365",
+    "microsoftShared": {
+      "add": "Add a Microsoft 365 shared mailbox",
+      "address": "Shared mailbox address",
+      "addressHint": "Enter the shared mailbox's primary email address.",
+      "loginHint": "Your Microsoft 365 sign-in address"
+    },
     "imap": "Other (IMAP)",
     "imapHint": "Any server with IMAP and SMTP",
     "none": "No provider is set up on this instance yet. Ask whoever runs it to add a Google or Microsoft client, or turn on IMAP.",
@@ -679,6 +687,7 @@
       },
       "none": {
         "microsoft": "Reconnect the account to see and change its Outlook automatic replies here.",
+        "microsoftShared": "Manage automatic replies for this shared mailbox in Outlook.",
         "imap": "IMAP servers don't share automatic replies with apps. Set one up with your mail provider."
       },
       "start": "Starts",

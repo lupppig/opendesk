@@ -95,7 +95,7 @@ func displayNameSync(a *accountRow) string {
 	case ProviderGoogle:
 		return signatureSync(a)
 	case ProviderMicrosoft:
-		if a.settings().DisplayNameEdited {
+		if a.Config.MicrosoftDelegate != "" || a.settings().DisplayNameEdited {
 			return SyncNone
 		}
 		return SyncReadOnly
@@ -110,6 +110,9 @@ func outOfOfficeSync(a *accountRow) string {
 	case ProviderGoogle:
 		return signatureSync(a)
 	case ProviderMicrosoft:
+		if a.Config.MicrosoftDelegate != "" {
+			return SyncNone
+		}
 		if accountHasScope(a, msMailboxSettingsScope) {
 			return SyncTwoWay
 		}
@@ -161,6 +164,9 @@ func (s *service) syncSettings(ctx context.Context, prov Provider) {
 	case *gmailProvider:
 		a, read = pr.a, pr.readSettings
 	case *graphProvider:
+		if pr.a.Config.MicrosoftDelegate != "" {
+			return
+		}
 		a, read = pr.a, pr.readSettings
 	default:
 		return

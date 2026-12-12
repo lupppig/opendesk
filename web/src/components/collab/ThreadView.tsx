@@ -635,7 +635,7 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
             />
             {hasLabels && (
               <LabelsPicker
-                accountId={detail.account.id}
+                accountId={account?.microsoft_shared_mailbox ? undefined : detail.account.id}
                 folders={folders ?? []}
                 applied={labelIds}
                 open={labelOpen}

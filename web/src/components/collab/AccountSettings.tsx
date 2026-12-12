@@ -159,14 +159,14 @@ export function OutOfOfficeSection({ account, manage, onReconnect }: { account: 
           <SyncLine
             sync="none"
             actions={
-              provider === "microsoft" && manage ? (
+              provider === "microsoft" && manage && !account.microsoft_shared_mailbox ? (
                 <Button size="sm" onClick={onReconnect}>
                   {t("detail.reconnect")}
                 </Button>
               ) : undefined
             }
           >
-            {provider === "microsoft" ? t("detail.ooo.none.microsoft") : t("detail.ooo.none.imap")}
+            {t(`detail.ooo.none.${account.microsoft_shared_mailbox ? "microsoftShared" : provider === "microsoft" ? "microsoft" : "imap"}`)}
           </SyncLine>
         </div>
       </Section>

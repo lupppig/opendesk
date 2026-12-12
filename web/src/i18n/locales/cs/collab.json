@@ -538,6 +538,8 @@
       "oauth_state": "Platnost přihlášení vypršela nebo pochází z jiného prohlížeče. Zkuste to znovu.",
       "access_denied": "Přihlášení bylo zrušeno nebo ho Google zablokoval. V Google Workspace může být nutné, aby administrátor nejprve označil opendesk jako důvěryhodnou aplikaci: postup najdete pod „Připojit účet“, „Google“.",
       "provider_error": "Poskytovatel připojení odmítl. Zkuste to za chvíli znovu.",
+      "shared_mailbox_permissions": "Microsoft nepovolil přístup ke sdílené poště. Požádejte správce Microsoftu 365 o schválení oprávnění a zkuste to znovu.",
+      "shared_mailbox_access": "Microsoft nemohl otevřít sdílenou schránku. Zkontrolujte její adresu a přihlaste se účtem Microsoftu 365, který k ní má úplný přístup.",
       "account_conflict": "Tuto adresu již někdo v tomto workspace připojil.",
       "collab_required": "Collab je součástí tarifů Pro a Premium. Přejděte na vyšší tarif, abyste ho mohli používat.",
       "forbidden": "V tomto workspace nemůžete připojovat účty.",
@@ -559,6 +561,12 @@
     "googleHint": "Gmail a Google Workspace",
     "microsoft": "Microsoft",
     "microsoftHint": "Outlook a Microsoft 365",
+    "microsoftShared": {
+      "add": "Přidat sdílenou schránku Microsoftu 365",
+      "address": "Adresa sdílené schránky",
+      "addressHint": "Zadejte hlavní e-mailovou adresu sdílené schránky.",
+      "loginHint": "Vaše přihlašovací adresa pro Microsoft 365"
+    },
     "imap": "Jiný (IMAP)",
     "imapHint": "Libovolný server s IMAP a SMTP",
     "none": "V této instanci zatím není nastavený žádný poskytovatel. Požádejte jejího správce, aby přidal klienta Google nebo Microsoft nebo zapnul IMAP.",
@@ -709,6 +717,7 @@
       },
       "none": {
         "microsoft": "Znovu připojte účet, abyste zde mohli zobrazit a měnit automatické odpovědi Outlooku.",
+        "microsoftShared": "Automatické odpovědi této sdílené schránky spravujte v Outlooku.",
         "imap": "Servery IMAP nesdílejí automatické odpovědi s aplikacemi. Nastavte je u svého poskytovatele pošty."
       },
       "start": "Začátek",

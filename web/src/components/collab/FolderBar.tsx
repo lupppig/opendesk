@@ -275,7 +275,10 @@ export function FolderBar({
   }));
   if (extra)
     items.push({ id: extra.id, label: extra.label, icon: extra.icon, count: pickCount(tabBadge(prefs, extra.id), extra.nums), active: true, link: null, folder });
-  const providerOf = (f: MailFolder | undefined) => (f ? accounts.find((a) => a.id === f.account_id)?.provider : undefined);
+  const providerOf = (f: MailFolder | undefined) => {
+    const owner = f && accounts.find((a) => a.id === f.account_id);
+    return owner?.microsoft_shared_mailbox ? undefined : owner?.provider;
+  };
 
   // The tabs scroll sideways when they don't fit (a narrow list beside an open conversation,
   // or many tabs): arrows show while there is more on that side, the wheel scrolls too, and

@@ -46,6 +46,20 @@ func (g *graphProvider) do(ctx context.Context, method, target string, in, out a
 
 func (g *graphProvider) Close() {}
 
+func graphMailboxPath(address string) string {
+	if address == "" {
+		return "/me"
+	}
+	return "/users/" + url.PathEscape(address)
+}
+
+func (g *graphProvider) mailboxPath() string {
+	if g.a.Config.MicrosoftDelegate != "" {
+		return graphMailboxPath(g.a.Email)
+	}
+	return graphMailboxPath("")
+}
+
 type graphFolder struct {
 	ID               string `json:"id"`
 	DisplayName      string `json:"displayName"`
@@ -63,7 +77,7 @@ func (g *graphProvider) wellKnown(ctx context.Context) (map[string]string, error
 	roles := map[string]string{}
 	for _, w := range graphWellKnown {
 		var f graphFolder
-		err := g.do(ctx, http.MethodGet, "/me/mailFolders/"+w.name+"?$select=id", nil, &f)
+		err := g.do(ctx, http.MethodGet, g.mailboxPath()+"/mailFolders/"+w.name+"?$select=id", nil, &f)
 		if isNotFound(err) {
 			continue
 		}
@@ -111,7 +125,7 @@ func (g *graphProvider) Folders(ctx context.Context) ([]RemoteFolder, error) {
 				}
 				out = append(out, RemoteFolder{RemoteID: f.ID, Name: f.DisplayName, Path: path, Role: roles[f.ID], Kind: KindFolder})
 				if f.ChildFolderCount > 0 && depth < 8 {
-					if err := walk("/me/mailFolders/"+url.PathEscape(f.ID)+"/childFolders?$top=100&$select=id,displayName,parentFolderId,childFolderCount",
+					if err := walk(g.mailboxPath()+"/mailFolders/"+url.PathEscape(f.ID)+"/childFolders?$top=100&$select=id,displayName,parentFolderId,childFolderCount",
 						path, depth+1); err != nil {
 						return err
 					}
@@ -121,7 +135,7 @@ func (g *graphProvider) Folders(ctx context.Context) ([]RemoteFolder, error) {
 		}
 		return nil
 	}
-	if err := walk("/me/mailFolders?$top=100&$select=id,displayName,parentFolderId,childFolderCount", "", 0); err != nil {
+	if err := walk(g.mailboxPath()+"/mailFolders?$top=100&$select=id,displayName,parentFolderId,childFolderCount", "", 0); err != nil {
 		return nil, err
 	}
 	// Categories are the account's labels (categories.go).
@@ -138,10 +152,10 @@ func (g *graphProvider) Folders(ctx context.Context) ([]RemoteFolder, error) {
 }
 
 func (g *graphProvider) CreateFolder(ctx context.Context, name string, parent *RemoteFolder) (RemoteFolder, error) {
-	target := "/me/mailFolders"
+	target := g.mailboxPath() + "/mailFolders"
 	path := name
 	if parent != nil {
-		target = "/me/mailFolders/" + url.PathEscape(parent.RemoteID) + "/childFolders"
+		target += "/" + url.PathEscape(parent.RemoteID) + "/childFolders"
 		path = parent.Path + "/" + name
 	}
 	var f graphFolder
@@ -156,7 +170,7 @@ func (g *graphProvider) RenameFolder(ctx context.Context, f RemoteFolder, name s
 		return RemoteFolder{}, errCategoryRename
 	}
 	var out graphFolder
-	if err := g.do(ctx, http.MethodPatch, "/me/mailFolders/"+url.PathEscape(f.RemoteID), map[string]string{"displayName": name}, &out); err != nil {
+	if err := g.do(ctx, http.MethodPatch, g.mailboxPath()+"/mailFolders/"+url.PathEscape(f.RemoteID), map[string]string{"displayName": name}, &out); err != nil {
 		return RemoteFolder{}, err
 	}
 	f.Name = out.DisplayName
@@ -172,7 +186,7 @@ func (g *graphProvider) DeleteFolder(ctx context.Context, f RemoteFolder) error 
 	if isCategory(f.RemoteID) {
 		return g.deleteCategory(ctx, f)
 	}
-	err := g.do(ctx, http.MethodDelete, "/me/mailFolders/"+url.PathEscape(f.RemoteID), nil, nil)
+	err := g.do(ctx, http.MethodDelete, g.mailboxPath()+"/mailFolders/"+url.PathEscape(f.RemoteID), nil, nil)
 	if isNotFound(err) {
 		return nil
 	}
@@ -189,7 +203,7 @@ func fetchGraphRaw(ctx context.Context, g *graphProvider, id string) ([]byte, er
 
 func (g *graphProvider) FetchRaw(ctx context.Context, ref MessageRef) ([]byte, error) {
 	return g.s.call(ctx, g.a, "Microsoft", restRequest{method: http.MethodGet,
-		url: g.s.graphBase + "/me/messages/" + url.PathEscape(ref.RemoteID) + "/$value", headers: graphHeaders, limit: maxRawBytes})
+		url: g.s.graphBase + g.mailboxPath() + "/messages/" + url.PathEscape(ref.RemoteID) + "/$value", headers: graphHeaders, limit: maxRawBytes})
 }
 
 // Apply makes an action at Microsoft (contracts/collab.md "Actions").
@@ -216,7 +230,7 @@ func (g *graphProvider) Apply(ctx context.Context, op ApplyOp) error {
 		dest = target.RemoteID
 	}
 	for _, m := range op.Messages {
-		path := "/me/messages/" + url.PathEscape(m.RemoteID)
+		path := g.mailboxPath() + "/messages/" + url.PathEscape(m.RemoteID)
 		var err error
 		if patch != nil {
 			err = g.do(ctx, http.MethodPatch, path, patch, nil)
@@ -264,7 +278,7 @@ func (g *graphProvider) Send(ctx context.Context, raw []byte, info SendInfo) (Se
 	if len(encoded) > graphMaxRequest {
 		return SentRef{}, &providerError{msg: "Microsoft accepts messages up to about 3 MB (attachments included).", permanent: true}
 	}
-	body, err := g.s.call(ctx, g.a, "Microsoft", restRequest{method: http.MethodPost, url: g.s.graphBase + "/me/messages",
+	body, err := g.s.call(ctx, g.a, "Microsoft", restRequest{method: http.MethodPost, url: g.s.graphBase + g.mailboxPath() + "/messages",
 		body: []byte(encoded), contentType: "text/plain", headers: graphHeaders})
 	if err != nil {
 		return SentRef{}, err
@@ -276,9 +290,9 @@ func (g *graphProvider) Send(ctx context.Context, raw []byte, info SendInfo) (Se
 	if err := json.Unmarshal(body, &draft); err != nil || draft.ID == "" {
 		return SentRef{}, &providerError{msg: "Microsoft did not accept the message."}
 	}
-	if err := g.do(ctx, http.MethodPost, "/me/messages/"+url.PathEscape(draft.ID)+"/send", nil, nil); err != nil {
+	if err := g.do(ctx, http.MethodPost, g.mailboxPath()+"/messages/"+url.PathEscape(draft.ID)+"/send", nil, nil); err != nil {
 		// Do not leave the unsent draft behind.
-		_ = g.do(context.WithoutCancel(ctx), http.MethodDelete, "/me/messages/"+url.PathEscape(draft.ID), nil, nil)
+		_ = g.do(context.WithoutCancel(ctx), http.MethodDelete, g.mailboxPath()+"/messages/"+url.PathEscape(draft.ID), nil, nil)
 		return SentRef{}, err
 	}
 	ref := SentRef{RemoteID: draft.ID, ThreadRemoteID: draft.ConversationID}
@@ -368,7 +382,7 @@ func (s *service) syncGraph(ctx context.Context, p *pass, g *graphProvider) erro
 			target, st.Initial = st.Delta, false
 		default:
 			since := time.Now().Add(-initialWindow).UTC().Format(time.RFC3339)
-			target = s.graphBase + "/me/mailFolders/" + url.PathEscape(f.RemoteID) + "/messages/delta?$select=" + graphDeltaSelect +
+			target = s.graphBase + g.mailboxPath() + "/mailFolders/" + url.PathEscape(f.RemoteID) + "/messages/delta?$select=" + graphDeltaSelect +
 				"&$filter=" + url.QueryEscape("receivedDateTime ge "+since)
 			st = folderDeltaState{Initial: true}
 		}

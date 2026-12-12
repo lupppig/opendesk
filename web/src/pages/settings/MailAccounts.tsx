@@ -25,7 +25,7 @@ import { relLong } from "@/lib/format";
 import { atLeast, useRole, useSession } from "@/lib/session";
 
 const stateOf: Record<MailAccount["status"], ItemState> = { active: "active", syncing: "pending", error: "failing", paused: "paused" };
-const oauthErrors = ["oauth_state", "access_denied", "provider_error", "account_conflict", "collab_required", "forbidden", "internal"] as const;
+const oauthErrors = ["oauth_state", "access_denied", "provider_error", "shared_mailbox_permissions", "shared_mailbox_access", "account_conflict", "collab_required", "forbidden", "internal"] as const;
 
 export function AccountStatus({ account }: { account: MailAccount }) {
   const { t } = useTranslation("collab");
@@ -52,7 +52,7 @@ export function useReconnect() {
   return async (a: MailAccount) => {
     if (a.provider === "imap") return void navigate({ to: "/settings/mail-accounts/$accountId", params: { accountId: a.id } });
     try {
-      await startOAuth(a.provider, { visibility: a.visibility, shared_with: a.visibility === "shared" ? a.shared_with : undefined, account_id: a.id, email: a.email });
+      await startOAuth(a.provider, { visibility: a.visibility, shared_with: a.visibility === "shared" ? a.shared_with : undefined, account_id: a.id });
     } catch (e) {
       toast.error(errorMessage(e));
     }

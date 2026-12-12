@@ -90,6 +90,7 @@ While an app is in **Testing**, add each Google account under **Audience → Tes
    - **Microsoft Graph → Delegated**: `openid`, `email`, `profile`, `offline_access`, `User.Read`, `Mail.Send`
    - Only if mailboxes will sync over IMAP: **APIs my organization uses →** search **Office 365 Exchange Online → Delegated**: `IMAP.AccessAsUser.All`
    - Only for [mail accounts](#mail-accounts): **Microsoft Graph → Delegated**: `Mail.ReadWrite`, `MailboxSettings.ReadWrite`
+   - For Exchange Online shared mail accounts: **Microsoft Graph → Delegated**: `Mail.ReadWrite.Shared`, `Mail.Send.Shared`.
 
    For a single organization, click **Grant admin consent** so members are not asked individually.
 

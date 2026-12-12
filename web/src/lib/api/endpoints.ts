@@ -1234,6 +1234,8 @@ export type CollabOAuthStartBody = {
   name?: string;
   /** A login hint. */
   email?: string;
+  /** Microsoft only. The shared mailbox user principal name. */
+  shared_mailbox?: string;
   /** Reconnect this account (manage). */
   account_id?: string;
   /** Older mail to import once connected (since null: all of it); left out, none. */

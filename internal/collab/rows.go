@@ -25,6 +25,9 @@ type accountConfig struct {
 	// Scopes are the OAuth scopes the provider granted, from the code exchange and each
 	// refresh; nil for an account connected before they were recorded (the mail scopes only).
 	Scopes []string `json:"scopes,omitempty"`
+	// MicrosoftDelegate is the sign-in identity for an Exchange shared mailbox. Email
+	// on the account is the target mailbox address, which stays fixed on reconnect.
+	MicrosoftDelegate string `json:"microsoft_delegate,omitempty"`
 	// Settings is how the account's own settings sync with the provider (settings.go).
 	// Written only with jsonb_set under the row lock, so it never overwrites the rest.
 	Settings *settingsState `json:"settings,omitempty"`

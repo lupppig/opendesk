@@ -510,6 +510,8 @@
       "oauth_state": "La connexion a expiré ou provient d’un autre navigateur. Réessayez.",
       "access_denied": "La connexion a été annulée ou bloquée par Google. Sur Google Workspace, un admin doit peut-être d’abord approuver opendesk : les étapes sont dans Connecter un compte, Google.",
       "provider_error": "Le fournisseur a refusé la connexion. Réessayez dans un instant.",
+      "shared_mailbox_permissions": "Microsoft n’a pas autorisé l’accès au courrier partagé. Demandez à votre administrateur Microsoft 365 d’approuver les autorisations, puis réessayez.",
+      "shared_mailbox_access": "Microsoft n’a pas pu ouvrir cette boîte aux lettres partagée. Vérifiez son adresse et connectez-vous avec un compte Microsoft 365 qui dispose d’un accès total à cette boîte.",
       "account_conflict": "Une personne de cet espace de travail a déjà connecté cette adresse.",
       "collab_required": "Collab est inclus dans les offres Pro et Premium. Changez d’offre pour l’utiliser.",
       "forbidden": "Vous ne pouvez pas connecter de comptes dans cet espace de travail.",
@@ -531,6 +533,12 @@
     "googleHint": "Gmail et Google Workspace",
     "microsoft": "Microsoft",
     "microsoftHint": "Outlook et Microsoft 365",
+    "microsoftShared": {
+      "add": "Ajouter une boîte aux lettres partagée Microsoft 365",
+      "address": "Adresse de la boîte aux lettres partagée",
+      "addressHint": "Saisissez l’adresse e-mail principale de la boîte partagée.",
+      "loginHint": "Votre adresse de connexion Microsoft 365"
+    },
     "imap": "Autre (IMAP)",
     "imapHint": "Tout serveur avec IMAP et SMTP",
     "none": "Aucun fournisseur n’est encore configuré sur cette instance. Demandez à la personne qui la gère d’ajouter un client Google ou Microsoft, ou d’activer IMAP.",
@@ -673,6 +681,7 @@
       },
       "none": {
         "microsoft": "Reconnectez le compte pour consulter et modifier ses réponses automatiques Outlook ici.",
+        "microsoftShared": "Gérez les réponses automatiques de cette boîte aux lettres partagée dans Outlook.",
         "imap": "Les serveurs IMAP ne partagent pas les réponses automatiques avec les applications. Configurez-en une chez votre fournisseur de messagerie."
       },
       "start": "Début",

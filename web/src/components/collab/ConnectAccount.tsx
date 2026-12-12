@@ -24,6 +24,7 @@ import { AppPasswordGuide, GmailAppPasswordGuide, isGuideHost, ServerSummary } f
 import { GoogleGlyph, MicrosoftGlyph } from "@/components/mailboxes/kinds";
 import { PortInput, validPort } from "@/components/mailboxes/PortInput";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, TextInput } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -199,6 +200,8 @@ export function ConnectAccountDialog({ open, onOpenChange, status }: { open: boo
   const [visibility, setVisibility] = useState<"private" | "shared">("private");
   const [audience, setAudience] = useState<MailAudience>({ everyone: true, team_ids: [], user_ids: [] });
   const [hint, setHint] = useState("");
+  const [addSharedMailbox, setAddSharedMailbox] = useState(false);
+  const [mailboxAddress, setMailboxAddress] = useState("");
   const [scope, setScope] = useState<ConnectScope>("1y");
   const [imap, setImap] = useState<ImapForm>(emptyImap);
   const [failure, setFailure] = useState<string | null>(null);
@@ -212,6 +215,8 @@ export function ConnectAccountDialog({ open, onOpenChange, status }: { open: boo
     setVisibility("private");
     setAudience({ everyone: true, team_ids: [], user_ids: [] });
     setHint("");
+    setAddSharedMailbox(false);
+    setMailboxAddress("");
     setScope("1y");
     setImap(emptyImap);
     setFailure(null);
@@ -226,9 +231,17 @@ export function ConnectAccountDialog({ open, onOpenChange, status }: { open: boo
   // Shared with no one yet is allowed: the teammates may not have joined, and the owner adds them later.
   const nobodyYet = visibility === "shared" && audienceIsEmpty(audience);
   const appPassword = provider === "google" && method === "app_password";
+  const microsoftShared = provider === "microsoft" && addSharedMailbox;
 
   const oauth = useMutation({
-    mutationFn: (p: "google" | "microsoft") => startOAuth(p, { visibility, shared_with: shared, email: hint.trim() || undefined, history: connectHistory(scope) }),
+    mutationFn: (p: "google" | "microsoft") =>
+      startOAuth(p, {
+        visibility,
+        shared_with: shared,
+        email: hint.trim() || undefined,
+        shared_mailbox: microsoftShared ? mailboxAddress.trim() : undefined,
+        history: connectHistory(scope),
+      }),
     onSuccess: (left) => !left && setOpenedInBrowser(true),
     onError: (e) => setFailure(errorMessage(e)),
   });
@@ -315,7 +328,12 @@ export function ConnectAccountDialog({ open, onOpenChange, status }: { open: boo
           {t("connect.back")}
         </Button>
         {step === "audience" && provider && provider !== "imap" && !appPassword && (
-          <Button variant="primary" loading={oauth.isPending} onClick={() => oauth.mutate(provider as "google" | "microsoft")}>
+          <Button
+            variant="primary"
+            loading={oauth.isPending}
+            disabled={microsoftShared && !isEmail(mailboxAddress.trim())}
+            onClick={() => oauth.mutate(provider as "google" | "microsoft")}
+          >
             {t("connect.continueWith", { provider: providerName })}
           </Button>
         )}
@@ -394,8 +412,19 @@ export function ConnectAccountDialog({ open, onOpenChange, status }: { open: boo
                 />
               )}
             </Field>
+            {provider === "microsoft" && (
+              <label className="mt-1 flex items-center gap-2 text-[12.5px] text-fg">
+                <Checkbox checked={addSharedMailbox} onCheckedChange={(checked) => setAddSharedMailbox(checked === true)} />
+                {t("connect.microsoftShared.add")}
+              </label>
+            )}
+            {microsoftShared && (
+              <Field label={t("connect.microsoftShared.address")} hint={t("connect.microsoftShared.addressHint")}>
+                {(p) => <TextInput {...p} type="email" value={mailboxAddress} onChange={(e) => setMailboxAddress(e.target.value)} placeholder="support@example.com" />}
+              </Field>
+            )}
             {provider !== "imap" && !appPassword && (
-              <Field label={t("connect.loginHint")} optional className="mt-1">
+              <Field label={t(microsoftShared ? "connect.microsoftShared.loginHint" : "connect.loginHint")} optional className="mt-1">
                 {(p) => <TextInput {...p} type="email" value={hint} onChange={(e) => setHint(e.target.value)} placeholder="you@company.com" />}
               </Field>
             )}

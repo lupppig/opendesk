@@ -56,14 +56,25 @@ func fakeGoogleOAuth(t *testing.T, w *world, address, profileName string) {
 	w.s.gmailBase = srv.URL
 }
 
-// connectGoogle runs the OAuth flow as p and returns the redirect target.
-func connectGoogle(t *testing.T, w *world, srvURL string, body map[string]any, code string) *url.URL {
+func connectGoogle(t *testing.T, _ *world, srvURL string, body map[string]any, code string) *url.URL {
 	t.Helper()
+	return connectOAuthForTest(t, srvURL, ProviderGoogle, body, code, func(u *url.URL) {
+		q := u.Query()
+		if q.Get("access_type") != "offline" || q.Get("prompt") != "consent" || !hasScope(strings.Fields(q.Get("scope")), googleModifyScope) {
+			t.Fatalf("auth url: %s", u)
+		}
+	})
+}
+
+// connectOAuthForTest runs a complete OAuth flow and returns the redirect target.
+func connectOAuthForTest(t *testing.T, srvURL, provider string, body map[string]any, code string, checkAuthURL func(*url.URL)) *url.URL {
+	t.Helper()
+	endpoint := srvURL + "/v1/collab/accounts/oauth/" + provider
 	var start struct {
 		URL string `json:"url"`
 	}
 	b, _ := json.Marshal(body)
-	req, _ := http.NewRequest("POST", srvURL+"/v1/collab/accounts/oauth/google/start", strings.NewReader(string(b)))
+	req, _ := http.NewRequest("POST", endpoint+"/start", strings.NewReader(string(b)))
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -85,11 +96,11 @@ func connectGoogle(t *testing.T, w *world, srvURL string, body map[string]any, c
 		t.Fatalf("start url %v cookie %+v", err, cookie)
 	}
 	q := u.Query()
-	if q.Get("code_challenge_method") != "S256" || q.Get("access_type") != "offline" || q.Get("prompt") != "consent" ||
-		!strings.Contains(q.Get("scope"), "https://www.googleapis.com/auth/gmail.modify") {
+	if q.Get("code_challenge_method") != "S256" {
 		t.Fatalf("auth url: %s", u)
 	}
-	cb, _ := http.NewRequest("GET", srvURL+"/v1/collab/accounts/oauth/google/callback?"+url.Values{"state": {q.Get("state")}, "code": {code}}.Encode(), nil)
+	checkAuthURL(u)
+	cb, _ := http.NewRequest("GET", endpoint+"/callback?"+url.Values{"state": {q.Get("state")}, "code": {code}}.Encode(), nil)
 	cb.AddCookie(cookie)
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	cbResp, err := client.Do(cb)
@@ -184,6 +195,119 @@ func TestOAuthConnect(t *testing.T) {
 	}
 	if got := w.s.providersOffered(); !got.Google || got.Microsoft || !got.IMAP {
 		t.Fatalf("offered: %+v", got)
+	}
+}
+
+func TestMicrosoftSharedMailboxConnect(t *testing.T) {
+	w := newWorld(t)
+	const (
+		delegateAddress = "agent@example.com"
+		delegateUPN     = "agent@example.onmicrosoft.com"
+		mailbox         = "support@example.com"
+	)
+	tokenServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		rw.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/token":
+			_ = r.ParseForm()
+			requested := strings.Fields(r.Form.Get("scope"))
+			if r.Form.Get("grant_type") == "refresh_token" {
+				if !hasScope(requested, msSharedReadWriteScope) || !hasScope(requested, msSharedSendScope) || hasScope(requested, msMailboxSettingsScope) {
+					t.Errorf("refresh requested the wrong scopes: %v", requested)
+				}
+			} else if r.Form.Get("code_verifier") == "" {
+				t.Error("code exchange did not use PKCE")
+			}
+			granted := r.Form.Get("scope")
+			if r.Form.Get("code") == "missing-permission" {
+				granted = msUserScope + " " + msSharedReadWriteScope
+			}
+			_ = json.NewEncoder(rw).Encode(map[string]any{"access_token": "at", "refresh_token": "rt", "expires_in": 3600, "scope": granted})
+		case "/me":
+			_ = json.NewEncoder(rw).Encode(map[string]string{"mail": delegateAddress, "userPrincipalName": delegateUPN, "displayName": "The delegate"})
+		case "/users/" + mailbox + "/mailFolders/inbox":
+			if r.Header.Get("Authorization") != "Bearer at" || r.URL.Query().Get("$select") != "id" {
+				t.Error("shared mailbox access was not checked with the delegated token")
+			}
+			_, _ = rw.Write([]byte(`{"id":"inbox-id"}`))
+		case "/users/denied@example.com/mailFolders/inbox":
+			rw.WriteHeader(http.StatusForbidden)
+		default:
+			t.Errorf("unexpected OAuth or Graph request: %s", r.URL.Path)
+			rw.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(tokenServer.Close)
+	w.s.oauth[ProviderMicrosoft].tokenURL = tokenServer.URL + "/token"
+	w.s.graphBase = tokenServer.URL
+
+	checkScopes := func(shared bool, loginHint string) func(*url.URL) {
+		return func(u *url.URL) {
+			q := u.Query()
+			scopes := strings.Fields(q.Get("scope"))
+			if hasScope(scopes, msSharedReadWriteScope) != shared || hasScope(scopes, msSharedSendScope) != shared ||
+				hasScope(scopes, msMailboxSettingsScope) == shared || q.Get("login_hint") != loginHint {
+				t.Fatalf("wrong scopes or login hint on the authorization request: %v, %q", scopes, q.Get("login_hint"))
+			}
+		}
+	}
+	srv := w.api(w.agent)
+	own := connectOAuthForTest(t, srv.URL, ProviderMicrosoft, map[string]any{}, "good-code", checkScopes(false, ""))
+	ownID, err := uuid.Parse(own.Query().Get("connected"))
+	if err != nil {
+		t.Fatalf("personal connection: %s", own)
+	}
+	withShared := map[string]any{"shared_mailbox": strings.ToUpper(mailbox), "email": delegateUPN}
+	initial := connectOAuthForTest(t, srv.URL, ProviderMicrosoft, withShared, "good-code", checkScopes(true, delegateUPN))
+	id, err := uuid.Parse(initial.Query().Get("connected"))
+	if err != nil || id == ownID {
+		t.Fatalf("shared connection: %s", initial)
+	}
+	a := w.reload(&accountRow{ID: id})
+	if a.Email != mailbox || a.DisplayName != mailbox || a.Config.MicrosoftDelegate != delegateUPN {
+		t.Fatalf("shared mailbox and delegate were not stored separately: %+v", a)
+	}
+	var accounts []MailAccount
+	if status := doJSON(t, "GET", srv.URL+"/v1/collab/accounts", nil, &accounts); status != http.StatusOK || len(accounts) != 2 {
+		t.Fatalf("mail account list: %d %+v", status, accounts)
+	}
+	for _, account := range accounts {
+		if account.MicrosoftSharedMailbox != (account.ID == id) {
+			t.Fatalf("incorrect shared mailbox capability: %+v", account)
+		}
+	}
+	sealed, err := w.s.sealCreds(credentials{RefreshToken: "rt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, w.d, `UPDATE collab_accounts SET credentials_enc = $2 WHERE id = $1`, id, sealed)
+	if _, err := w.s.accessToken(w.ctx, w.reload(a)); err != nil {
+		t.Fatalf("refresh: %v", err)
+	}
+
+	loc := connectOAuthForTest(t, srv.URL, ProviderMicrosoft, map[string]any{"account_id": id}, "good-code", checkScopes(true, delegateUPN))
+	if loc.Query().Get("connected") != id.String() {
+		t.Fatalf("reconnect: %s", loc)
+	}
+	for _, existing := range []uuid.UUID{id, ownID} {
+		st := doJSON(t, "POST", srv.URL+"/v1/collab/accounts/oauth/microsoft/start", map[string]any{
+			"account_id": existing, "shared_mailbox": "other@example.com",
+		}, nil)
+		if st != http.StatusConflict {
+			t.Fatalf("changing a connected mailbox: %d", st)
+		}
+	}
+
+	loc = connectOAuthForTest(t, srv.URL, ProviderMicrosoft, map[string]any{"shared_mailbox": "denied@example.com"}, "good-code", checkScopes(true, ""))
+	if loc.Query().Get("error") != "shared_mailbox_access" {
+		t.Fatalf("a refused mailbox was connected: %s", loc)
+	}
+	loc = connectOAuthForTest(t, srv.URL, ProviderMicrosoft, withShared, "missing-permission", checkScopes(true, delegateUPN))
+	if loc.Query().Get("error") != "shared_mailbox_permissions" {
+		t.Fatalf("an incomplete grant was accepted: %s", loc)
+	}
+	if n := w.count(`SELECT count(*) FROM collab_accounts WHERE workspace_id = $1`, w.wid); n != 2 {
+		t.Fatalf("expected two accounts, got %d", n)
 	}
 }
 

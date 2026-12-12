@@ -329,7 +329,7 @@ function AccountGroup({
                   badge: { key: `folder:${node.folder.id}`, kind: "mail", sections: ["mail"] },
                   pin: { kind: "folder", id: node.folder.id },
                   hideId: hid.folder(node.folder.id),
-                  labelColor: { folder: node.folder, provider: account.provider },
+                  labelColor: account.microsoft_shared_mailbox ? undefined : { folder: node.folder, provider: account.provider },
                 }}
               />
             ) : (

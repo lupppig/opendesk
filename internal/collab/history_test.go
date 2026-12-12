@@ -346,11 +346,16 @@ func TestIMAPHistoryImport(t *testing.T) {
 }
 
 func TestGraphHistoryImport(t *testing.T) {
+	t.Run("personal", func(t *testing.T) { testGraphHistoryImport(t, false) })
+	t.Run("shared", func(t *testing.T) { testGraphHistoryImport(t, true) })
+}
+
+func testGraphHistoryImport(t *testing.T, shared bool) {
 	w := newWorld(t)
 	g := newFakeGraph(t)
 	g.pageSize = 7
 	w.s.graphBase = g.srv.URL
-	a := w.account(w.agent, ProviderMicrosoft, VisibilityPrivate, Audience{})
+	a := g.account(w, shared, VisibilityPrivate, Audience{})
 	g.burst("old", "f-inbox", 20, time.Now().Add(-200*24*time.Hour), a.Email)
 	g.burst("arch", "f-archive", 5, time.Now().Add(-300*24*time.Hour), a.Email)
 	g.burst("junk", "f-junk", 2, time.Now().Add(-100*24*time.Hour), a.Email)

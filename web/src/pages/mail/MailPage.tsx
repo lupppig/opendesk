@@ -1145,7 +1145,7 @@ export default function MailPage() {
             )}
             {targetAccount && targetLabels && (
               <LabelsPicker
-                accountId={targetAccount}
+                accountId={accountsById.get(targetAccount)?.microsoft_shared_mailbox ? undefined : targetAccount}
                 folders={targetFolders}
                 applied={appliedLabels}
                 open={pickLabels}

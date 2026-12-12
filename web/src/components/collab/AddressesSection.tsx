@@ -178,7 +178,7 @@ function AddressDrawer({ account, editing, onClose }: { account: MailAccount; ed
   const suggestions = useQuery({
     queryKey: qk.of("collab", "identity-suggestions", account.id),
     queryFn: () => api.collab.accounts.identitySuggestions(account.id),
-    enabled: !current && account.provider === "microsoft",
+    enabled: !current && account.provider === "microsoft" && !account.microsoft_shared_mailbox,
     staleTime: 60_000,
   });
 

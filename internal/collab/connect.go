@@ -50,6 +50,8 @@ type oauthStartInput struct {
 		Email      string          `json:"email,omitempty" maxLength:"254" doc:"Login hint for the provider"`
 		AccountID  string          `json:"account_id,omitempty" doc:"Reconnect this account instead of adding one"`
 		History    *ConnectHistory `json:"history,omitempty" doc:"Older mail to import once connected; left out, none"`
+
+		SharedMailbox string `json:"shared_mailbox,omitempty" maxLength:"254" doc:"Exchange Online shared mailbox user principal name"`
 	}
 }
 
@@ -135,6 +137,10 @@ func (s *service) startOAuth(ctx context.Context, in *oauthStartInput) (*oauthSt
 		return nil, httpx.E(422, "provider_not_configured", providerLabel(in.Provider)+" sign-in is not configured on this instance.")
 	}
 	b := in.Body
+	sharedMailbox := strings.ToLower(strings.TrimSpace(b.SharedMailbox))
+	if sharedMailbox != "" && (in.Provider != ProviderMicrosoft || !email.ValidAddress(sharedMailbox)) {
+		return nil, httpx.E(422, "validation_error", "Enter a valid Microsoft shared mailbox address.")
+	}
 	data := map[string]string{"flow": oauthFlow, "provider": in.Provider, "wid": p.WorkspaceID.String()}
 	if b.AccountID != "" {
 		id, err := parseConnectID(b.AccountID)
@@ -152,8 +158,21 @@ func (s *service) startOAuth(ctx context.Context, in *oauthStartInput) (*oauthSt
 			return nil, httpx.E(422, "validation_error", "Reconnect the account with "+providerLabel(a.Provider)+".")
 		}
 		data["account_id"] = id.String()
-		if b.Email == "" {
-			b.Email = a.Email
+		if a.Config.MicrosoftDelegate != "" {
+			if sharedMailbox != "" && sharedMailbox != a.Email {
+				return nil, errConflict
+			}
+			sharedMailbox = a.Email
+			if b.Email == "" || strings.EqualFold(b.Email, a.Email) {
+				b.Email = a.Config.MicrosoftDelegate
+			}
+		} else {
+			if sharedMailbox != "" {
+				return nil, errConflict
+			}
+			if b.Email == "" {
+				b.Email = a.Email
+			}
 		}
 	} else {
 		visibility, audience, err := connectAudience(ctx, s.d.DB.Pool, p.WorkspaceID, b.Visibility, b.SharedWith)
@@ -178,6 +197,10 @@ func (s *service) startOAuth(ctx context.Context, in *oauthStartInput) (*oauthSt
 				data["history"] = since.Format(time.RFC3339)
 			}
 		}
+	}
+	if sharedMailbox != "" {
+		data["shared_mailbox"] = sharedMailbox
+		c = c.microsoftShared()
 	}
 	verifier := oauth2.GenerateVerifier()
 	if data["verifier"], err = s.sealVerifier(verifier); err != nil {
@@ -347,6 +370,14 @@ func (s *service) oauthCallback(w http.ResponseWriter, r *http.Request) {
 		fail("provider_error")
 		return
 	}
+	sharedMailbox := claims.Data["shared_mailbox"]
+	if sharedMailbox != "" {
+		if provider != ProviderMicrosoft || !email.ValidAddress(sharedMailbox) {
+			fail("oauth_state")
+			return
+		}
+		c = c.microsoftShared()
+	}
 	creds, ident, err := s.completeOAuth(ctx, c, code, verifier)
 	if err != nil {
 		s.log.Warn("collab oauth exchange failed", "provider", provider, "workspace_id", wid, "reason", safeError(err))
@@ -358,6 +389,21 @@ func (s *service) oauthCallback(w http.ResponseWriter, r *http.Request) {
 	req := connection{provider: provider, email: ident.Email, name: claims.Data["name"], displayName: ident.Name,
 		visibility: claims.Data["visibility"], audience: decodeAudience(claims.Data["shared"]), creds: creds,
 		config: accountConfig{Scopes: ident.Scopes}, history: decodeHistory(claims.Data["history"])}
+	if sharedMailbox != "" {
+		if !hasScope(ident.Scopes, msSharedReadWriteScope) || !hasScope(ident.Scopes, msSharedSendScope) {
+			fail("shared_mailbox_permissions")
+			return
+		}
+		if sharedMailbox == ident.Email || sharedMailbox == ident.UPN || !s.canOpenMicrosoftSharedMailbox(ctx, creds.AccessToken, sharedMailbox) {
+			fail("shared_mailbox_access")
+			return
+		}
+		req.email, req.displayName = sharedMailbox, ""
+		req.config.MicrosoftDelegate = ident.Email
+		if email.ValidAddress(ident.UPN) {
+			req.config.MicrosoftDelegate = ident.UPN
+		}
+	}
 	if v := claims.Data["account_id"]; v != "" {
 		id, err := uuid.Parse(v)
 		if err != nil {
@@ -438,6 +484,9 @@ func (s *service) saveConnection(ctx context.Context, p *auth.Principal, req con
 			}
 		}
 		if existing != nil {
+			if (existing.Config.MicrosoftDelegate != "") != (req.config.MicrosoftDelegate != "") {
+				return errConflict
+			}
 			id = existing.ID
 			// A reconnect keeps how the settings synced; OAuth records what was granted now.
 			cfg := existing.Config
@@ -446,6 +495,7 @@ func (s *service) saveConnection(ctx context.Context, p *auth.Principal, req con
 				cfg.Settings = existing.Config.Settings
 			} else if req.config.Scopes != nil {
 				cfg.Scopes = req.config.Scopes
+				cfg.MicrosoftDelegate = req.config.MicrosoftDelegate
 			}
 			if cfg.Settings != nil {
 				st := *cfg.Settings

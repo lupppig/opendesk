@@ -33,6 +33,9 @@ const (
 	msUserScope       = "https://graph.microsoft.com/User.Read"
 	tokenSkew         = 2 * time.Minute
 
+	msSharedReadWriteScope = "https://graph.microsoft.com/Mail.ReadWrite.Shared"
+	msSharedSendScope      = "https://graph.microsoft.com/Mail.Send.Shared"
+
 	// The account's own settings (settings.go): Gmail's signature, From name and automatic
 	// reply, and Outlook's mailbox settings (automatic replies, categories). Without them
 	// the account still syncs mail; its settings are read only, or not synced.
@@ -59,6 +62,14 @@ type oauthClient struct {
 }
 
 func (c *oauthClient) configured() bool { return c != nil && c.clientID != "" && c.clientSecret != "" }
+
+// microsoftShared keeps the delegate's profile grant separate from the mailbox grant.
+func (c *oauthClient) microsoftShared() *oauthClient {
+	client := *c
+	client.scopes = []string{"openid", "email", "offline_access", msUserScope, msSharedReadWriteScope, msSharedSendScope}
+	client.refreshScope = "offline_access " + msUserScope + " " + msSharedReadWriteScope + " " + msSharedSendScope
+	return &client
+}
 
 func oauthClients(cfg *config.Config) map[string]*oauthClient {
 	tenant := cfg.MicrosoftTenant
@@ -249,6 +260,7 @@ func hasScope(granted []string, want string) bool {
 type identity struct {
 	Email string
 	Name  string
+	UPN   string // Microsoft sign-in name, which can differ from its primary email address.
 	// Scopes are what the person granted (the requested ones when the provider does not say).
 	Scopes []string
 }
@@ -271,6 +283,28 @@ func (s *service) completeOAuth(ctx context.Context, c *oauthClient, code, verif
 		id.Scopes = append([]string{}, c.scopes...)
 	}
 	return creds, id, nil
+}
+
+// canOpenMicrosoftSharedMailbox checks the target before saving a delegated connection.
+func (s *service) canOpenMicrosoftSharedMailbox(ctx context.Context, accessToken, address string) bool {
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	target := s.graphBase + graphMailboxPath(address) + "/mailFolders/inbox?$select=id"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return false
+	}
+	req.Header.Set("Authorization", "Bearer "+accessToken)
+	req.Header.Set("Accept", "application/json")
+	resp, err := s.http.Do(req)
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	var folder struct {
+		ID string `json:"id"`
+	}
+	return resp.StatusCode == http.StatusOK && json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&folder) == nil && folder.ID != ""
 }
 
 // oauthIdentity reads the connected account's address and name.
@@ -309,6 +343,7 @@ func (s *service) oauthIdentity(ctx context.Context, c *oauthClient, accessToken
 	var out identity
 	if c.name == ProviderMicrosoft {
 		out.Email, out.Name = body.Mail, body.DisplayName
+		out.UPN = strings.ToLower(strings.TrimSpace(body.UPN))
 		if out.Email == "" {
 			out.Email = body.UPN
 		}
@@ -399,7 +434,11 @@ func (s *service) accessToken(ctx context.Context, a *accountRow) (string, error
 		if creds.RefreshToken == "" {
 			return errReconnect
 		}
-		tr, err := s.refreshToken(ctx, c, creds.RefreshToken, locked.Config.Scopes)
+		client := c
+		if locked.Config.MicrosoftDelegate != "" {
+			client = c.microsoftShared()
+		}
+		tr, err := s.refreshToken(ctx, client, creds.RefreshToken, locked.Config.Scopes)
 		if err != nil {
 			return err
 		}
