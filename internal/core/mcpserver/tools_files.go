@@ -34,14 +34,18 @@ func fileTools() []*tool {
 			Description: "Upload a file to attach to a message: pass its https url for the server to download (up to 25 MB), or its bytes as " +
 				"content_base64 (up to 6 MB). Returns attachment_id, for attachment_ids on create_ticket, reply_to_ticket or add_note. " +
 				"Executables and scripts are refused. A file no message uses is deleted after 24 hours.",
-			Schema: obj(map[string]any{
-				"filename":       strN("The file's name with its extension, such as quote.pdf. Taken from the URL when left out.", 1, 200),
-				"url":            strN("An https URL of the file on the public internet.", 8, 2000),
-				"content_base64": str("The file's bytes, base64 encoded."),
-			}),
-			Run: uploadAttachment,
+			Schema: attachmentUploadSchema(),
+			Run:    uploadAttachment,
 		},
 	}
+}
+
+func attachmentUploadSchema() map[string]any {
+	return obj(map[string]any{
+		"filename":       strN("The file's name with its extension, such as quote.pdf. Taken from the URL when left out.", 1, 200),
+		"url":            strN("An https URL of the file on the public internet.", 8, 2000),
+		"content_base64": str("The file's bytes, base64 encoded."),
+	})
 }
 
 type outAttachment struct {
@@ -52,6 +56,14 @@ type outAttachment struct {
 }
 
 func uploadAttachment(ctx context.Context, c *caller, raw json.RawMessage) (any, error) {
+	return uploadAttachmentTo(ctx, c, raw, "/v1/attachments")
+}
+
+func uploadCollabAttachment(ctx context.Context, c *caller, raw json.RawMessage) (any, error) {
+	return uploadAttachmentTo(ctx, c, raw, "/v1/collab/draft-attachments")
+}
+
+func uploadAttachmentTo(ctx context.Context, c *caller, raw json.RawMessage, endpoint string) (any, error) {
 	a, err := decode[struct {
 		Filename      string `json:"filename"`
 		URL           string `json:"url"`
@@ -102,7 +114,7 @@ func uploadAttachment(ctx context.Context, c *caller, raw json.RawMessage) (any,
 	if err := w.Close(); err != nil {
 		return nil, err
 	}
-	resp, err := c.send(ctx, http.MethodPost, "/v1/attachments", nil, w.FormDataContentType(), body.Bytes())
+	resp, err := c.send(ctx, http.MethodPost, endpoint, nil, w.FormDataContentType(), body.Bytes())
 	if err != nil {
 		return nil, err
 	}

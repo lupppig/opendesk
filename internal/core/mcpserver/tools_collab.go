@@ -22,6 +22,7 @@ import (
 const (
 	maxListConversations = 50
 	maxNoteChars         = 4000
+	maxDraftAttachments  = 50
 	collabBoxes          = "inbox, unread, assigned (to the member), shared (with the member), starred or all"
 )
 
@@ -53,11 +54,20 @@ func collabTools() []*tool {
 			Run:    getCollabConversation,
 		},
 		{
+			Name: "upload_collab_attachment", Title: "Upload a file for a mail reply draft", Scopes: scopes, OpenWorld: true,
+			Description: "Upload a file for a mail reply draft: pass an https url (up to 25 MB) or its bytes as content_base64 (up to 6 MB). " +
+				"Pass the returned attachment_id in attachment_ids on draft_collab_reply using the same API key. " +
+				"Executables and scripts are refused. Unused uploads are deleted after 24 hours.",
+			Schema: attachmentUploadSchema(),
+			Run:    uploadCollabAttachment,
+		},
+		{
 			Name: "draft_collab_reply", Title: "Draft a mail reply for review", Scopes: scopes, Idempotent: true,
 			Description: "Save a reply to a Collab conversation as a draft in the mail account. Nothing is sent: the draft waits, labelled as yours, " +
 				"for a person to review, edit and send. Replies to the latest incoming message unless message_id names another; recipients follow the " +
 				"message unless to or cc are given. Pass draft_id to revise a draft you saved before (a draft a person has saved since is theirs: " +
-				"save a new one). Write the reply in markdown. The original message is quoted below it unless include_quote is false.",
+				"save a new one). Pass attachment_ids from upload_collab_attachment to add files. When revising, existing attachments stay. " +
+				"Write the reply in markdown, without a signature. The original message is quoted below it unless include_quote is false.",
 			Schema: obj(map[string]any{
 				"conversation":  str("The conversation id."),
 				"body":          strN("The reply, in markdown.", 1, maxBodyChars),
@@ -68,7 +78,9 @@ func collabTools() []*tool {
 				"claim_token":   str("The claim_token from claim_collab_conversation, when replying to a conversation you claimed; refused once the claim has expired or passed to another holder."),
 				"to":            arr("Recipients instead of the message's.", strN("", 3, 254), 20),
 				"cc":            arr("Copied addresses instead of the message's.", strN("", 3, 254), 20),
-				"note":          strN("An internal note for the reviewer, in markdown, saved with the draft as an AI note (never sent): why it needs a person, what to check.", 1, maxNoteChars),
+				"attachment_ids": arr("New files from upload_collab_attachment. Leave out to keep the draft's files as they are.",
+					str("An attachment_id from upload_collab_attachment."), maxDraftAttachments),
+				"note": strN("An internal note for the reviewer, in markdown, saved with the draft as an AI note (never sent): why it needs a person, what to check.", 1, maxNoteChars),
 			}, "conversation", "body"),
 			Run: draftCollabReply,
 		},
@@ -626,6 +638,7 @@ type collabDraftResult struct {
 	Cc           []string `json:"cc,omitempty"`
 	Subject      string   `json:"subject"`
 	DraftedByAI  string   `json:"drafted_by_ai,omitempty"`
+	Attachments  []string `json:"attachments,omitempty"`
 	Note         string   `json:"note"`
 }
 
@@ -633,16 +646,17 @@ const collabDraftNote = "saved as a draft, not sent; a person reviews, edits and
 
 func draftCollabReply(ctx context.Context, c *caller, raw json.RawMessage) (any, error) {
 	a, err := decode[struct {
-		Conversation string   `json:"conversation"`
-		Body         string   `json:"body"`
-		ReplyAll     bool     `json:"reply_all"`
-		MessageID    string   `json:"message_id"`
-		DraftID      string   `json:"draft_id"`
-		IncludeQuote *bool    `json:"include_quote"`
-		ClaimToken   string   `json:"claim_token"`
-		To           []string `json:"to"`
-		Cc           []string `json:"cc"`
-		Note         string   `json:"note"`
+		Conversation  string   `json:"conversation"`
+		Body          string   `json:"body"`
+		ReplyAll      bool     `json:"reply_all"`
+		MessageID     string   `json:"message_id"`
+		DraftID       string   `json:"draft_id"`
+		IncludeQuote  *bool    `json:"include_quote"`
+		ClaimToken    string   `json:"claim_token"`
+		To            []string `json:"to"`
+		Cc            []string `json:"cc"`
+		AttachmentIDs []string `json:"attachment_ids"`
+		Note          string   `json:"note"`
 	}](raw)
 	if err != nil {
 		return nil, err
@@ -659,6 +673,16 @@ func draftCollabReply(ctx context.Context, c *caller, raw json.RawMessage) (any,
 	if len(a.To) > 20 || len(a.Cc) > 20 {
 		return nil, invalid("at most 20 to and 20 cc addresses")
 	}
+	if len(a.AttachmentIDs) > maxDraftAttachments {
+		return nil, invalid("at most 50 attachment_ids")
+	}
+	for i, rawID := range a.AttachmentIDs {
+		id, err := idRef(rawID, "attachment_id")
+		if err != nil {
+			return nil, err
+		}
+		a.AttachmentIDs[i] = id
+	}
 	html, err := markdownBody(a.Body)
 	if err != nil {
 		return nil, err
@@ -668,13 +692,7 @@ func draftCollabReply(ctx context.Context, c *caller, raw json.RawMessage) (any,
 		return nil, err
 	}
 	includeQuote := a.IncludeQuote == nil || *a.IncludeQuote
-	var saved struct {
-		DraftID     *string       `json:"draft_id"`
-		To          []mailAddress `json:"to"`
-		Cc          []mailAddress `json:"cc"`
-		Subject     string        `json:"subject"`
-		DraftedByAI *string       `json:"drafted_by_ai"`
-	}
+	var saved apiMailMessage
 	if a.DraftID != "" {
 		id, err := idRef(a.DraftID, "draft_id")
 		if err != nil {
@@ -708,6 +726,9 @@ func draftCollabReply(ctx context.Context, c *caller, raw json.RawMessage) (any,
 			cc = a.Cc
 		}
 		body := map[string]any{"to": to, "cc": cc, "subject": draft.Subject, "body_html": html}
+		if len(a.AttachmentIDs) > 0 {
+			body["attachment_ids"] = a.AttachmentIDs
+		}
 		if err := c.do(ctx, http.MethodPut, "/v1/collab/drafts/"+id, nil, body, &saved); err != nil {
 			return nil, err
 		}
@@ -741,6 +762,9 @@ func draftCollabReply(ctx context.Context, c *caller, raw json.RawMessage) (any,
 		}
 		body := map[string]any{"account_id": d.Account.ID, "mode": mode, "message_id": orig.ID, "to": to, "cc": cc,
 			"subject": "", "body_html": html}
+		if len(a.AttachmentIDs) > 0 {
+			body["attachment_ids"] = a.AttachmentIDs
+		}
 		if a.ClaimToken != "" {
 			token, err := idRef(a.ClaimToken, "claim_token")
 			if err != nil {
@@ -761,6 +785,11 @@ func draftCollabReply(ctx context.Context, c *caller, raw json.RawMessage) (any,
 	}
 	if saved.DraftedByAI != nil {
 		out.DraftedByAI = *saved.DraftedByAI
+	}
+	for _, file := range saved.Attachments {
+		if !file.Inline {
+			out.Attachments = append(out.Attachments, file.Filename)
+		}
 	}
 	return out, nil
 }

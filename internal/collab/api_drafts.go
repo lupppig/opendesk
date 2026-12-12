@@ -15,6 +15,7 @@ import (
 	"github.com/useopendesk/opendesk/internal/audit"
 	"github.com/useopendesk/opendesk/internal/auth"
 	"github.com/useopendesk/opendesk/internal/email"
+	"github.com/useopendesk/opendesk/internal/helpdesk/hd"
 	"github.com/useopendesk/opendesk/internal/httpx"
 	"github.com/useopendesk/opendesk/internal/ids"
 )
@@ -31,9 +32,9 @@ var errDraftsUnsupported = httpx.E(422, "drafts_unsupported", "This account cann
 
 // What an AI credential may not do with drafts ("AI drafts").
 var (
-	errAIDraftMode   = httpx.E(403, "ai_draft_reply_only", "An AI credential drafts replies to a conversation only (mode reply or reply_all).")
-	errAIDraftFiles  = httpx.E(403, "ai_draft_no_files", "An AI credential cannot attach files to a draft.")
-	errAIDraftNotOwn = httpx.E(403, "ai_draft_not_own",
+	errAIDraftMode         = httpx.E(403, "ai_draft_reply_only", "An AI credential drafts replies to a conversation only (mode reply or reply_all).")
+	errAIDraftForwardFiles = httpx.E(403, "ai_draft_no_files", "An AI credential cannot forward files from the original message.")
+	errAIDraftNotOwn       = httpx.E(403, "ai_draft_not_own",
 		"This draft was not written by this API key, or a person has saved it since. Save a new draft instead.")
 )
 
@@ -44,7 +45,7 @@ type draftContent struct {
 	Bcc           []string    `json:"bcc,omitempty" maxItems:"100"`
 	Subject       string      `json:"subject" maxLength:"998"`
 	BodyHTML      string      `json:"body_html" maxLength:"2097152"`
-	AttachmentIDs []uuid.UUID `json:"attachment_ids,omitempty" maxItems:"50" doc:"POST /v1/attachments uploads of the caller"`
+	AttachmentIDs []uuid.UUID `json:"attachment_ids,omitempty" maxItems:"50" doc:"The caller's uploads from /v1/attachments or /v1/collab/draft-attachments"`
 	// KeepAttachments are the draft's own files to keep (MailAttachment ids); left out keeps
 	// every file that is not an inline image. Inline images stay while the HTML shows them.
 	KeepAttachments []string `json:"keep_attachments,omitempty" maxItems:"100" doc:"The draft's own files to keep (MailAttachment ids); left out keeps them all"`
@@ -62,7 +63,7 @@ type draftCreateInput struct {
 		Bcc                []string    `json:"bcc,omitempty" maxItems:"100"`
 		Subject            string      `json:"subject" maxLength:"998"`
 		BodyHTML           string      `json:"body_html" maxLength:"2097152"`
-		AttachmentIDs      []uuid.UUID `json:"attachment_ids,omitempty" maxItems:"50" doc:"POST /v1/attachments uploads of the caller"`
+		AttachmentIDs      []uuid.UUID `json:"attachment_ids,omitempty" maxItems:"50" doc:"The caller's uploads from /v1/attachments or /v1/collab/draft-attachments"`
 		ForwardAttachments bool        `json:"forward_attachments,omitempty" doc:"Forward: attach the original's files"`
 		FromEmail          string      `json:"from_email,omitempty" maxLength:"254" doc:"One of the account's usable addresses"`
 		ClaimToken         *uuid.UUID  `json:"claim_token,omitempty" doc:"AI queue: the claim this reply reports back on; refused once that claim has expired or passed on"`
@@ -80,6 +81,25 @@ type messageBody struct {
 }
 
 func (s *service) registerDraftRoutes(api huma.API) {
+	collabOp(api, huma.Operation{OperationID: "upload-collab-draft-attachment", Method: http.MethodPost, Path: "/v1/collab/draft-attachments",
+		Summary: "Upload a file for an AI reply draft", DefaultStatus: http.StatusCreated, MaxBodyBytes: hd.MaxAttachmentUploadBody,
+		Middlewares: huma.Middlewares{hd.LimitAttachmentUploadBody(api)}},
+		func(ctx context.Context, in *hd.AttachmentUploadInput) (*hd.AttachmentUploadOutput, error) {
+			defer in.Close()
+			p, err := s.requireDrafter(ctx, auth.RoleAgent)
+			if err != nil {
+				return nil, httpx.Wrap(err)
+			}
+			if !viaAIClient(p) {
+				return nil, httpx.Forbidden()
+			}
+			a, err := in.Save(ctx, s.d.Storage, s.d.DB.Pool, hd.Upload{WorkspaceID: p.WorkspaceID, UploadedByAPIKey: &p.APIKeyID})
+			if err != nil {
+				return nil, httpx.Wrap(err)
+			}
+			return &hd.AttachmentUploadOutput{Body: a}, nil
+		})
+
 	collabOp(api, huma.Operation{OperationID: "create-collab-draft", Method: http.MethodPost, Path: "/v1/collab/drafts",
 		Summary: "Save a new draft"},
 		func(ctx context.Context, in *draftCreateInput) (*messageBody, error) {
@@ -92,12 +112,12 @@ func (s *service) registerDraftRoutes(api huma.API) {
 			}
 			b := in.Body
 			if viaAIClient(p) {
-				// An AI client answers a conversation, with words only ("AI drafts").
+				// An AI client answers a conversation, attaching only its own uploads.
 				if b.Mode != ModeReply && b.Mode != ModeReplyAll {
 					return nil, errAIDraftMode
 				}
-				if len(b.AttachmentIDs) > 0 || b.ForwardAttachments {
-					return nil, errAIDraftFiles
+				if b.ForwardAttachments {
+					return nil, errAIDraftForwardFiles
 				}
 			} else if b.AINote != "" {
 				return nil, httpx.Validation("ai_note is for AI keys; a person comments on the conversation.")
@@ -165,15 +185,10 @@ func (s *service) registerDraftRoutes(api huma.API) {
 				return nil, err
 			}
 			defer unlock()
-			if viaAIClient(p) {
-				// A key saves again only a draft it wrote and nobody has saved since: checked
-				// under the draft's lock, so a person's save cannot land in between.
-				if m.AIAPIKeyID == nil || *m.AIAPIKeyID != p.APIKeyID {
-					return nil, errAIDraftNotOwn
-				}
-				if len(in.Body.AttachmentIDs) > 0 {
-					return nil, errAIDraftFiles
-				}
+			// A key saves again only a draft it wrote and nobody has saved since: checked
+			// under the draft's lock, so a person's save cannot land in between.
+			if viaAIClient(p) && (m.AIAPIKeyID == nil || *m.AIAPIKeyID != p.APIKeyID) {
+				return nil, errAIDraftNotOwn
 			}
 			id, _, err := s.saveDraft(ctx, p, target{a: a}, m, t.RemoteID, &t.ID, draftCompose(m, &in.Body, false))
 			if err != nil {

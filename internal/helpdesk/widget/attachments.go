@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"mime/multipart"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -12,7 +11,6 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
@@ -25,58 +23,33 @@ import (
 	"github.com/useopendesk/opendesk/internal/storage"
 )
 
-// maxUploadBody leaves room for the multipart envelope around a 25 MB file.
-const maxUploadBody = hd.MaxAttachmentBytes + 1<<20
-
-type attachmentUploadForm struct {
-	File huma.FormFile `form:"file" required:"true" doc:"The file, at most 25 MB"`
-}
-
-type attachmentUploadInput struct {
-	Origin  string `header:"Origin"`
-	RawBody huma.MultipartFormFiles[attachmentUploadForm]
-}
-
-type attachmentUploadOutput struct {
-	Body domain.Attachment
-}
-
-// limitBody caps the request body before huma parses the multipart form.
-func limitBody(api huma.API) func(huma.Context, func(huma.Context)) {
-	return func(ctx huma.Context, next func(huma.Context)) {
-		r, w := humachi.Unwrap(ctx)
-		if r.ContentLength > maxUploadBody {
-			_ = huma.WriteErr(api, ctx, http.StatusRequestEntityTooLarge, "Files can be at most 25 MB.")
-			return
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, maxUploadBody)
-		next(ctx)
-	}
-}
-
 func (h *handler) registerAttachments(api huma.API, r chi.Router) {
 	huma.Register(api, huma.Operation{OperationID: "upload-attachment", Method: http.MethodPost, Path: "/v1/attachments",
 		Summary: "Upload an attachment", Description: "Stores a file (max 25 MB) as an unattached upload. Send its id in attachment_ids to attach it.",
-		Tags: []string{"Attachments"}, DefaultStatus: http.StatusCreated, MaxBodyBytes: maxUploadBody,
-		Middlewares: huma.Middlewares{limitBody(api)}},
-		func(ctx context.Context, in *attachmentUploadInput) (*attachmentUploadOutput, error) {
-			defer removeForm(in.RawBody.Form)
+		Tags: []string{"Attachments"}, DefaultStatus: http.StatusCreated, MaxBodyBytes: hd.MaxAttachmentUploadBody,
+		Middlewares: huma.Middlewares{hd.LimitAttachmentUploadBody(api)}},
+		func(ctx context.Context, in *hd.AttachmentUploadInput) (*hd.AttachmentUploadOutput, error) {
+			defer in.Close()
 			p, err := auth.RequireWorkspace(ctx, auth.RoleAgent, auth.ScopeTicketsWrite)
 			if err != nil {
 				return nil, httpx.Wrap(err)
 			}
-			a, err := h.save(ctx, in, hd.Upload{WorkspaceID: p.WorkspaceID, UploadedBy: p.ActorUserID(), UploadedByAPIKey: p.ActorAPIKeyID()})
+			a, err := in.Save(ctx, h.d.Storage, h.d.DB.Pool, hd.Upload{
+				WorkspaceID: p.WorkspaceID, UploadedBy: p.ActorUserID(), UploadedByAPIKey: p.ActorAPIKeyID()})
 			if err != nil {
 				return nil, httpx.Wrap(err)
 			}
-			return &attachmentUploadOutput{a}, nil
+			return &hd.AttachmentUploadOutput{Body: a}, nil
 		})
 
 	huma.Register(api, huma.Operation{OperationID: "widget-upload-attachment", Method: http.MethodPost, Path: "/v1/widget/attachments",
 		Summary: "Upload a file from the chat widget", Tags: []string{"Widget"}, DefaultStatus: http.StatusCreated,
-		MaxBodyBytes: maxUploadBody, Middlewares: huma.Middlewares{limitBody(api)}},
-		func(ctx context.Context, in *attachmentUploadInput) (*attachmentUploadOutput, error) {
-			defer removeForm(in.RawBody.Form)
+		MaxBodyBytes: hd.MaxAttachmentUploadBody, Middlewares: huma.Middlewares{hd.LimitAttachmentUploadBody(api)}},
+		func(ctx context.Context, in *struct {
+			hd.AttachmentUploadInput
+			Origin string `header:"Origin"`
+		}) (*hd.AttachmentUploadOutput, error) {
+			defer in.Close()
 			p, g, err := h.visitorWidget(ctx, in.Origin)
 			if err != nil {
 				return nil, httpx.Wrap(err)
@@ -91,31 +64,15 @@ func (h *handler) registerAttachments(api huma.API, r chi.Router) {
 			if err := h.visitorContactNow(ctx, p); err != nil {
 				return nil, httpx.Wrap(err)
 			}
-			a, err := h.save(ctx, in, hd.Upload{WorkspaceID: p.WorkspaceID, UploadedByContact: &p.ContactID,
+			a, err := in.Save(ctx, h.d.Storage, h.d.DB.Pool, hd.Upload{WorkspaceID: p.WorkspaceID, UploadedByContact: &p.ContactID,
 				Accept: visitorAccept(g.Settings)})
 			if err != nil {
 				return nil, httpx.Wrap(err)
 			}
-			return &attachmentUploadOutput{a}, nil
+			return &hd.AttachmentUploadOutput{Body: a}, nil
 		})
 
 	r.Get("/v1/attachments/{id}", h.download)
-}
-
-func removeForm(f *multipart.Form) {
-	if f != nil {
-		_ = f.RemoveAll()
-	}
-}
-
-func (h *handler) save(ctx context.Context, in *attachmentUploadInput, up hd.Upload) (domain.Attachment, error) {
-	data := in.RawBody.Data()
-	if data == nil || data.File.File == nil || !data.File.IsSet {
-		return domain.Attachment{}, httpx.Validation("file is required")
-	}
-	defer data.File.Close()
-	up.Filename, up.Size, up.Body = data.File.Filename, data.File.Size, data.File.File
-	return hd.SaveUpload(ctx, h.d.Storage, h.d.DB.Pool, up)
 }
 
 type storedAttachment struct {

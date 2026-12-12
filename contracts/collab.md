@@ -845,10 +845,13 @@ Any AI client, whatever model runs it (local or hosted), may draft replies for a
   the workspace or are suspended. Revoking the key ends it at once. OAuth clients cannot hold
   `collab:draft` yet; they may later, on the same rules.
 - **Routes it may call**: `GET /v1/collab/threads`, `GET /v1/collab/threads/{id}` (messages and the
-  team's internal comments), `POST /v1/collab/drafts` (mode `reply` or `reply_all`, no
-  `attachment_ids` or `forward_attachments`) and `PUT /v1/collab/drafts/{id}` for a draft it saved
-  that nobody has saved since (`403 ai_draft_not_own` otherwise; no `attachment_ids`), both with an
-  optional `client_ref`, the outcome feed ("AI draft outcomes") and `POST
+  team's internal comments), `POST /v1/collab/drafts` (mode `reply` or `reply_all`) and
+  `PUT /v1/collab/drafts/{id}` for a draft it saved that nobody has saved since (`403 ai_draft_not_own`
+  otherwise), both with an optional `client_ref`. The key can upload a multipart `file` using
+  `POST /v1/collab/draft-attachments` and use its returned id in `attachment_ids` on either save.
+  The files must be unattached uploads from the same API key in the workspace. Draft saves apply
+  the usual file and provider size limits. `forward_attachments` remains unavailable to the key.
+  The key can also call the outcome feed ("AI draft outcomes") and `POST
   /v1/collab/threads/{id}/comments` for an AI note ("AI notes"). Routes outside these grants and the separately enabled organization scope refuse
   it (`403`): the draft scope cannot send, discard, mark read or unread, move, label, assign or share, and
   never edits or deletes a comment. Reading changes no state, so a conversation the key read stays
@@ -861,7 +864,7 @@ Any AI client, whatever model runs it (local or hosted), may draft replies for a
   as with any draft. Each save by a key is audit-logged (`collab.ai_draft_saved`, actor the member,
   `actor: "ai"` with the key).
 - **MCP tools** (contracts/agent.md): `list_collab_conversations`, `get_collab_conversation`,
-  `draft_collab_reply`, `claim_collab_conversation`, `release_collab_conversation`,
+  `upload_collab_attachment`, `draft_collab_reply`, `claim_collab_conversation`, `release_collab_conversation`,
   `add_collab_note` and `list_collab_draft_outcomes`, offered to a key with `collab:draft`.
   `draft_collab_reply` quotes the text of the named message or the latest incoming message.
   In a conversation with only outgoing mail it answers the latest sent message. Revising a

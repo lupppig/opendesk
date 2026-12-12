@@ -261,8 +261,11 @@ func (s *service) compose(ctx context.Context, p *auth.Principal, t target, in c
 		src.shown[i] = true
 	}
 
-	uploader := p.UserID
-	if err := hd.CheckAttachments(ctx, s.d.DB.Pool, p.WorkspaceID, in.AttachmentIDs, hd.Uploader{User: &uploader}); err != nil {
+	uploader := hd.Uploader{User: &p.UserID}
+	if viaAIClient(p) {
+		uploader = hd.Uploader{APIKey: &p.APIKeyID}
+	}
+	if err := hd.CheckAttachments(ctx, s.d.DB.Pool, p.WorkspaceID, in.AttachmentIDs, uploader); err != nil {
 		return nil, httpx.Wrap(err)
 	}
 	uploads, body, err := s.uploadedFiles(ctx, p.WorkspaceID, in.AttachmentIDs, body)
