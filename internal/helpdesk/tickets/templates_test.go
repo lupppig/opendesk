@@ -4,7 +4,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/useopendesk/opendesk/internal/domain"
+	"github.com/useopendesk/opendesk/internal/helpdesk/hd"
+	"github.com/useopendesk/opendesk/internal/helpdesk/hdtest"
 )
 
 func TestRepliesFillTemplates(t *testing.T) {
@@ -51,4 +55,57 @@ func TestRepliesFillTemplates(t *testing.T) {
 	if rendered.BodyHTML != "<p>Hello RITA</p>" {
 		t.Fatalf("rendered %q", rendered.BodyHTML)
 	}
+}
+
+// A new ticket has no id to ask /variables about: its signature is read from the address
+// and team it is written for, by the same order a sent email uses.
+func TestSignatureBeforeATicketExists(t *testing.T) {
+	e, ws := newEnv(t)
+	mb := addMailbox(t, e, ws)
+	team := addTeam(t, e, ws, ws.Agent.ID)
+	e.Exec(`UPDATE members SET signature_html = '<p>{{ agent.first_name }} personally</p>' WHERE workspace_id = $1 AND user_id = $2`, ws.ID, ws.Agent.ID)
+	var agentName string
+	e.Scalar(`SELECT name FROM users WHERE id = $1`, &agentName, ws.Agent.ID)
+	first, _, _ := strings.Cut(agentName, " ")
+
+	signature := func(query string, u hdtest.User, want int) string {
+		t.Helper()
+		var out struct {
+			Values        map[string]string `json:"values"`
+			SignatureHTML string            `json:"signature_html"`
+		}
+		e.Do("GET", "/v1/tickets/variables"+query, u.As(ws), nil).Want(t, want).JSON(t, &out)
+		return out.SignatureHTML
+	}
+	q := "?mailbox_id=" + mb.String()
+	if got := signature(q, ws.Agent, 200); got != "<p>"+first+" personally</p>" {
+		t.Fatalf("author's own: %q", got)
+	}
+	e.Exec(`UPDATE mailboxes SET signature_html = '<p>Sent from {{ mailbox.email }}</p>' WHERE id = $1`, mb)
+	var email string
+	e.Scalar(`SELECT email FROM mailboxes WHERE id = $1`, &email, mb)
+	if got := signature(q, ws.Agent, 200); got != "<p>Sent from "+email+"</p>" {
+		t.Fatalf("address's: %q", got)
+	}
+	e.Exec(`UPDATE teams SET signature_html = '<p>{{ team.name }} team</p>' WHERE id = $1`, team)
+	var teamName string
+	e.Scalar(`SELECT name FROM teams WHERE id = $1`, &teamName, team)
+	if got := signature(q+"&team_id="+team.String(), ws.Agent, 200); got != "<p>"+teamName+" team</p>" {
+		t.Fatalf("team's: %q", got)
+	}
+
+	// Without a team asked for, the ticket takes the address's team, as creating it will.
+	e.Exec(`UPDATE mailboxes SET team_id = $2 WHERE id = $1`, mb, team)
+	if got := signature(q, ws.Agent, 200); got != "<p>"+teamName+" team</p>" {
+		t.Fatalf("address's team: %q", got)
+	}
+	e.Exec(`UPDATE mailboxes SET team_id = NULL WHERE id = $1`, mb)
+
+	// A private team's address, and a private team, are for its members.
+	priv := addPrivateTeam(t, e, ws, map[uuid.UUID]string{ws.Admin.ID: hd.TeamLead})
+	e.Exec(`UPDATE mailboxes SET team_id = $2 WHERE id = $1`, mb, priv)
+	signature(q, ws.Agent, 404)
+	signature("?team_id="+priv.String(), ws.Agent, 404)
+	signature(q+"&team_id="+priv.String(), ws.Admin, 200)
+	signature(q, ws.Viewer, 403)
 }

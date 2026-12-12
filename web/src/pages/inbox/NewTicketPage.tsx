@@ -21,7 +21,7 @@ import { templateGroupLabel, useCatalog } from "@/components/templates/catalog";
 import { matchVars, refreshTags, templateExtension, VarSuggestPopup, type VarItem } from "@/components/templates/extension";
 import { useNewTicket } from "@/components/tickets/useNewTicket";
 import { allTo, isDirty, isEmailed, newTicketDrafts, toAddress } from "@/components/tickets/newTicket";
-import { NewTicketFrom, NewTicketKind, NewTicketTo } from "@/components/tickets/NewTicketFields";
+import { NewTicketFrom, NewTicketKind, NewTicketSignature, NewTicketTo } from "@/components/tickets/NewTicketFields";
 import { NewTicketProperties } from "@/components/tickets/NewTicketProperties";
 import { AttachButton, EmailChips, SavedReplyButton, UploadChip, uploadFiles } from "@/components/tickets/detail/composerParts";
 import { mentionExtension, savedReplyExtension, SuggestionPopup } from "@/components/tickets/detail/suggestions";
@@ -225,6 +225,7 @@ export default function NewTicketPage() {
                 placeholder={note ? tr("newTicket.bodyNote") : s.chat ? tr("newTicket.bodyChat") : s.log ? tr("newTicket.bodyLog") : tr("newTicket.bodyReply")}
                 extensions={extensions}
                 onSubmit={submit}
+                afterContent={<NewTicketSignature s={s} />}
                 contentClassName="min-h-[240px]"
                 ariaLabel={note ? tr("composer.note") : tr("composer.reply")}
                 toolbarEnd={

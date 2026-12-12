@@ -20,6 +20,7 @@ import { q, qk } from "@/lib/queries";
 import { addressLabel, TeamDot } from "./teams";
 import { AddressInput, TypedAddress } from "./detail/addressEdit";
 import { EmailChips } from "./detail/composerParts";
+import { ReplySignature } from "./detail/ReplySignature";
 import { allTo, isEmailed, toAddress, type NewTicketTo as Recipient } from "./newTicket";
 import type { NewTicketState } from "./useNewTicket";
 
@@ -286,4 +287,13 @@ function NewTicketWidget({ s }: { s: NewTicketState }) {
       )}
     </Field>
   );
+}
+
+/** The signature the first email carries, under what is written: the team's, else the address's, else mine. */
+export function NewTicketSignature({ s }: { s: NewTicketState }) {
+  const mailbox = s.draft.mailbox;
+  const emailed = isEmailed(s.draft) && !s.noSender;
+  const { data } = useQuery({ ...q.newTicketVariables(mailbox ?? "", s.teamId), enabled: emailed });
+  const html = emailed ? data?.signature_html : undefined;
+  return html?.trim() ? <ReplySignature html={html} /> : null;
 }

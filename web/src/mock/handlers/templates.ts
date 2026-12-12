@@ -409,6 +409,20 @@ export function registerTemplates() {
     return respond(204);
   });
 
+  // A ticket not yet written: the address's and team's signature, the customer's and the ticket's values empty.
+  get("/v1/tickets/variables", (ctx) => {
+    const mailboxId = ctx.query.get("mailbox_id") || undefined;
+    const teamId = ctx.query.get("team_id") || undefined;
+    if (mailboxId && !ctx.ws.mailboxes.some((m) => m.id === mailboxId)) throw notFound("Mailbox");
+    if (teamId && !ctx.ws.teams.some((x) => x.id === teamId)) throw notFound("Team");
+    const vals = valuesFor(ctx.ws, { mailboxId, teamId });
+    for (const k of Object.keys(vals.text)) if (/^(contact|company|ticket)\./.test(k)) vals.text[k] = "";
+    const m = ctx.ws.mailboxes.find((x) => x.id === mailboxId);
+    const team = ctx.ws.teams.find((x) => x.id === teamId);
+    const src = [team?.signature_html, m?.signature_html].find((x) => x?.trim());
+    return { values: vals.text, signature_html: src ? fill(src, vals) : vals.html["agent.signature"] };
+  });
+
   get("/v1/tickets/:id/variables", (ctx) => {
     const t = ctx.ws.tickets.find((x) => x.id === ctx.params.id || String(x.number) === ctx.params.id);
     if (!t) throw notFound("Ticket");

@@ -216,6 +216,10 @@ Ticket endpoints (backend-helpdesk; the ticket must be visible, `404` otherwise)
 - `GET /v1/tickets/{id}/variables?mailbox_id=` (agent+) → `{ values: Record<string, string>, signature_html: string }`:
   every variable's value for this ticket with the caller as the agent, and the signature their
   reply from `mailbox_id` (else the ticket's address) would carry.
+- `GET /v1/tickets/variables?mailbox_id=&team_id=` (agent+) → the same shape for a ticket not yet
+  written, which the new ticket form shows under the editor: the signature an email from `mailbox_id`
+  for `team_id` (else the address's team, as creating the ticket picks it) would carry. There is no ticket or customer yet, so `contact.*`, `company.*` and
+  `ticket.*` are empty. A private team's address, and a private team the caller is not in, are `404`.
 - `POST /v1/tickets/{id}/render` (agent+) `{ body_html, thread?: boolean }` → `{ body_html }`: filled
   and sanitized with the rich-text allowlist, for inserting saved replies. `thread` fills for a
   third-party thread: the ticket's brand, team and address and the caller, never the customer's or

@@ -17,7 +17,7 @@ import { ChevronDown, Lock, Maximize2, Users } from "lucide-react";
 import { sortTeams, TeamDot } from "./teams";
 import { useNewTicket } from "./useNewTicket";
 import { pageOnlyCount } from "./newTicket";
-import { NewTicketCopies, NewTicketFrom, NewTicketKind, NewTicketTo } from "./NewTicketFields";
+import { NewTicketCopies, NewTicketFrom, NewTicketKind, NewTicketSignature, NewTicketTo } from "./NewTicketFields";
 
 export default function NewTicketDialog() {
   const { t: tr } = useTranslation("inbox");
@@ -108,6 +108,7 @@ export default function NewTicketDialog() {
             placeholder={draft.kind === "note" ? tr("newTicket.bodyNote") : s.chat ? tr("newTicket.bodyChat") : s.log ? tr("newTicket.bodyLog") : tr("newTicket.bodyReply")}
             contentClassName="min-h-[160px]"
             onSubmit={() => s.submit()}
+            afterContent={<NewTicketSignature s={s} />}
           />
         </div>
         <div className="flex items-center gap-2">
