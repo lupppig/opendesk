@@ -458,6 +458,12 @@ function applyInScope(qc: QueryClient, env: Envelope, ctx: ApplyContext): void {
     return;
   }
 
+  if (resource === "ticket_relation") {
+    // The event names the ticket and relation only: each viewer reads the list with their own visibility.
+    void qc.invalidateQueries({ queryKey: qk.ticketRelations(d.ticket_id as string), exact: true });
+    return;
+  }
+
   if (resource === "contact") {
     // contact.verified is the visitor's widget's copy; contact.updated carries the contact.
     if (verb === "verified") return;
