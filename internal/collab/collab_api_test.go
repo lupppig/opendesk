@@ -937,6 +937,93 @@ func TestAPISnooze(t *testing.T) {
 	}
 }
 
+// A snoozed conversation leaves Inbox and Unread and their numbers until it wakes, still unread,
+// as Gmail's snooze does; its folder and Snoozed keep it (GH#728).
+func TestAPISnoozeLeavesInboxAndUnread(t *testing.T) {
+	w := newWorld(t)
+	a := w.account(w.agent, ProviderGoogle, VisibilityShared, Audience{Everyone: true})
+	mustExec(t, w.d, `UPDATE collab_accounts SET handling_enabled = true WHERE id = $1`, a.ID)
+	inbox := w.folder(a, RoleInbox)
+	tid, _ := w.seedThread(a, "Quote", inbox)
+	other, _ := w.seedThread(a, "Other", inbox)
+	srv := w.api(w.agent)
+	ids := func(q string) []uuid.UUID {
+		t.Helper()
+		var page httpx.Page[MailThread]
+		if st := doJSON(t, "GET", srv.URL+"/v1/collab/threads?"+q, nil, &page); st != 200 {
+			t.Fatalf("%s: %d", q, st)
+		}
+		out := []uuid.UUID{}
+		for _, x := range page.Data {
+			out = append(out, x.ID)
+		}
+		return out
+	}
+	counts := func() CollabCounts {
+		t.Helper()
+		var c CollabCounts
+		if st := doJSON(t, "GET", srv.URL+"/v1/collab/counts", nil, &c); st != 200 {
+			t.Fatalf("counts: %d", st)
+		}
+		return c
+	}
+	accountUnread := func() int {
+		t.Helper()
+		var list []MailAccount
+		if st := doJSON(t, "GET", srv.URL+"/v1/collab/accounts", nil, &list); st != 200 || len(list) != 1 {
+			t.Fatalf("accounts: %d %+v", st, list)
+		}
+		return list[0].Unread
+	}
+	has := func(list []uuid.UUID, id uuid.UUID) bool { return slices.Contains(list, id) }
+	if c := counts(); c.Boxes.Inbox != 2 || c.Boxes.Unread != 2 || c.Accounts[a.ID] != 2 || accountUnread() != 2 {
+		t.Fatalf("before snooze: %+v %+v", c.Boxes, c.Accounts)
+	}
+
+	var out struct {
+		Threads []MailThread `json:"threads"`
+	}
+	later := time.Now().Add(80 * 24 * time.Hour).UTC().Truncate(time.Second)
+	if st := doJSON(t, "POST", srv.URL+"/v1/collab/threads/actions", map[string]any{"thread_ids": []uuid.UUID{tid}, "action": "snooze", "until": later}, &out); st != 200 ||
+		!out.Threads[0].Unread {
+		t.Fatalf("snooze: %d %+v", st, out)
+	}
+	for _, q := range []string{"box=inbox", "box=unread", "box=inbox&account_id=" + a.ID.String()} {
+		if list := ids(q); has(list, tid) || !has(list, other) {
+			t.Fatalf("%s while snoozed: %v", q, list)
+		}
+	}
+	for _, q := range []string{"box=snoozed", "folder_id=" + inbox.ID.String(), "box=all"} {
+		if list := ids(q); !has(list, tid) {
+			t.Fatalf("%s lost the snoozed conversation: %v", q, list)
+		}
+	}
+	if c := counts(); c.Boxes.Inbox != 1 || c.Boxes.Unread != 1 || c.Accounts[a.ID] != 1 || c.Boxes.Snoozed != 1 || c.Folders[inbox.ID] != 2 || accountUnread() != 1 {
+		t.Fatalf("snoozed counts: %+v accounts %+v folders %+v", c.Boxes, c.Accounts, c.Folders)
+	}
+
+	// With handling off, nothing is snoozed: it is back in the inbox.
+	mustExec(t, w.d, `UPDATE collab_accounts SET handling_enabled = false WHERE id = $1`, a.ID)
+	if list := ids("box=unread"); !has(list, tid) {
+		t.Fatalf("unread with handling off: %v", list)
+	}
+	mustExec(t, w.d, `UPDATE collab_accounts SET handling_enabled = true WHERE id = $1`, a.ID)
+
+	// Woken, it is back in Inbox and Unread, still unread.
+	mustExec(t, w.d, `UPDATE collab_threads SET snoozed_until = now() - interval '1 second' WHERE id = $1`, tid)
+	if err := w.s.wakeSnoozed(w.ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{"box=inbox", "box=unread"} {
+		if list := ids(q); !has(list, tid) {
+			t.Fatalf("%s after wake: %v", q, list)
+		}
+	}
+	if c := counts(); c.Boxes.Inbox != 2 || c.Boxes.Unread != 2 || c.Accounts[a.ID] != 2 || accountUnread() != 2 {
+		t.Fatalf("after wake: %+v %+v", c.Boxes, c.Accounts)
+	}
+}
+
 func TestAPISend(t *testing.T) {
 	w := newWorld(t)
 	a := w.account(w.agent, ProviderGoogle, VisibilityPrivate, Audience{})

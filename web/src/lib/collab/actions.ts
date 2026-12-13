@@ -75,7 +75,8 @@ export function leavesList(action: MailThreadAction, place: ListPlace, targetFol
     case "needs_action":
       return where === "snoozed";
     case "snooze":
-      return where === "needs_action";
+      // Inbox and Unread hide a snoozed conversation until it wakes (GH#728); a folder keeps it.
+      return where === "needs_action" || place.box === "inbox" || place.box === "unread";
     default:
       return false;
   }
@@ -141,7 +142,8 @@ function foldersAfter(t: MailThread, action: MailThreadAction, folders: MailFold
  * The sidebar's numbers once the action applied to the conversations (as cached), so a
  * conversation read on opening leaves its counts at once; the refetch after the action
  * settles has the last word. `addresses` are the addresses of each account with aliases, lower
- * case. Assigned to me is left as it is.
+ * case. `handling` are the ids of the accounts that track handling (shared, Handling on): only
+ * there is a conversation snoozed, as the server counts it. Assigned to me is left as it is.
  */
 export function countsAfter(
   counts: MailCounts,
@@ -152,6 +154,7 @@ export function countsAfter(
   addresses: Record<string, string[]> = {},
   category?: string,
   until?: string,
+  handling: ReadonlySet<string> = new Set(),
 ): MailCounts {
   const roles = new Map(folders.map((f) => [f.id, f.role]));
   const out: MailCounts = { assigned: { ...counts.assigned }, boxes: { ...counts.boxes }, accounts: { ...counts.accounts }, folders: { ...counts.folders } };
@@ -166,8 +169,11 @@ export function countsAfter(
   const count = (t: MailThread, sign: 1 | -1) => {
     const has = (r: MailFolder["role"]) => t.folder_ids.some((id) => roles.get(id) === r);
     const inInbox = has("inbox");
+    // A snoozed conversation is out of Inbox and Unread and their numbers until it wakes (GH#728); folders keep it.
+    // Only an account that tracks handling snoozes: with Handling off the server lists it again.
+    const snoozed = !!t.snoozed_until && handling.has(t.account_id);
     if (t.unread) {
-      if (inInbox) {
+      if (inInbox && !snoozed) {
         out.boxes.inbox = Math.max(0, out.boxes.inbox + sign);
         bump(out.accounts, t.account_id, sign);
         // Its account's addresses on it: the alias it was written to, and those among its people (the list's to=).
@@ -180,7 +186,7 @@ export function countsAfter(
         // Its inbox tab, when its account's inbox is split.
         if (t.category && out.categories?.[t.account_id]) bump(out.categories[t.account_id], t.category, sign);
       }
-      if (!has("trash") && !has("spam")) out.boxes.unread = Math.max(0, out.boxes.unread + sign);
+      if (!has("trash") && !has("spam") && !snoozed) out.boxes.unread = Math.max(0, out.boxes.unread + sign);
       // Unread spam, beside Needs action (contracts/collab.md "Spam beside Needs action").
       if (has("spam") && out.spam && out.boxes.spam !== undefined) {
         out.boxes.spam = Math.max(0, out.boxes.spam + sign);
@@ -190,7 +196,7 @@ export function countsAfter(
     }
     if (t.shared && inInbox) out.boxes.shared = Math.max(0, out.boxes.shared + sign);
     if (t.needs_action && inInbox) out.boxes.needs_action = Math.max(0, out.boxes.needs_action + sign);
-    if (t.snoozed_until && inInbox && out.boxes.snoozed !== undefined) out.boxes.snoozed = Math.max(0, out.boxes.snoozed + sign);
+    if (snoozed && (inInbox || has("sent")) && !has("trash") && !has("spam") && out.boxes.snoozed !== undefined) out.boxes.snoozed = Math.max(0, out.boxes.snoozed + sign);
   };
   for (const t of threads) {
     const next = { ...applyAction(t, action, folderId, category, until), folder_ids: foldersAfter(t, action, folders, folderId) };

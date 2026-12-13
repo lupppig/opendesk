@@ -52,6 +52,10 @@ const aiDraftSQL = `EXISTS (SELECT 1 FROM collab_messages xm WHERE xm.thread_id 
 // handlingSQL is the predicate of a conversation (alias t) whose account tracks handling.
 const handlingSQL = `EXISTS (SELECT 1 FROM collab_accounts ha WHERE ha.id = t.account_id AND ha.visibility = 'shared' AND ha.handling_enabled)`
 
+// notSnoozedSQL leaves out a conversation (alias t) snoozed on an account that tracks handling:
+// Inbox and Unread hide it until it wakes, as Gmail does (contracts/collab.md "Snooze", GH#728).
+const notSnoozedSQL = `NOT (t.snoozed_until IS NOT NULL AND ` + handlingSQL + `)`
+
 // maxAssignees bounds a conversation's assignees.
 const maxAssignees = 20
 
@@ -68,7 +72,7 @@ func boxSQL(box, u string) string {
 	workFolders := `t.folder_ids && ` + roleSQL(RoleInbox, RoleSent) + ` AND ` + notJunk
 	switch box {
 	case BoxUnread:
-		return `t.unread AND ` + notJunk
+		return `t.unread AND ` + notJunk + ` AND ` + notSnoozedSQL
 	case BoxStarred:
 		return `t.starred AND NOT (t.folder_ids && ` + roleSQL(RoleTrash) + `)`
 	case BoxSent:
@@ -102,7 +106,7 @@ func boxSQL(box, u string) string {
 		// archived one we wrote last), so their drafts wait for review there too.
 		return aiDraftSQL + ` AND ` + workFolders
 	}
-	return `t.folder_ids && ` + inboxSQL
+	return `t.folder_ids && ` + inboxSQL + ` AND ` + notSnoozedSQL
 }
 
 // categorySQL is the predicate of one inbox tab on collab_threads alias t; k is the key's
@@ -852,7 +856,7 @@ func (s *service) counts(ctx context.Context, q db.Querier, p *auth.Principal) (
 		out.Boxes.Spam += n
 	}
 	err = q.QueryRow(ctx, `SELECT
-		(SELECT count(*) FROM collab_threads t WHERE `+inAccounts+` AND t.unread AND t.folder_ids && `+inboxSQL+`),
+		(SELECT count(*) FROM collab_threads t WHERE `+inAccounts+` AND t.unread AND `+boxSQL(BoxInbox, "$2")+`),
 		(SELECT count(*) FROM collab_threads t WHERE `+inAccounts+` AND `+boxSQL(BoxUnread, "$2")+`),
 		(SELECT count(*) FROM collab_threads t WHERE `+inAccounts+` AND `+boxSQL(BoxDrafts, "$2")+`),
 		(SELECT count(*) FROM collab_threads t WHERE `+inAccounts+` AND `+boxSQL(BoxNeedsAction, "$2")+`),
@@ -867,8 +871,9 @@ func (s *service) counts(ctx context.Context, q db.Querier, p *auth.Principal) (
 	if err != nil {
 		return out, err
 	}
+	// Snoozed conversations leave the inbox's numbers as they leave its list (GH#728); folders keep them.
 	rows, err = q.Query(ctx, `SELECT t.account_id, count(*) FROM collab_threads t WHERE `+inAccounts+` AND t.unread
-		AND t.folder_ids && `+inboxSQL+` GROUP BY t.account_id`, p.WorkspaceID, p.UserID)
+		AND `+boxSQL(BoxInbox, "$2")+` GROUP BY t.account_id`, p.WorkspaceID, p.UserID)
 	if err != nil {
 		return out, err
 	}
@@ -894,7 +899,7 @@ func (s *service) counts(ctx context.Context, q db.Querier, p *auth.Principal) (
 	}
 	rows, err = q.Query(ctx, `SELECT t.account_id, CASE WHEN t.category = ANY(a.category_keys) THEN t.category ELSE 'primary' END, count(*)
 		FROM collab_threads t JOIN collab_accounts a ON a.id = t.account_id
-		WHERE `+inAccounts+` AND cardinality(a.category_keys) > 0 AND t.unread AND t.folder_ids && `+inboxSQL+`
+		WHERE `+inAccounts+` AND cardinality(a.category_keys) > 0 AND t.unread AND `+boxSQL(BoxInbox, "$2")+`
 		GROUP BY 1, 2`, p.WorkspaceID, p.UserID)
 	if err != nil {
 		return out, err
@@ -922,7 +927,7 @@ func (s *service) counts(ctx context.Context, q db.Querier, p *auth.Principal) (
 			UNION SELECT a.id, lower(a.email) FROM collab_accounts a WHERE a.workspace_id = $1
 				AND EXISTS (SELECT 1 FROM collab_identities i WHERE i.account_id = a.id)) x
 			ON x.account_id = t.account_id AND t.addresses @> ARRAY[x.email]
-		WHERE `+inAccounts+` AND t.unread AND t.folder_ids && `+inboxSQL+`
+		WHERE `+inAccounts+` AND t.unread AND `+boxSQL(BoxInbox, "$2")+`
 		GROUP BY t.account_id, x.email`, p.WorkspaceID, p.UserID)
 	if err != nil {
 		return out, err

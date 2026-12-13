@@ -9,6 +9,7 @@ import { qk, q, removeFromList, upsertInList } from "../queries";
 import { atLeast, useRole } from "../session";
 import { applyAction, countsAfter } from "./actions";
 import { cachedFolders, cachedThreads, dropFromLists, mapThreads, patchThreads, restore, snapshotThreads } from "./cache";
+import { tracksHandling } from "./badges";
 import { aliasesOf, ownEmails } from "./identities";
 import { normalizePrefs } from "./sidebarPrefs";
 
@@ -175,8 +176,10 @@ export function useThreadAction() {
       const ids = new Set(v.ids);
       // The sidebar's numbers follow at once (a conversation opened reads as read there too).
       const before = cachedThreads(qc, ids);
-      const addresses = Object.fromEntries((qc.getQueryData<MailAccount[]>(qk.mailAccounts) ?? []).filter((a) => aliasesOf(a).length).map((a) => [a.id, ownEmails(a)]));
-      qc.setQueryData<MailCounts>(qk.mailCounts, (c) => (c ? countsAfter(c, before, v.action, cachedFolders(qc), v.folderId, addresses, v.category, v.until) : c));
+      const accounts = qc.getQueryData<MailAccount[]>(qk.mailAccounts) ?? [];
+      const addresses = Object.fromEntries(accounts.filter((a) => aliasesOf(a).length).map((a) => [a.id, ownEmails(a)]));
+      const handling = new Set(accounts.filter(tracksHandling).map((a) => a.id));
+      qc.setQueryData<MailCounts>(qk.mailCounts, (c) => (c ? countsAfter(c, before, v.action, cachedFolders(qc), v.folderId, addresses, v.category, v.until, handling) : c));
       mapThreads(qc, ids, (t) => applyAction(t, v.action, v.folderId, v.category, v.until));
       dropFromLists(qc, ids, v.action, v.folderId, v.category);
       return { snap };

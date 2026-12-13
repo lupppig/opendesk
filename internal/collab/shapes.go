@@ -169,10 +169,11 @@ func (s *service) accountOut(ctx context.Context, q db.Querier, p *auth.Principa
 // inboxSQL is the ids of the workspace's (SQL parameter $1) inbox folders.
 const inboxSQL = `ARRAY(SELECT id FROM collab_folders WHERE workspace_id = $1 AND role = 'inbox')`
 
-// inboxUnread counts the unread conversations in each account's inbox.
+// inboxUnread counts the unread conversations in each account's inbox, as box=inbox lists them
+// (snoozed ones left out).
 func inboxUnread(ctx context.Context, q db.Querier, wid uuid.UUID, accountIDs []uuid.UUID) (map[uuid.UUID]int, error) {
 	rows, err := q.Query(ctx, `SELECT t.account_id, count(*) FROM collab_threads t
-		WHERE t.workspace_id = $1 AND t.account_id = ANY($2) AND t.unread AND t.folder_ids && `+inboxSQL+`
+		WHERE t.workspace_id = $1 AND t.account_id = ANY($2) AND t.unread AND `+boxSQL(BoxInbox, "")+`
 		GROUP BY t.account_id`, wid, accountIDs)
 	if err != nil {
 		return nil, err

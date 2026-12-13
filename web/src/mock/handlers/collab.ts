@@ -1153,6 +1153,10 @@ function inHandlingQueue(s: State, t: MailThread) {
   return (inRole(s, t, "inbox") || inRole(s, t, "sent")) && !inRole(s, t, "trash") && !inRole(s, t, "spam") &&
     s.accounts.some((a) => a.id === t.account_id && a.visibility === "shared" && a.handling_enabled);
 }
+/** Snoozed on an account with Handling on: out of Inbox and Unread until it wakes (GH#728). */
+function snoozedAway(s: State, t: MailThread) {
+  return !!t.snoozed_until && s.accounts.some((a) => a.id === t.account_id && a.visibility === "shared" && a.handling_enabled);
+}
 function sendSnoozeTime(a: Account, until: string | null) {
   if (!until) return;
   if (a.visibility !== "shared" || !a.handling_enabled) throw invalid("Send and snooze needs a shared account with Handling on.");
@@ -1161,7 +1165,7 @@ function sendSnoozeTime(a: Account, until: string | null) {
 }
 function unreadInbox(ws: WsData, accountId: string) {
   const s = state(ws);
-  return [...s.threads.values()].filter((t) => t.account_id === accountId).map((t) => threadOut(ws, t)).filter((t) => t.unread && inRole(s, t, "inbox")).length;
+  return [...s.threads.values()].filter((t) => t.account_id === accountId).map((t) => threadOut(ws, t)).filter((t) => t.unread && inRole(s, t, "inbox") && !snoozedAway(s, t)).length;
 }
 
 function visibleThreads(ws: WsData): MailThread[] {
@@ -1187,9 +1191,9 @@ function listThreads(ws: WsData, ctx: Ctx) {
       const junk = inRole(s, t, "trash") || inRole(s, t, "spam");
       switch (box) {
         case "inbox":
-          return inRole(s, t, "inbox");
+          return inRole(s, t, "inbox") && !snoozedAway(s, t);
         case "unread":
-          return t.unread && !junk;
+          return t.unread && !junk && !snoozedAway(s, t);
         case "starred":
           return t.starred && !junk;
         case "sent":
@@ -1287,7 +1291,8 @@ function counts(ws: WsData) {
   const seeAcc = new Set(visibleAccounts(ws).map((a) => a.id));
   const all = visibleThreads(ws);
   const mine = all.filter((t) => seeAcc.has(t.account_id));
-  const inbox = mine.filter((t) => inRole(s, t, "inbox"));
+  // The inbox's numbers leave snoozed conversations out, as its list does; folders keep them.
+  const inbox = mine.filter((t) => inRole(s, t, "inbox") && !snoozedAway(s, t));
   const accounts: Record<string, number> = {};
   for (const a of seeAcc) accounts[a] = inbox.filter((t) => t.account_id === a && t.unread).length;
   const folders: Record<string, number> = {};
@@ -1323,7 +1328,7 @@ function counts(ws: WsData) {
   return {
     boxes: {
       inbox: inbox.filter((t) => t.unread).length,
-      unread: mine.filter((t) => t.unread && !inRole(s, t, "trash") && !inRole(s, t, "spam")).length,
+      unread: mine.filter((t) => t.unread && !inRole(s, t, "trash") && !inRole(s, t, "spam") && !snoozedAway(s, t)).length,
       shared: all.filter((t) => t.shared && inRole(s, t, "inbox")).length,
       assigned: assignedOpen.length,
       mentions: all.filter((t) => !!s.threads.get(t.id)?.followers?.[me] && !inRole(s, t, "trash") && !inRole(s, t, "spam")).length,
