@@ -149,7 +149,8 @@
       "sendgrid": "Heslem je klíč API služby SendGrid s oprávněním Mail Send. Nejprve ve službě SendGrid ověřte svou doménu.",
       "mailgun": "Použijte uživatelské jméno a heslo SMTP své domény ve službě Mailgun. Domény v regionu EU používají smtp.eu.mailgun.org.",
       "brevo": "Použijte přihlašovací jméno SMTP a klíč SMTP z nastavení SMTP a API služby Brevo. Nejprve ve službě Brevo ověřte svou doménu.",
-      "ses": "Použijte přihlašovací údaje SMTP z konzole Amazon SES a v názvu serveru uveďte svůj region. Nejprve v SES ověřte svou doménu."
+      "ses": "Použijte přihlašovací údaje SMTP z konzole Amazon SES a v názvu serveru uveďte svůj region. Nejprve v SES ověřte svou doménu.",
+      "mailkube": "Použijte přihlašovací údaje SMTP ze služby Mailkube, nikoli klíč API. Uživatelské jméno je jméno přihlašovacích údajů následované znakem @ a vaší doménou, například myapp01@example.com. Nejprve ve službě Mailkube ověřte svou doménu."
     }
   },
   "detail": {

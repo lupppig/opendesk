@@ -145,7 +145,8 @@
       "sendgrid": "Das Passwort ist ein SendGrid-API-Schlüssel mit Mail-Send-Zugriff. Verifiziere zuerst deine Domain in SendGrid.",
       "mailgun": "Verwende den SMTP-Benutzernamen und das Passwort deiner Domain in Mailgun. Domains in der EU-Region verwenden smtp.eu.mailgun.org.",
       "brevo": "Verwende das SMTP-Login und einen SMTP-Schlüssel aus den SMTP- und API-Einstellungen von Brevo. Verifiziere zuerst deine Domain in Brevo.",
-      "ses": "Verwende SMTP-Zugangsdaten aus der Amazon-SES-Konsole und gib deine Region im Servernamen an. Verifiziere zuerst deine Domain in SES."
+      "ses": "Verwende SMTP-Zugangsdaten aus der Amazon-SES-Konsole und gib deine Region im Servernamen an. Verifiziere zuerst deine Domain in SES.",
+      "mailkube": "Verwende SMTP-Zugangsdaten von Mailkube, keinen API-Schlüssel. Der Benutzername ist der Benutzername der Zugangsdaten, gefolgt von @ und deiner Domain, zum Beispiel myapp01@example.com. Verifiziere zuerst deine Domain in Mailkube."
     }
   },
   "detail": {

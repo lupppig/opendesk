@@ -462,7 +462,7 @@
     "domainLogosHint": "Lädt das Logo jedes Unternehmens von dessen Website.",
     "subjectNumber": "Ticketnummer im Betreff",
     "subjectNumberOn": "E-Mails an Kunden enden im Betreff mit der Ticketnummer, etwa [#1042]. Antworten werden über diese Kennung und über den Verlauf dem Ticket zugeordnet.",
-    "subjectNumberOff": "Betreffs werden ohne Ticketnummer gesendet, und Antworten werden über den Verlauf dem Ticket zugeordnet. Eine E-Mail, die das Gespräch beginnt, etwa die erste eines Tickets, das ein Agent eröffnet hat, behält die Nummer, wenn das Postfach so sendet, dass sich die Kennung der E-Mail ändert (Microsoft, manche Google-Verbindungen, Amazon SES). So findet die Antwort des Kunden immer ihr Ticket.",
+    "subjectNumberOff": "Betreffs werden ohne Ticketnummer gesendet, und Antworten werden über den Verlauf dem Ticket zugeordnet. Eine E-Mail, die das Gespräch beginnt, etwa die erste eines Tickets, das ein Agent eröffnet hat, behält die Nummer, wenn das Postfach so sendet, dass sich die Kennung der E-Mail ändert (Microsoft, manche Google-Verbindungen, Amazon SES, Mailkube). So findet die Antwort des Kunden immer ihr Ticket.",
     "reports": "Berichte",
     "onlineTime": "Online-Zeit der Agents",
     "onlineTimeOn": "Erfasst die Zeit, in der jedes Mitglied opendesk mit dem Status Online geöffnet hat, für Berichte → Agents. Schalte sie aus, wo ihre Erfassung die Zustimmung des Teams oder eine Betriebsvereinbarung braucht.",

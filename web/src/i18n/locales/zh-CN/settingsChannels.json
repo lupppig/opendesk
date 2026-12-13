@@ -143,7 +143,8 @@
       "sendgrid": "密码是具备邮件发送权限的 SendGrid API 密钥。请先在 SendGrid 中验证你的域名。",
       "mailgun": "使用 Mailgun 中你域名对应的 SMTP 用户名和密码。欧盟区域的域名使用 smtp.eu.mailgun.org。",
       "brevo": "使用 Brevo 的 SMTP 和 API 设置中的 SMTP 登录名和 SMTP 密钥。请先在 Brevo 中验证你的域名。",
-      "ses": "使用 Amazon SES 控制台中的 SMTP 凭据，并在服务器名称中填入你的区域。请先在 SES 中验证你的域名。"
+      "ses": "使用 Amazon SES 控制台中的 SMTP 凭据，并在服务器名称中填入你的区域。请先在 SES 中验证你的域名。",
+      "mailkube": "使用 Mailkube 的 SMTP 凭据，而不是 API 密钥。用户名是凭据的用户名，后接 @ 和你的域名，例如 myapp01@example.com。请先在 Mailkube 中验证你的域名。"
     }
   },
   "detail": {

@@ -474,7 +474,7 @@
     "domainLogosHint": "Toma el logotipo de cada empresa de su sitio web.",
     "subjectNumber": "Número de ticket en los asuntos",
     "subjectNumberOn": "Los correos a los clientes terminan el asunto con el número de ticket, como [#1042]. Las respuestas se asocian a su ticket por esta etiqueta y también por el hilo.",
-    "subjectNumberOff": "Los asuntos se envían sin el número de ticket, y las respuestas se asocian a su ticket por el hilo. Un correo que inicia la conversación, como el primero de un ticket que abrió un agente, conserva el número cuando el buzón envía de una forma que cambia el ID del correo (Microsoft, algunas conexiones de Google, Amazon SES), para que la respuesta del cliente siempre encuentre su ticket.",
+    "subjectNumberOff": "Los asuntos se envían sin el número de ticket, y las respuestas se asocian a su ticket por el hilo. Un correo que inicia la conversación, como el primero de un ticket que abrió un agente, conserva el número cuando el buzón envía de una forma que cambia el ID del correo (Microsoft, algunas conexiones de Google, Amazon SES, Mailkube), para que la respuesta del cliente siempre encuentre su ticket.",
     "reports": "Reportes",
     "onlineTime": "Tiempo en línea de los agentes",
     "onlineTimeOn": "Registra el tiempo que cada miembro tiene opendesk abierto con el estado En línea, para Reportes → Agentes. Desactívalo donde registrarlo necesite el consentimiento de tu equipo o el acuerdo de un comité de empresa.",

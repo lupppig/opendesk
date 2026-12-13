@@ -49,7 +49,7 @@ type WorkspaceSettings = {
   message_delete?: "off" | "own" | "all";        // default "own" (own internal notes); "all": any agent's notes and replies; admins any
   agent_online_time?: boolean;                   // default true: record each member's online time for the agents report; false deletes it and records none
   reports_team_members?: boolean;                // default false: in the reports, a team also counts the tickets assigned to its leads and members
-  ticket_number_in_subject?: boolean;            // default true: customer emails carry "[#n]" in the subject; false leaves it out (replies thread by headers; an email that starts a ticket's conversation keeps it when the mailbox sends through Microsoft, Amazon SES or a Gmail connection that cannot read back the Message-ID it went out with)
+  ticket_number_in_subject?: boolean;            // default true: customer emails carry "[#n]" in the subject; false leaves it out (replies thread by headers; an email that starts a ticket's conversation keeps it when the mailbox sends through Microsoft, Amazon SES, Mailkube or a Gmail connection that cannot read back the Message-ID it went out with)
   severity_enabled?: boolean;                    // default true: tickets have a severity; false hides it in the app and AI never sets it (the API still reads and writes it)
   snooze_hides?: boolean;                        // default false: a snoozed ticket leaves the ticket lists and counts until it wakes, waiting in a Snoozed folder
   snooze_presets?: SnoozePreset[];               // at most 8: the snooze menu's times, in order; absent or [] = in 1 hour, in 4 hours, tomorrow and next week at 09:00

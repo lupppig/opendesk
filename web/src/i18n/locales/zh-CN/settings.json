@@ -456,7 +456,7 @@
     "domainLogosHint": "从各公司的网站获取其Logo。",
     "subjectNumber": "主题中的工单编号",
     "subjectNumberOn": "发给客户的邮件会在主题末尾带上工单编号，例如 [#1042]。回复会通过此标记以及邮件线程匹配到对应工单。",
-    "subjectNumberOff": "主题中不带工单编号发送，回复通过邮件线程匹配到对应工单。开启会话的那封邮件，例如客服创建工单后的第一封邮件，在邮箱以会改变邮件 ID 的方式发送时仍会保留编号（Microsoft、部分 Google 连接、Amazon SES），这样客户的回复总能找到对应的工单。",
+    "subjectNumberOff": "主题中不带工单编号发送，回复通过邮件线程匹配到对应工单。开启会话的那封邮件，例如客服创建工单后的第一封邮件，在邮箱以会改变邮件 ID 的方式发送时仍会保留编号（Microsoft、部分 Google 连接、Amazon SES、Mailkube），这样客户的回复总能找到对应的工单。",
     "reports": "报表",
     "onlineTime": "客服在线时长",
     "onlineTimeOn": "记录每位成员在状态为在线时打开 opendesk 的时长，用于报表 → 客服。如果记录该时长需要团队同意或劳资协议同意，请关闭此项。",

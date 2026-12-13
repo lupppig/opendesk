@@ -113,7 +113,7 @@ Any mailbox can also send through a [sending service](#send-with-a-sending-servi
 
 ## Send with a sending service
 
-A sending service, such as Resend, Postmark, SendGrid, Mailgun, Brevo or Amazon SES, sends your replies over SMTP from your support address. It suits a provider that has no SMTP server for opendesk, such as Proton Mail, or a team that already sends through one.
+A sending service, such as Resend, Postmark, SendGrid, Mailgun, Brevo, Amazon SES or Mailkube, sends your replies over SMTP from your support address. It suits a provider that has no SMTP server for opendesk, such as Proton Mail, or a team that already sends through one.
 
 1. At the service, verify the domain of your support address. The service shows the DNS records to add (SPF and DKIM), so replies pass your customers' checks.
 2. Create the SMTP credentials at the service, as in the table below.
@@ -129,6 +129,7 @@ A sending service, such as Resend, Postmark, SendGrid, Mailgun, Brevo or Amazon 
 | Mailgun | `smtp.mailgun.org` (EU domains: `smtp.eu.mailgun.org`), 587 with STARTTLS | The domain's SMTP username | The domain's SMTP password |
 | Brevo | `smtp-relay.brevo.com`, 587 with STARTTLS | The SMTP login | An SMTP key |
 | Amazon SES | `email-smtp.<region>.amazonaws.com`, 587 with STARTTLS | The SES SMTP username | The SES SMTP password |
+| Mailkube | `smtp.mailkube.com`, 587 with STARTTLS | The SMTP credential's username, then `@` and your domain | The SMTP credential's password |
 
 Any other service that relays over SMTP works the same way: type its server settings. Replies sent through a service don't land in your mailbox's Sent folder; the ticket keeps every reply.
 

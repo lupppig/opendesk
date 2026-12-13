@@ -7,7 +7,7 @@ import type { TlsMode } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 
 export type SmtpPreset = {
-  id: "resend" | "postmark" | "sendgrid" | "mailgun" | "brevo" | "ses";
+  id: "resend" | "postmark" | "sendgrid" | "mailgun" | "brevo" | "ses" | "mailkube";
   name: string;
   host: string;
   port: number;
@@ -23,6 +23,7 @@ export const SMTP_PRESETS: readonly SmtpPreset[] = [
   { id: "mailgun", name: "Mailgun", host: "smtp.mailgun.org", port: 587, tls: "starttls", username: null },
   { id: "brevo", name: "Brevo", host: "smtp-relay.brevo.com", port: 587, tls: "starttls", username: null },
   { id: "ses", name: "Amazon SES", host: "email-smtp.us-east-1.amazonaws.com", port: 587, tls: "starttls", username: null },
+  { id: "mailkube", name: "Mailkube", host: "smtp.mailkube.com", port: 587, tls: "starttls", username: null },
 ];
 
 /** The preset a server matches, by host (Mailgun's EU host and any SES region count). */

@@ -333,6 +333,11 @@ func TestSubjectTagKeptWhereHeadersCannotMatch(t *testing.T) {
 		m.Config.OAuthGrant = grant
 		return m
 	}
+	smtpHost := func(host string) mailboxRow {
+		m := mailboxRow{OutboundKind: OutboundSMTP}
+		m.Config.SMTPHost = host
+		return m
+	}
 	for _, c := range []struct {
 		name   string
 		m      mailboxRow
@@ -341,6 +346,16 @@ func TestSubjectTagKeptWhereHeadersCannotMatch(t *testing.T) {
 		want   bool
 	}{
 		{"mailbox smtp", mailboxRow{OutboundKind: OutboundSMTP}, "log", true, false},
+		{"mailbox smtp mailkube", smtpHost("smtp.mailkube.com"), "log", true, true},
+		{"mailbox smtp mailkube, upper case and spaces", smtpHost(" SMTP.Mailkube.com "), "log", true, true},
+		{"mailbox smtp mailkube lookalike", smtpHost("smtp.mailkube.com.example.net"), "log", true, false},
+		{"mailbox smtp other host", smtpHost("smtp.example.com"), "log", true, false},
+		{"mailbox smtp ses", smtpHost("email-smtp.us-east-1.amazonaws.com"), "log", true, true},
+		{"mailbox smtp ses other region", smtpHost("email-smtp.eu-west-1.amazonaws.com"), "log", true, true},
+		{"mailbox smtp ses fips", smtpHost("email-smtp-fips.us-gov-west-1.amazonaws.com"), "log", true, true},
+		{"mailbox smtp ses, upper case and spaces", smtpHost(" Email-SMTP.US-East-1.AmazonAWS.com "), "log", true, true},
+		{"mailbox smtp ses lookalike", smtpHost("email-smtp.us-east-1.amazonaws.com.evil.com"), "log", true, false},
+		{"mailbox smtp ses prefixed lookalike", smtpHost("xemail-smtp.us-east-1.amazonaws.com"), "log", true, false},
 		{"platform smtp", mailboxRow{OutboundKind: OutboundSystem}, "smtp", true, false},
 		{"platform ses", mailboxRow{OutboundKind: OutboundSystem}, "ses", true, true},
 		{"microsoft graph", mailboxRow{OutboundKind: KindMicrosoft}, "log", true, true},
@@ -421,6 +436,34 @@ func TestSubjectTagKeptWhereHeadersCannotMatch(t *testing.T) {
 	}
 	if got := subjectOf(1); got != "Re: Your new printer" {
 		t.Fatalf("a reply in the thread keeps the tag: %q", got)
+	}
+}
+
+func TestReplacesMessageID(t *testing.T) {
+	for host, want := range map[string]bool{
+		"smtp.mailkube.com":                           true,
+		"SMTP.Mailkube.com":                           true,
+		"  smtp.mailkube.com ":                        true,
+		"smtp.mailkube.com.example.net":               false,
+		"smtp.mailkube.com:587":                       false,
+		"email-smtp.us-east-1.amazonaws.com":          true,
+		"email-smtp.ap-southeast-2.amazonaws.com":     true,
+		"email-smtp-fips.us-east-2.amazonaws.com":     true,
+		"email-smtp.us-east-1.api.aws":                true,
+		"  EMAIL-SMTP.eu-west-1.amazonaws.com ":       true,
+		"email-smtp.us-east-1.amazonaws.com.evil.com": false,
+		"xemail-smtp.us-east-1.amazonaws.com":         false,
+		"email-smtp..amazonaws.com":                   false,
+		"email-smtp.us-east-1.amazonaws.com:587":      false,
+		"email.us-east-1.amazonaws.com":               false,
+		"email-smtp.us-east-1.example.com":            false,
+		"mailkube.com":                                false,
+		"smtp.example.com":                            false,
+		"":                                            false,
+	} {
+		if got := replacesMessageID(host); got != want {
+			t.Errorf("replacesMessageID(%q) = %v, want %v", host, got, want)
+		}
 	}
 }
 

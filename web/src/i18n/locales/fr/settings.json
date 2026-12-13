@@ -476,7 +476,7 @@
     "domainLogosHint": "Récupère le logo de chaque entreprise sur son site web.",
     "subjectNumber": "Numéro du ticket dans l’objet",
     "subjectNumberOn": "Les e-mails aux clients terminent leur objet par le numéro du ticket, comme [#1042]. Les réponses sont associées à leur ticket par cette balise et par le fil de discussion.",
-    "subjectNumberOff": "Les objets sont envoyés sans le numéro du ticket, et les réponses sont associées à leur ticket par le fil de discussion. Un e-mail qui ouvre la conversation, comme le premier d’un ticket ouvert par un agent, garde le numéro quand la boîte envoie d’une façon qui change l’identifiant de l’e-mail (Microsoft, certaines connexions Google, Amazon SES) : la réponse du client retrouve ainsi toujours son ticket.",
+    "subjectNumberOff": "Les objets sont envoyés sans le numéro du ticket, et les réponses sont associées à leur ticket par le fil de discussion. Un e-mail qui ouvre la conversation, comme le premier d’un ticket ouvert par un agent, garde le numéro quand la boîte envoie d’une façon qui change l’identifiant de l’e-mail (Microsoft, certaines connexions Google, Amazon SES, Mailkube) : la réponse du client retrouve ainsi toujours son ticket.",
     "reports": "Rapports",
     "onlineTime": "Temps en ligne des agents",
     "onlineTimeOn": "Enregistre le temps où chaque membre a opendesk ouvert avec le statut En ligne, pour Rapports → Agents. Désactivez-le là où son enregistrement demande le consentement de l’équipe ou l’accord d’un conseil d’entreprise.",

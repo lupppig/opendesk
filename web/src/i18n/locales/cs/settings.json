@@ -483,7 +483,7 @@
     "domainLogosHint": "Načítá logo každé firmy z jejího webu.",
     "subjectNumber": "Číslo tiketu v předmětech",
     "subjectNumberOn": "Předměty e-mailů zákazníkům končí číslem tiketu, například [#1042]. Odpovědi se přiřazují k tiketu podle tohoto označení i podle vlákna.",
-    "subjectNumberOff": "Předměty se odesílají bez čísla tiketu a odpovědi se k tiketu přiřazují podle vlákna. E-mail zahajující konverzaci, například první zpráva tiketu založeného agentem, si číslo ponechá, pokud schránka odesílá způsobem, který mění ID e-mailu (Microsoft, některá připojení Google, Amazon SES). Odpověď zákazníka tak vždy najde svůj tiket.",
+    "subjectNumberOff": "Předměty se odesílají bez čísla tiketu a odpovědi se k tiketu přiřazují podle vlákna. E-mail zahajující konverzaci, například první zpráva tiketu založeného agentem, si číslo ponechá, pokud schránka odesílá způsobem, který mění ID e-mailu (Microsoft, některá připojení Google, Amazon SES, Mailkube). Odpověď zákazníka tak vždy najde svůj tiket.",
     "reports": "Přehledy",
     "onlineTime": "Čas agentů online",
     "onlineTimeOn": "Zaznamenává dobu, po kterou má každý člen otevřený opendesk se stavem „Online“, pro sekci „Přehledy“ → „Agenti“. Vypněte, pokud záznam vyžaduje souhlas týmu nebo rady zaměstnanců.",

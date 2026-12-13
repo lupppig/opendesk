@@ -462,7 +462,7 @@
     "domainLogosHint": "Fetches each company's logo from its website.",
     "subjectNumber": "Ticket number in subjects",
     "subjectNumberOn": "Emails to customers end their subject with the ticket number, like [#1042]. Replies are matched to their ticket by this tag as well as by the thread.",
-    "subjectNumberOff": "Subjects are sent without the ticket number, and replies are matched to their ticket by the thread. An email that starts the conversation, such as the first one on a ticket an agent opened, keeps the number when the mailbox sends in a way that changes the email's ID (Microsoft, some Google connections, Amazon SES), so the customer's answer always finds its ticket.",
+    "subjectNumberOff": "Subjects are sent without the ticket number, and replies are matched to their ticket by the thread. An email that starts the conversation, such as the first one on a ticket an agent opened, keeps the number when the mailbox sends in a way that changes the email's ID (Microsoft, some Google connections, Amazon SES, Mailkube), so the customer's answer always finds its ticket.",
     "noteRequired": "Ask for a note when a ticket is set to",
     "noteRequiredNone": "No status",
     "noteRequiredSearch": "Search statuses",

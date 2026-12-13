@@ -147,7 +147,8 @@
       "sendgrid": "Le mot de passe est une clé API SendGrid avec l’accès Mail Send. Vérifiez d’abord votre domaine dans SendGrid.",
       "mailgun": "Utilisez le nom d’utilisateur et le mot de passe SMTP de votre domaine dans Mailgun. Les domaines de la région UE utilisent smtp.eu.mailgun.org.",
       "brevo": "Utilisez l’identifiant SMTP et une clé SMTP des paramètres SMTP et API de Brevo. Vérifiez d’abord votre domaine dans Brevo.",
-      "ses": "Utilisez les identifiants SMTP de la console Amazon SES et précisez votre région dans le nom du serveur. Vérifiez d’abord votre domaine dans SES."
+      "ses": "Utilisez les identifiants SMTP de la console Amazon SES et précisez votre région dans le nom du serveur. Vérifiez d’abord votre domaine dans SES.",
+      "mailkube": "Utilisez des identifiants SMTP Mailkube, pas une clé API. Le nom d’utilisateur est celui de ces identifiants, suivi de @ et de votre domaine, par exemple myapp01@example.com. Vérifiez d’abord votre domaine dans Mailkube."
     }
   },
   "detail": {

@@ -294,20 +294,32 @@ func (s *service) subjectTagNeeded(m *mailboxRow, inReplyTo string, stored bool)
 }
 
 // recordsMessageID reports a mailbox whose email reaches the customer with a Message-ID
-// we record: SMTP sends ours as written (the mailbox's own server, or the platform's unless
-// that is Amazon SES, which replaces it), and Gmail, for a stored message, when the grant
-// reads the sent message back for the id Gmail gave it. Microsoft Graph stamps an id of its
-// own and does not return it.
+// we record: SMTP sends ours as written (the mailbox's own server, unless its relay replaces
+// it, or the platform's unless that is Amazon SES, which replaces it), and Gmail, for a stored
+// message, when the grant reads the sent message back for the id Gmail gave it. Microsoft
+// Graph stamps an id of its own and does not return it.
 func (s *service) recordsMessageID(m *mailboxRow, stored bool) bool {
 	switch m.OutboundKind {
 	case OutboundSMTP:
-		return true
+		return !replacesMessageID(m.Config.SMTPHost)
 	case OutboundSystem:
 		return s.d.Cfg.MailDriver != "ses"
 	case KindGoogle:
 		return stored && !m.sendOnly()
 	}
 	return false
+}
+
+// sesSMTPHost matches Amazon SES's SMTP endpoints, standard and FIPS, in every region.
+var sesSMTPHost = regexp.MustCompile(`^email-smtp(-fips)?\.[a-z0-9-]+\.(amazonaws\.com|api\.aws)$`)
+
+// replacesMessageID reports an SMTP host whose relay assigns its own Message-ID, so the id
+// we wrote never reaches the customer and a stored one cannot match their answer: Mailkube,
+// and Amazon SES ("If you provide a Message-ID header, Amazon SES overrides the header with
+// its own value", SES developer guide, "Email format, headers and attachments").
+func replacesMessageID(host string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	return h == "smtp.mailkube.com" || sesSMTPHost.MatchString(h)
 }
 
 // deliver encodes and sends out through the mailbox's outbound kind. It returns the

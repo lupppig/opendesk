@@ -457,6 +457,7 @@ struct MailboxSMTPPreset {
         MailboxSMTPPreset(name: "Mailgun", host: "smtp.mailgun.org", port: 587, hint: "Use the SMTP username and password from your domain in Mailgun. Domains in the EU region use smtp.eu.mailgun.org."),
         MailboxSMTPPreset(name: "Brevo", host: "smtp-relay.brevo.com", port: 587, hint: "Use the SMTP login and an SMTP key from Brevo's SMTP and API settings. Verify your domain in Brevo first."),
         MailboxSMTPPreset(name: "Amazon SES", host: "email-smtp.us-east-1.amazonaws.com", port: 587, hint: "Use SMTP credentials from the Amazon SES console, and put your region in the server name. Verify your domain in SES first."),
+        MailboxSMTPPreset(name: "Mailkube", host: "smtp.mailkube.com", port: 587, hint: "Use an SMTP credential from Mailkube, not an API key. The username is the credential's username, then @ and your domain, such as myapp01@example.com. Verify your domain in Mailkube first."),
     ]
 }
 
