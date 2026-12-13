@@ -80,6 +80,7 @@ type Draft = {
   alias_settings: Record<string, AliasDraft>;
   trusted_form_senders: string[];
   keep_automatic_mail: boolean;
+  reply_all: boolean;
   imap_folders: string[];
   imap_sent_folder: string;
   from_name_format: string;
@@ -126,6 +127,7 @@ function toDraft(m: Mailbox): Draft {
     alias_settings: aliasDraftsFor(m),
     trusted_form_senders: [...(m.trusted_form_senders ?? [])],
     keep_automatic_mail: m.keep_automatic_mail ?? false,
+    reply_all: m.reply_all ?? false,
     imap_folders: [...(m.imap_folders ?? [])],
     imap_sent_folder: m.imap_sent_folder ?? "",
     from_name_format: m.from_name_format ?? "",
@@ -302,6 +304,7 @@ function MailboxEditor({ mailbox }: { mailbox: Mailbox }) {
         ...(aliasSettings ? { alias_settings: aliasSettings } : {}),
         ...(!sameJSON(draft.trusted_form_senders, base.trusted_form_senders) ? { trusted_form_senders: draft.trusted_form_senders } : {}),
         ...(draft.keep_automatic_mail !== base.keep_automatic_mail ? { keep_automatic_mail: draft.keep_automatic_mail } : {}),
+        ...(draft.reply_all !== base.reply_all ? { reply_all: draft.reply_all } : {}),
         ...(!sameJSON(draft.imap_folders, base.imap_folders) ? { imap_folders: draft.imap_folders } : {}),
         ...(keepsCopies && draft.imap_sent_folder !== base.imap_sent_folder ? { imap_sent_folder: draft.imap_sent_folder } : {}),
         ...(draft.from_name_format !== base.from_name_format ? { from_name_format: draft.from_name_format.trim() } : {}),
@@ -818,6 +821,12 @@ function MailboxEditor({ mailbox }: { mailbox: Mailbox }) {
       <Section title={t("automatic.title")} description={t("automatic.hint")}>
         <Row label={t("automatic.toggle")}>
           <Switch aria-label={t("automatic.toggle")} checked={draft.keep_automatic_mail} onCheckedChange={(v) => set("keep_automatic_mail", v)} />
+        </Row>
+      </Section>
+
+      <Section title={t("replies.title")} description={t("replies.hint")}>
+        <Row label={t("replies.replyAll")} description={t("replies.replyAllHint")}>
+          <Switch aria-label={t("replies.replyAll")} checked={draft.reply_all} onCheckedChange={(v) => set("reply_all", v)} />
         </Row>
       </Section>
 

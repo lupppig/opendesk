@@ -50,6 +50,7 @@ type Mailbox = {
   created_at: string;
   trusted_form_senders: string[];
   keep_automatic_mail: boolean;
+  reply_all: boolean;
 };
 ```
 
@@ -119,6 +120,17 @@ curl -X PATCH https://api.opendesk.sh/v1/mailboxes/0192f0c4-... \
   -H "Authorization: Bearer od_live_..." \
   -H "Content-Type: application/json" \
   -d '{ "keep_automatic_mail": true }'
+```
+
+## Reply all by default
+
+Turn on `reply_all` and a new reply on the mailbox's tickets starts as Reply all in the app: its Cc holds everyone else the customer's latest email named, never your own addresses or aliases. The agent can still remove people or switch back to a plain reply. The setting changes only how the reply box starts; a reply sent through the API goes to the `to`, `cc` and `bcc` it names.
+
+```sh
+curl -X PATCH https://api.opendesk.sh/v1/mailboxes/0192f0c4-... \
+  -H "Authorization: Bearer od_live_..." \
+  -H "Content-Type: application/json" \
+  -d '{ "reply_all": true }'
 ```
 
 ## Create a mailbox

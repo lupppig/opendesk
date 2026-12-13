@@ -409,6 +409,12 @@
     "hint": "Certains services d’assistance marquent comme automatiques tous les e-mails qu’ils envoient, même ceux écrits par une personne. Ces e-mails sont ignorés, sauf si cette boîte mail les garde. Ils deviennent alors des tickets comme les autres, et rien d’automatique n’y répond : ni réponse automatique, ni automatisation, ni Ollie. Les réponses d’absence restent ignorées.",
     "toggle": "Garder les e-mails automatiques"
   },
+  "replies": {
+    "title": "Réponses",
+    "hint": "Comment commence une nouvelle réponse aux tickets de cette boîte.",
+    "replyAll": "Répondre à tous par défaut",
+    "replyAllHint": "Une nouvelle réponse commence avec tous les autres destinataires du dernier e-mail du client en Cc. Vos propres adresses sont exclues, et les agents peuvent toujours retirer des personnes ou revenir à une réponse simple."
+  },
   "connect": {
     "detecting": "Recherche de {{domain}}",
     "unknownHost": "Fournisseur inconnu",

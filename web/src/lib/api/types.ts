@@ -1088,6 +1088,8 @@ export type Mailbox = {
   trusted_form_senders?: string[];
   /** Mail marked automatic (Auto-Submitted, Precedence: bulk) is taken in instead of dropped; nothing automatic answers it. */
   keep_automatic_mail?: boolean;
+  /** A new reply on its tickets starts as Reply all: the Cc holds the other recipients of the customer's latest email. */
+  reply_all?: boolean;
   /** The IMAP folders a mailbox that reads over IMAP takes mail from; empty reads INBOX alone (admins only). */
   imap_folders?: string[];
   /** The IMAP folder a copy of each email the mailbox sends over SMTP or through opendesk is kept in; "" keeps none (admins only). */

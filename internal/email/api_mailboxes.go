@@ -114,6 +114,8 @@ type updateMailboxInput struct {
 		TrustedFormSenders *[]string `json:"trusted_form_senders,omitempty" maxItems:"50" doc:"Replaces the list: email addresses or @domain entries"`
 		// Mail marked automatic is taken in rather than dropped; nothing automatic answers it.
 		KeepAutomaticMail *bool `json:"keep_automatic_mail,omitempty" doc:"Take in mail marked automatic (Auto-Submitted, Precedence: bulk) instead of dropping it; nothing automatic answers it"`
+		// A new reply on its tickets starts as Reply all.
+		ReplyAll *bool `json:"reply_all,omitempty" doc:"A new reply on the mailbox's tickets starts as Reply all: the Cc holds the other recipients of the customer's latest email"`
 		// Replies from members' own Collab addresses on its tickets (contracts/collab.md "Answering tickets").
 		PersonalReplies *personalRepliesInput `json:"personal_replies,omitempty" doc:"Replaces them: enabled and reply_to left out or null follow the workspace; accounts any (default), shared or domain"`
 		Verify          bool                  `json:"verify,omitempty" doc:"When the IMAP or SMTP settings, a password or the way replies are sent change, sign in to the changed servers first; a refusal is 422 mailbox_connection_failed and nothing is saved"`
@@ -449,12 +451,12 @@ func (s *service) registerMailboxRoutes(api huma.API) {
 					ai_answers = $17, ai_answers_mode = $18, ai_answers_outside_hours = $19,
 					brand_id = $20, aliases = $21, from_name_format = $22, trusted_form_senders = $23, bot_id = $24,
 					alias_teams = $26, alias_settings = $27, personal_replies = $28, keep_automatic_mail = $29,
-					imap_folders = $30, imap_sent_folder = $31, updated_at = now() WHERE workspace_id = $1 AND id = $2`,
+					imap_folders = $30, imap_sent_folder = $31, reply_all = $32, updated_at = now() WHERE workspace_id = $1 AND id = $2`,
 					p.WorkspaceID, id, m.Name, m.Email, m.DisplayName, m.OutboundKind, m.Config, sealed, m.TeamID,
 					m.SignatureHTML, m.AutoReplyEnabled, m.AutoReplySubject, m.AutoReplyHTML, m.Status,
 					reactivate || resetSync || contains(changes, "credentials") || contains(changes, "imap_folders"), resetSync,
 					m.AIAnswers, m.AIAnswersMode, m.AIAnswersOutsideHours, m.BrandID, m.Aliases, m.FromNameFormat, m.TrustedFormSenders, m.BotID,
-					m.InboundKind, m.AliasTeams, m.AliasSettings, m.PersonalReplies, m.KeepAutomaticMail, m.IMAPFolders, m.IMAPSentFolder)
+					m.InboundKind, m.AliasTeams, m.AliasSettings, m.PersonalReplies, m.KeepAutomaticMail, m.IMAPFolders, m.IMAPSentFolder, m.ReplyAll)
 				if err != nil {
 					return err
 				}
@@ -484,6 +486,9 @@ func (s *service) registerMailboxRoutes(api huma.API) {
 				}
 				if contains(changes, "keep_automatic_mail") {
 					data["keep_automatic_mail"] = m.KeepAutomaticMail
+				}
+				if contains(changes, "reply_all") {
+					data["reply_all"] = m.ReplyAll
 				}
 				if contains(changes, "imap_folders") {
 					data["imap_folders"] = m.IMAPFolders
@@ -961,6 +966,10 @@ func applyPatch(m *mailboxRow, creds *credentials, in *updateMailboxInput) (chan
 	if b.KeepAutomaticMail != nil && *b.KeepAutomaticMail != m.KeepAutomaticMail {
 		m.KeepAutomaticMail = *b.KeepAutomaticMail
 		changes = append(changes, "keep_automatic_mail")
+	}
+	if b.ReplyAll != nil && *b.ReplyAll != m.ReplyAll {
+		m.ReplyAll = *b.ReplyAll
+		changes = append(changes, "reply_all")
 	}
 	if b.FromNameFormat != nil {
 		v := *b.FromNameFormat

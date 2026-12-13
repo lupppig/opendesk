@@ -412,6 +412,12 @@
     "hint": "Některé systémy podpory označují každý odeslaný e-mail jako automatický, i když jej napsal člověk. Takové e-maily se ignorují, pokud je tato schránka neuchovává. Z uchovaného e-mailu vznikne tiket jako obvykle, ale nic na něj automaticky neodpoví: ani automatická odpověď, ani odpověď z automatizace, ani Ollie. Odpovědi o nepřítomnosti se nadále ignorují.",
     "toggle": "Uchovávat automatické e-maily"
   },
+  "replies": {
+    "title": "Odpovědi",
+    "hint": "Jak začíná nová odpověď na tikety této schránky.",
+    "replyAll": "Ve výchozím stavu odpovědět všem",
+    "replyAllHint": "Nová odpověď začíná se všemi ostatními příjemci posledního e-mailu zákazníka v Cc. Vaše vlastní adresy se vynechají a agenti mohou lidi dál odebrat nebo přepnout na obyčejnou odpověď."
+  },
   "connect": {
     "detecting": "Zjišťování údajů o doméně {{domain}}",
     "unknownHost": "Neznámý poskytovatel",

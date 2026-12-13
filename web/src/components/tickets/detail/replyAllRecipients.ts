@@ -79,6 +79,22 @@ export function removeReplyAll(cc: readonly string[], added: readonly string[] |
   return cc.filter((a) => !out.has(normEmail(a)));
 }
 
+/**
+ * What a reply box becomes when its mailbox has Reply all by default (`reply_all`): Reply all, for
+ * a reply still untouched (no words, recipients or note of its own) that has not started as Reply
+ * all for this latest email yet (`decidedFor`). null leaves it as it is: once the agent takes
+ * people out or switches back to Reply, that stays their choice, and a restored draft keeps its own.
+ */
+export function defaultReplyAll(
+  draft: { html: string; to?: readonly string[]; cc: readonly string[]; bcc: readonly string[]; replyAll?: readonly string[]; fromNote?: string; replyAllFor?: string },
+  latestId: string | undefined,
+  extras: readonly string[],
+): { cc: string[]; replyAll: string[]; showCc: true; replyAllFor: string } | null {
+  if (!latestId || draft.replyAllFor === latestId || extras.length === 0) return null;
+  if (draft.html.trim() || draft.to || draft.cc.length || draft.bcc.length || draft.replyAll?.length || draft.fromNote) return null;
+  return { cc: [...extras], replyAll: [...extras], showCc: true, replyAllFor: latestId };
+}
+
 /** An inbound email's header lists its recipients when it had more than one (To and Cc). */
 export function inboundRecipients(m: Pick<Message, "to" | "cc">): { to: string[]; cc: string[] } | null {
   const to = m.to ?? [];

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Message } from "@/lib/api/types";
-import { addReplyAll, inboundRecipients, latestInbound, ownAddresses, removeReplyAll, replyAllExtras, replyAllOn } from "./replyAllRecipients";
+import { addReplyAll, defaultReplyAll, inboundRecipients, latestInbound, ownAddresses, removeReplyAll, replyAllExtras, replyAllOn } from "./replyAllRecipients";
 
 let n = 0;
 function msg(p: Partial<Message> = {}): Message {
@@ -133,5 +133,29 @@ describe("inboundRecipients", () => {
   it("keeps the short header for an email to us alone", () => {
     expect(inboundRecipients(msg())).toBeNull();
     expect(inboundRecipients(msg({ to: [] }))).toBeNull();
+  });
+});
+
+describe("defaultReplyAll", () => {
+  const blank = { html: "", cc: [] as string[], bcc: [] as string[] };
+  const extras = ["bart@agent.test", "cfo@supplier.test"];
+
+  it("starts an untouched reply as Reply all, once per latest email", () => {
+    const change = defaultReplyAll(blank, "m1", extras);
+    expect(change).toEqual({ cc: extras, replyAll: extras, showCc: true, replyAllFor: "m1" });
+    // Switched back to Reply (or everyone taken out): it stays a plain reply.
+    expect(defaultReplyAll({ ...blank, replyAllFor: "m1" }, "m1", extras)).toBeNull();
+    // A newer email from the customer starts it again.
+    expect(defaultReplyAll({ ...blank, replyAllFor: "m1" }, "m2", extras)).toEqual({ cc: extras, replyAll: extras, showCc: true, replyAllFor: "m2" });
+  });
+
+  it("leaves a reply the agent already wrote or addressed, and one with nobody to add", () => {
+    expect(defaultReplyAll({ ...blank, html: "<p>Hi</p>" }, "m1", extras)).toBeNull();
+    expect(defaultReplyAll({ ...blank, to: ["other@supplier.test"] }, "m1", extras)).toBeNull();
+    expect(defaultReplyAll({ ...blank, cc: ["boss@example-desk.test"] }, "m1", extras)).toBeNull();
+    expect(defaultReplyAll({ ...blank, bcc: ["audit@example-desk.test"] }, "m1", extras)).toBeNull();
+    expect(defaultReplyAll({ ...blank, fromNote: "n1" }, "m1", extras)).toBeNull();
+    expect(defaultReplyAll(blank, "m1", [])).toBeNull();
+    expect(defaultReplyAll(blank, undefined, extras)).toBeNull();
   });
 });

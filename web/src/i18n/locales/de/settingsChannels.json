@@ -406,6 +406,12 @@
     "hint": "Manche Helpdesks markieren jede E-Mail, die sie senden, als automatisch, auch eine, die eine Person geschrieben hat. Solche E-Mails werden ignoriert, außer dieses Postfach behält sie. Behaltene E-Mails werden wie gewohnt zu Tickets, und nichts Automatisches antwortet darauf: keine automatische Antwort, keine Antwort einer Automatisierung, keine Antwort von Ollie. Abwesenheitsnotizen bleiben ignoriert.",
     "toggle": "Automatische E-Mails behalten"
   },
+  "replies": {
+    "title": "Antworten",
+    "hint": "Wie eine neue Antwort auf Tickets dieses Postfachs beginnt.",
+    "replyAll": "Standardmäßig allen antworten",
+    "replyAllHint": "Eine neue Antwort beginnt mit allen anderen Empfängern der letzten E-Mail des Kunden in Cc. Eigene Adressen bleiben außen vor, und Agenten können weiterhin Personen entfernen oder zu einer einfachen Antwort wechseln."
+  },
   "connect": {
     "detecting": "{{domain}} wird nachgeschlagen",
     "unknownHost": "Unbekannter Anbieter",

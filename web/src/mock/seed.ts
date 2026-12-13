@@ -426,7 +426,7 @@ function seedMargin(): WsData {
   ws.sla = sla;
 
   // Every address belongs to a brand; the brand ids are filled in once the brands exist (below).
-  const mbBase = { signature_html: "", auto_reply_enabled: false, auto_reply_subject: "", auto_reply_html: "", ai_answers: false, ai_answers_mode: "draft" as const, ai_answers_outside_hours: false, last_error: "", team_id: null as string | null, brand_id: "", aliases: [] as string[], alias_teams: {} as Record<string, string>, trusted_form_senders: [] as string[], keep_automatic_mail: false, imap_folders: [] as string[], imap_sent_folder: "", from_name_format: "{agent} at {mailbox}", private: false };
+  const mbBase = { signature_html: "", auto_reply_enabled: false, auto_reply_subject: "", auto_reply_html: "", ai_answers: false, ai_answers_mode: "draft" as const, ai_answers_outside_hours: false, last_error: "", team_id: null as string | null, brand_id: "", aliases: [] as string[], alias_teams: {} as Record<string, string>, trusted_form_senders: [] as string[], keep_automatic_mail: false, reply_all: false, imap_folders: [] as string[], imap_sent_folder: "", from_name_format: "{agent} at {mailbox}", private: false };
   const support: Mailbox = {
     ...mbBase,
     id: uuid(),
@@ -923,6 +923,8 @@ function seedMargin(): WsData {
     assignee: TeamKey | null;
     hours: number;
     body: string;
+    /** People at the customer's organisation the email copies (local parts, at the contact's domain). */
+    cc?: string[];
     channel?: "email" | "chat";
     widget?: Widget;
     page?: string;
@@ -940,7 +942,7 @@ function seedMargin(): WsData {
     { subject: "Custom domain for my publication", contact: 18, to: "", mailbox: pressroom, team: "Support", status: "open", priority: "normal", assignee: "priya", hours: 7, body: "I added the CNAME record two days ago but the domain still shows as pending.", channel: "chat", widget: pressWidget, page: "https://app.pressroom.app/settings/domain" },
     { subject: "Import subscribers from Substack", contact: 21, to: "support@pressroom.app", mailbox: pressroom, team: "Support", status: "pending", priority: "normal", assignee: "sam", hours: 28, body: "I exported my list from Substack as CSV. The import says 0 subscribers found." },
     { subject: "Refund for a paid subscriber", contact: 24, to: "hello@pressroom.app", mailbox: pressroom, team: "Billing", status: "open", priority: "normal", assignee: null, hours: 11, body: "A reader paid twice for an annual subscription. How do I refund one of the charges?" },
-    { subject: "Shared journal stopped syncing photos", contact: 31, to: "hello@lumen.studio", mailbox: support, team: "Support", status: "open", priority: "high", assignee: null, hours: 2, body: "Since this morning new photos in our team journal stay on my phone. The web app shows nothing after 8:12." },
+    { subject: "Shared journal stopped syncing photos", contact: 31, to: "hello@lumen.studio", mailbox: support, team: "Support", status: "open", priority: "high", assignee: null, hours: 2, body: "Since this morning new photos in our team journal stay on my phone. The web app shows nothing after 8:12.", cc: ["office", "it"] },
     { subject: "Can Lumen export a journal as PDF?", contact: 35, to: "hello@lumen.studio", mailbox: support, team: "Support", status: "pending", priority: "low", assignee: "priya", hours: 30, body: "We'd like to print last year's journal for the office. Is there a PDF export, or a way to get the photos out in order?" },
     { subject: "Pricing question", contact: 27, to: "", mailbox: support, team: "Billing", status: "open", priority: "normal", assignee: null, hours: 1, body: "Is the Business plan billed per member or per workspace?", channel: "chat", widget: marketingSite, page: "https://margin.app/pricing", topic: marketingTopics[0].id },
   ];
@@ -959,7 +961,9 @@ function seedMargin(): WsData {
     });
     extraMeta.set(t.id, x);
     if (x.assignee) addActivity(ws, t, "assigned", { from: null, to: userRef(uid(x.assignee)) }, null, iso(Date.parse(t.created_at) + 60_000), false);
-    addMessage(ws, t, { kind: "reply", direction: "inbound", html: textToHtml(`Hi,\n\n${x.body}\n\n${c.name.split(" ")[0]}`), at: t.created_at }, { publish: false });
+    const domain = c.email?.split("@")[1];
+    const cc = domain ? x.cc?.map((l) => `${l}@${domain}`) : undefined;
+    addMessage(ws, t, { kind: "reply", direction: "inbound", html: textToHtml(`Hi,\n\n${x.body}\n\n${c.name.split(" ")[0]}`), at: t.created_at, cc }, { publish: false });
     if (x.status === "pending" && x.assignee) {
       const who = TEAM.find((p) => p.key === x.assignee)!.name.split(" ")[0];
       addMessage(ws, t, { kind: "reply", direction: "outbound", html: textToHtml(`Hi ${c.name.split(" ")[0]},\n\nThanks, I'm on it and will get back to you shortly.\n\n${who}`), user: userRef(uid(x.assignee)), at: iso(Date.parse(t.created_at) + 40 * MIN) }, { publish: false });

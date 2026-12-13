@@ -18,6 +18,10 @@ export type ReplyAllState = {
   on: boolean;
   /** The addresses it added that are still in the Cc. */
   inCc: string[];
+  /** The mailboxes and messages are in, so extras is final. */
+  ready: boolean;
+  /** The customer's latest email, the one extras come from. */
+  latestId: string | undefined;
 };
 
 /** What the draft becomes when the agent switches between Reply and Reply all. */
@@ -32,7 +36,8 @@ export function useReplyAll(
   const { data: messages } = useQuery({ ...q.messages(ticket.id), enabled });
   const userEmail = useSession((s) => s.user?.email);
   const own = ownAddresses(mailboxes, userEmail);
-  const extras = enabled ? replyAllExtras(latestInbound(messages), { own, contactEmail: draft.contactEmail, to: draft.to, bcc: draft.bcc }) : [];
+  const latest = enabled ? latestInbound(messages) : undefined;
+  const extras = enabled ? replyAllExtras(latest, { own, contactEmail: draft.contactEmail, to: draft.to, bcc: draft.bcc }) : [];
   const on = enabled && replyAllOn(draft.cc, draft.replyAll);
   const added = new Set((draft.replyAll ?? []).map((a) => a.toLowerCase()));
   const inCc = on ? draft.cc.filter((a) => added.has(a.toLowerCase())) : [];
@@ -41,7 +46,7 @@ export function useReplyAll(
     const next = addReplyAll(draft.cc, extras);
     return { cc: next.cc, replyAll: next.added, showCc: true };
   };
-  return { extras, on, inCc, toggle };
+  return { extras, on, inCc, ready: enabled && !!mailboxes && !!messages, latestId: latest?.id, toggle };
 }
 
 /** Reply or Reply all: offered when the latest email named someone the reply would not reach. */

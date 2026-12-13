@@ -409,6 +409,12 @@
     "hint": "Algunos sistemas de soporte marcan como automático todo el correo que envían, incluso el que escribió una persona. Ese correo se ignora, salvo que este buzón lo conserve. El correo conservado se convierte en ticket como siempre, y nada automático le responde: ni la respuesta automática, ni una respuesta de automatización, ni una respuesta de Ollie. Las respuestas de fuera de la oficina siguen ignoradas.",
     "toggle": "Conservar el correo automático"
   },
+  "replies": {
+    "title": "Respuestas",
+    "hint": "Cómo empieza una nueva respuesta a los tickets de este buzón.",
+    "replyAll": "Responder a todos por defecto",
+    "replyAllHint": "Una nueva respuesta empieza con todos los demás destinatarios del último correo del cliente en Cc. Tus propias direcciones quedan fuera, y los agentes pueden quitar personas o volver a una respuesta simple."
+  },
   "connect": {
     "detecting": "Buscando {{domain}}",
     "unknownHost": "Proveedor desconocido",

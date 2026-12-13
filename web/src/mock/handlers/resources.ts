@@ -797,6 +797,7 @@ export function registerResources() {
     patchImapFolders(ctx, m);
     patchSentFolder(ctx, m);
     if (typeof ctx.body.keep_automatic_mail === "boolean") m.keep_automatic_mail = ctx.body.keep_automatic_mail;
+    if (typeof ctx.body.reply_all === "boolean") m.reply_all = ctx.body.reply_all;
     if ("bot_id" in ctx.body) m.bot_id = checkBotId(ctx.ws, ctx.body.bot_id);
     if (ctx.body.password || ctx.body.smtp_password) {
       m.status = "active";
@@ -1247,6 +1248,7 @@ export function mailbox(ws: WsData, init: Pick<Mailbox, "name" | "email" | "disp
     alias_teams: {},
     trusted_form_senders: [],
     keep_automatic_mail: false,
+    reply_all: false,
     imap_folders: [],
     imap_sent_folder: "",
     from_name_format: "{agent} at {mailbox}",

@@ -46,6 +46,7 @@ import { mergeReplyActions, ReplyActionChips, replyActionLabels } from "./ReplyA
 import { NoFollowUpSender } from "./NoFollowUpSender";
 import { useWhatsAppTicket, WhatsAppTemplateDialog, WhatsAppWindow, whatsAppWindowOpen } from "./WhatsAppTemplate";
 import { ReplyAllButton, useReplyAll } from "./ReplyAll";
+import { defaultReplyAll, latestInbound } from "./replyAllRecipients";
 import { addressLabel, emailedReplies, followUpMailbox, fromLine, recordedReason, replyAddresses, TeamDot, useTeamsCtx, type TeamsCtx } from "../teams";
 import { AccountDot } from "@/components/collab/bits";
 import { conversationMaxWidth, useConversationWidth } from "@/lib/conversationWidth";
@@ -83,6 +84,8 @@ type Draft = {
   fromNote?: string;
   /** The Cc addresses Reply all added, taken out again by Reply. */
   replyAll?: string[];
+  /** The customer's email this reply was started for: a mailbox with Reply all by default starts it as Reply all once. */
+  replyAllFor?: string;
   /** Saved replies used: their actions apply to the ticket once the message is sent. */
   savedReplyIds?: string[];
 };
@@ -444,7 +447,7 @@ export const Composer = forwardRef<
     onRestore: (d, recipients) => {
       // Its recipients and address come back with it; Cc opens when it holds any. Its Cc is its
       // own: Reply all adds to it only when clicked again.
-      setDraft({ mode: "reply", html: d.body_html, ...recipients, replyAll: undefined, showCc: !!(recipients.to || recipients.cc.length || recipients.bcc.length) });
+      setDraft({ mode: "reply", html: d.body_html, ...recipients, replyAll: undefined, replyAllFor: latestInbound(messages)?.id, showCc: !!(recipients.to || recipients.cc.length || recipients.bcc.length) });
       editor.current?.setHtml(d.body_html);
       setUploads(d.attachments.map((a) => ({ key: a.id, file: new File([], a.filename, { type: a.content_type }), status: "done" as const, attachment: a })));
     },
@@ -453,7 +456,7 @@ export const Composer = forwardRef<
   const wasScheduled = useRef(false);
   useEffect(() => {
     if (wasScheduled.current && ownDraft.draft === null && mode === "reply") {
-      setDraft({ html: "", cc: [], bcc: [], replyAll: undefined, savedReplyIds: undefined });
+      setDraft({ html: "", cc: [], bcc: [], replyAll: undefined, replyAllFor: undefined, savedReplyIds: undefined });
       editor.current?.clear();
       setUploads([]);
     }
@@ -603,7 +606,7 @@ export const Composer = forwardRef<
       ownDraft.noteSent();
       uploads.forEach((u) => u.preview && URL.revokeObjectURL(u.preview));
       setUploads([]);
-      setDraft({ html: "", to: undefined, cc: [], bcc: [], replyAll: undefined, showCc: false, mailboxId: undefined, fromAccount: undefined, fromNote: undefined, savedReplyIds: undefined, mode: "reply" });
+      setDraft({ html: "", to: undefined, cc: [], bcc: [], replyAll: undefined, replyAllFor: undefined, showCc: false, mailboxId: undefined, fromAccount: undefined, fromNote: undefined, savedReplyIds: undefined, mode: "reply" });
       editor.current?.clear();
       ai.dismissSources();
       return;
@@ -647,7 +650,7 @@ export const Composer = forwardRef<
     setSentWith(status);
     setSent(true);
     setUploads([]);
-    setDraft({ html: "", to: undefined, cc: [], bcc: [], replyAll: undefined, showCc: false, mailboxId: undefined, fromAccount: undefined, fromNote: undefined, savedReplyIds: undefined, ...(opts.as ? { mode: "reply" } : {}) });
+    setDraft({ html: "", to: undefined, cc: [], bcc: [], replyAll: undefined, replyAllFor: undefined, showCc: false, mailboxId: undefined, fromAccount: undefined, fromNote: undefined, savedReplyIds: undefined, ...(opts.as ? { mode: "reply" } : {}) });
     editor.current?.clear();
     ai.dismissSources();
     // A held reply's toast says what it will do; it sets the status only once it is sent.
@@ -678,6 +681,14 @@ export const Composer = forwardRef<
     bcc: draft.bcc,
     replyAll: draft.replyAll,
   });
+  // A mailbox with Reply all by default starts each new reply as Reply all, once the latest email and
+  // a restored draft are in. Taking people out or switching back to Reply stays the agent's choice.
+  const replyAllDefault = ticket.channel === "email" && mode === "reply" && !disabled && !!teams.mailbox(ticket.mailbox_id)?.reply_all;
+  useEffect(() => {
+    if (!replyAllDefault || !ownDraft.settled || !all.ready || uploads.length > 0) return;
+    const change = defaultReplyAll(useDrafts.getState()[ticket.id] ?? emptyDraft, all.latestId, all.extras);
+    if (change) setDraft(change);
+  }, [replyAllDefault, ownDraft.settled, all.ready, all.latestId, all.extras, uploads.length, ticket.id, setDraft]);
   const recipient = draft.to?.length ? draft.to.join(", ") : (defaultTo ?? ticket.contact?.name ?? t("composer.theCustomer"));
   // One click away in the To row: the customer's address and the Reply-To of their latest email.
   const toSuggestions = useMemo(() => {

@@ -406,6 +406,12 @@
     "hint": "Some help desks mark every email they send as automatic, even one a person wrote. Such email is ignored unless this mailbox keeps it. Kept email becomes a ticket as usual, and nothing automatic answers it: no auto-reply, automation reply or Ollie answer. Out-of-office replies stay ignored.",
     "toggle": "Keep automatic email"
   },
+  "replies": {
+    "title": "Replies",
+    "hint": "How a new reply on this mailbox's tickets starts.",
+    "replyAll": "Reply all by default",
+    "replyAllHint": "A new reply starts with everyone else on the customer's latest email in Cc. Your own addresses are left out, and agents can still remove people or switch to a plain reply."
+  },
   "connect": {
     "detecting": "Looking up {{domain}}",
     "unknownHost": "Unknown provider",

@@ -62,6 +62,15 @@ describe("mock sender checks", () => {
     expect((off.body as Mailbox).keep_automatic_mail).toBe(false);
   });
 
+  it("stores whether a mailbox replies to all by default", async () => {
+    const m = (await call("GET", "/v1/mailboxes")).body.data[0] as Mailbox;
+    expect(m.reply_all).toBe(false);
+    const on = await call("PATCH", `/v1/mailboxes/${m.id}`, { reply_all: true });
+    expect((on.body as Mailbox).reply_all).toBe(true);
+    const off = await call("PATCH", `/v1/mailboxes/${m.id}`, { reply_all: false });
+    expect((off.body as Mailbox).reply_all).toBe(false);
+  });
+
   it("normalizes form sender entries like the API", () => {
     expect(normalizeFormSender(" Website@Company.com ")).toBe("website@company.com");
     expect(normalizeFormSender("@Forms.Company.com")).toBe("@forms.company.com");
