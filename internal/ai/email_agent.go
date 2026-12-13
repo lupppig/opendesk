@@ -257,7 +257,7 @@ func (ec *emailConv) input(wid, tid uuid.UUID) agentInput {
 
 // EmailAnswer answers the customer's latest email, suggests a reply, hands off, or does
 // nothing. It handles a message at most once and only while it is the latest.
-func (s *Service) EmailAnswer(ctx context.Context, a jobs.AIEmailAnswerArgs) error {
+func (s *Service) EmailAnswer(ctx context.Context, a jobs.AIEmailAnswerArgs) (err error) {
 	var handled bool
 	if err := s.d.DB.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ai_widget_answers WHERE message_id = $1)`, a.MessageID).Scan(&handled); err != nil || handled {
 		return err
@@ -301,6 +301,8 @@ func (s *Service) EmailAnswer(ctx context.Context, a jobs.AIEmailAnswerArgs) err
 			return s.handoff(ctx, a.WorkspaceID, a.TicketID, a.MessageID, handoffBot(ec.bot, hd.HandoffRuleNeedsHuman, ""))
 		}
 	}
+	finish := s.startWork(ctx, a.WorkspaceID, a.TicketID, workReply, "", ec.bot.Ref())
+	defer func() { finish(err != nil) }()
 	in := ec.input(a.WorkspaceID, a.TicketID)
 	res, err := s.runAgent(ctx, in, agentEvents{})
 	if isNoBalance(err) {

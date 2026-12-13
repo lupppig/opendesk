@@ -542,8 +542,21 @@ export type Ticket = {
   spam: boolean;
   csat: { score: number; comment: string } | null;
   custom: Record<string, unknown>;
+  /** What a bot is doing on the ticket right now; null when nothing runs (lib/aiActivity). */
+  ai_activity?: AIActivity | null;
   created_at: string;
   updated_at: string;
+};
+
+/** A bot's run on a ticket while it lasts (contracts/agent.md "Working on a ticket"). */
+export type AIActivity = {
+  run_id: string;
+  kind: "triage" | "reply" | "action" | "procedure" | "summary";
+  /** The procedure's name or the action's title; "" otherwise. */
+  label: string;
+  /** The bot that runs; null for Ollie. */
+  bot: BotRef | null;
+  started_at: string;
 };
 
 export type TicketLastNote = {

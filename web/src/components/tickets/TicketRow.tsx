@@ -21,6 +21,7 @@ import { LiveChatBadge, NewCount, UrgentEdge, WaitPill, urgentWash, useChatWait,
 import { TicketTeamChips, useTeamsCtx } from "./teams";
 import { requesterLabel } from "./requester";
 import { browserClick } from "@/lib/links";
+import { AIWorkingMark } from "./AIWorking";
 
 export type QuickAction = "assign" | "snooze" | "solve";
 
@@ -329,6 +330,7 @@ const Row = forwardRef<HTMLAnchorElement, RowProps>(function TicketRow(
               {channel}
               <TicketTeamChips t={t} ctx={teams} plain className="ml-0.5 shrink" />
               <Viewers ticketId={t.id} bare />
+              <AIWorkingMark ticket={t} />
               <span className="flex-1" />
               {end}
             </div>
@@ -375,6 +377,7 @@ const Row = forwardRef<HTMLAnchorElement, RowProps>(function TicketRow(
             {wait && <Labels labels={t.tags} className="shrink-0" />}
             {chips}
             <Viewers ticketId={t.id} bare={handledLive} />
+            <AIWorkingMark ticket={t} />
             <NewCount count={newCount} urgent={urgent} />
             {wait ? <WaitPill wait={wait} /> : <SlaIfAtRisk ticket={t} />}
             {lastNote && <NoteMark note={lastNote} />}

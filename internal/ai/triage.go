@@ -58,7 +58,7 @@ func skippable(err error) bool {
 
 // autoTriage is the hd.AIHooks.AutoTriage hook: triage a new ticket when the
 // workspace turned it on, once.
-func (s *Service) autoTriage(ctx context.Context, wid, tid uuid.UUID) error {
+func (s *Service) autoTriage(ctx context.Context, wid, tid uuid.UUID) (err error) {
 	if !s.canTriage() {
 		return nil
 	}
@@ -76,6 +76,8 @@ func (s *Service) autoTriage(ctx context.Context, wid, tid uuid.UUID) error {
 	if _, done := t.Custom["ai_triaged_at"]; done || t.Spam {
 		return nil
 	}
+	finish := s.startWork(ctx, wid, tid, workTriage, "", nil)
+	defer func() { finish(err != nil) }()
 	res, c, err := s.triage(ctx, s.d.DB.Pool, wid, nil, tid)
 	if err != nil {
 		if isNoBalance(err) {
@@ -203,7 +205,9 @@ func (w *SummarizeWorker) Work(ctx context.Context, job *river.Job[jobs.AISummar
 	if t.Spam || t.MessageCount < autoSummarizeMin || storedSummary(t.Custom).MessageCount >= t.MessageCount {
 		return nil
 	}
+	finish := s.startWork(ctx, a.WorkspaceID, a.TicketID, workSummary, "", nil)
 	_, err = s.Summarize(ctx, a.WorkspaceID, nil, a.TicketID, "")
+	finish(err != nil)
 	if err != nil && skippable(err) {
 		if errors.Is(err, ErrBusy) || errors.Is(err, ErrUnavailable) {
 			return err // retried with backoff by River

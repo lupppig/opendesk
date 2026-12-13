@@ -975,6 +975,13 @@
     "sure": "Jistota {{pct}} %",
     "setThis": "Nastaveno uživatelem {{name}}"
   },
+  "aiWorking": {
+    "triage": "{{name}} třídí tento tiket",
+    "reply": "{{name}} píše odpověď",
+    "running": "{{name}} spouští {{label}}",
+    "busy": "{{name}} pracuje na tomto tiketu",
+    "summary": "{{name}} shrnuje tento tiket"
+  },
   "suggest": {
     "title": "{{name}} navrhuje",
     "hint": "Jistota je pod vaším prahem, proto návrh od {{name}} nebyl použit.",

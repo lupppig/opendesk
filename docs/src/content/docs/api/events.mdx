@@ -43,6 +43,8 @@ Every state change that someone else should see is written as an event, in the s
 | `ticket.created` | agents | | `{ ticket }` |
 | `ticket.updated` | agents | `user:<assignee>` when the assignee changes | `{ ticket, changes: ["status", "contact_id", "assignee_id", "fields", ...] }`; `last_note` when an internal note is added, edited or deleted |
 | `ticket.deleted` | agents | | `{ ticket_id }` |
+| `ai_activity.started` | agents | | `{ ticket_id, ai_activity }`: a bot began a run on the ticket (triage, an answer, a visitor's action, a procedure or a summary). The ticket's `ai_activity` holds it until the run ends |
+| `ai_activity.finished` | agents | | `{ ticket_id, run_id, kind, outcome }`: that run ended, `outcome` is `done` or `failed`. Clear the ticket's `ai_activity` only when its `run_id` matches |
 | `message.created` | see below | `contact:<wid>:<cid>` when public | `{ ticket_id, message }` |
 | `message.updated` | agents | | `{ ticket_id, message }`: delivery status, note edits, and a message deleted, restored or purged or a note sent as a reply. A deleted message always comes as its marker, without its text |
 | `message.withdrawn` | public | `contact:<wid>:<cid>` | `{ ticket_id, message_id }`: a chat reply left the customer's chat (deleted, or turned into a note). The team keeps it |

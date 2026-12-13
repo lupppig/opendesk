@@ -122,8 +122,10 @@ type Ticket = {
   last_note: { id: string; preview: string /* the note's text, whitespace collapsed, up to 200 characters */; author: { type: "user" | "api"; name: string; user: UserRef | null }; created_at: string; edited_at: string | null } | null /* the newest internal note a member or an API key wrote on the ticket itself: never a side conversation's message, an automation's or Ollie's note, a deleted note or one sent as a reply. Read from the messages each time, so an edit, a deletion or a merge shows at once; a change publishes ticket.updated with last_note in changes. The team's alone: the widget, the customer portal and every public route leave it out */; message_count: number;
   spam: boolean; csat: { score: number; comment: string } | null; custom: Record<string, unknown>;
   visitor_read_at: string | null /* chat: when the visitor last read it in the widget (the team's replies after it are their unread); null until they do */;
+  ai_activity: AIActivity | null /* what a bot is doing on the ticket right now; null when nothing runs (contracts/agent.md "Working on a ticket") */;
   created_at: string; updated_at: string;
 };
+type AIActivity = { run_id: string; kind: "triage" | "reply" | "action" | "procedure" | "summary"; label: string /* the procedure's name or the action's title, else "" */; bot: { id: string; name: string; avatar_url: string; look: BotLook } | null /* the bot that runs (contracts/bots.md); null for Ollie */; started_at: string };
 type Message = {
   id: string; ticket_id: string; kind: "reply" | "note"; direction: "inbound" | "outbound";
   author: { type: "contact" | "user" | "system" | "api"; user: UserRef | null; contact: ContactRef | null;

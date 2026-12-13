@@ -920,6 +920,13 @@
     "sure": "确信度 {{pct}}%",
     "setThis": "{{name}} 设置了这一项"
   },
+  "aiWorking": {
+    "triage": "{{name}} 正在分类此工单",
+    "reply": "{{name}} 正在撰写回复",
+    "running": "{{name}} 正在运行 {{label}}",
+    "busy": "{{name}} 正在处理此工单",
+    "summary": "{{name}} 正在总结此工单"
+  },
   "suggest": {
     "title": "{{name}} 建议",
     "hint": "低于你的置信度阈值，因此 {{name}} 没有应用。",

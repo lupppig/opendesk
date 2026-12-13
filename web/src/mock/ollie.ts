@@ -14,6 +14,7 @@ import { chunk } from "./router";
 import { addMessage, findTicket, OPENISH } from "./tickets";
 import { escapeHtml, markdownToHtml, nowIso, textToHtml, uuid } from "./util";
 import { botForTicket, botRef } from "./bots";
+import { startWork } from "./aiActivity";
 
 type Script = { question: string; tool: string | null; answer: string };
 
@@ -97,6 +98,7 @@ export async function ollieReply(ws: WsData, t: Ticket, opts: { deltaMs?: number
     return null; // AI balance too low: the agent stays silent and the team takes over
   }
   busy.add(t.id);
+  let end: (() => void) | undefined;
   try {
     const script = SCRIPTS[next++ % SCRIPTS.length];
     const b = botForTicket(ws, t);
@@ -107,6 +109,7 @@ export async function ollieReply(ws: WsData, t: Ticket, opts: { deltaMs?: number
     // The job runs 1.5 s after the visitor's message.
     await wait(1500);
     const reply_id = uuid();
+    end = startWork(ws, t, "reply", botRef(ws, b));
     liveOn(t, "ai.reply.started", { reply_id, bot: botRef(ws, b) });
     if (script.tool) {
       await wait(300);
@@ -141,6 +144,7 @@ export async function ollieReply(ws: WsData, t: Ticket, opts: { deltaMs?: number
     liveOn(t, "ai.reply.ended", { reply_id, message_id: msg.id, handoff: false, action_id: null });
     return msg.id;
   } finally {
+    end?.();
     busy.delete(t.id);
   }
 }

@@ -948,6 +948,13 @@
     "sure": "{{pct}}% seguro",
     "setThis": "{{name}} estableció esto"
   },
+  "aiWorking": {
+    "triage": "{{name}} está clasificando este ticket",
+    "reply": "{{name}} está escribiendo una respuesta",
+    "running": "{{name}} está ejecutando {{label}}",
+    "busy": "{{name}} está trabajando en este ticket",
+    "summary": "{{name}} está resumiendo este ticket"
+  },
   "suggest": {
     "title": "{{name}} sugiere",
     "hint": "Está por debajo de tu umbral de confianza, así que {{name}} no lo aplicó.",

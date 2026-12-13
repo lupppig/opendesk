@@ -71,6 +71,15 @@ type Ticket = {
   csat: { score: number; comment: string } | null;
   custom: Record<string, unknown>;
   fields: Record<string, FieldValue>; // custom fields, by key
+  // What a bot is doing on the ticket right now, or null. Cleared when the run ends;
+  // one started more than six minutes ago reads as null.
+  ai_activity: {
+    run_id: string;
+    kind: "triage" | "reply" | "action" | "procedure" | "summary";
+    label: string; // the procedure's name or the action's title, else ""
+    bot: { id: string; name: string; avatar_url: string; look: BotLook } | null; // null for Ollie
+    started_at: string;
+  } | null;
   created_at: string;
   updated_at: string;
 };

@@ -13,6 +13,8 @@ import { escapeHtml, nowIso, sentencesUpTo, uuid } from "../util";
 import { aiOff } from "./ai";
 import { botName } from "./aiTicket";
 import { retrieve } from "./agent";
+import { botForTicket, botRef } from "../bots";
+import { seedWork } from "../aiActivity";
 
 const store = new WeakMap<WsData, SuggestedReply[]>();
 const suggestions = (ws: WsData) => {
@@ -125,8 +127,20 @@ export function channelSplit(ws: WsData, r: AgentReport): AgentReport["channels"
   };
 }
 
+/** Seeds an email ticket the mailbox's bot is still answering, so the demo shows it at work. */
+export function seedWorkingTicket(ws: WsData) {
+  const t = ws.tickets
+    .filter((x) => ws.mailboxes.some((m) => m.id === x.mailbox_id && m.ai_answers) && x.channel === "email" && !x.assignee && !x.spam && OPENISH.includes(x.status))
+    .filter((x) => latestReply(ws, x)?.direction === "inbound" && !current(ws, x))
+    .sort((a, b) => b.last_message_at.localeCompare(a.last_message_at))[0];
+  if (t) seedWork(t, "reply", botRef(ws, botForTicket(ws, t)));
+}
+
 export function registerEmailAnswers() {
-  for (const ws of db.workspaces) seedSuggestedReplies(ws);
+  for (const ws of db.workspaces) {
+    seedSuggestedReplies(ws);
+    seedWorkingTicket(ws);
+  }
 
   get("/v1/tickets/:id/ai/suggested-reply", (ctx) => ({ suggested_reply: current(ctx.ws, ticketOf(ctx)) }));
 

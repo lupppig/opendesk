@@ -959,6 +959,13 @@
     "threshold": "seuil {{pct}} %",
     "setThis": "Défini par {{name}}"
   },
+  "aiWorking": {
+    "triage": "{{name}} trie ce ticket",
+    "reply": "{{name}} rédige une réponse",
+    "running": "{{name}} exécute {{label}}",
+    "busy": "{{name}} travaille sur ce ticket",
+    "summary": "{{name}} résume ce ticket"
+  },
   "suggest": {
     "title": "{{name}} suggère",
     "hint": "Le niveau de confiance est inférieur à votre seuil, donc {{name}} n’a pas appliqué cette suggestion.",

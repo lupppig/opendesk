@@ -638,6 +638,31 @@ interface Procedure {
   ticket updates and connected tools set to run without asking, never a reply (`contracts/ai.md`
   "Automations").
 
+## Working on a ticket
+
+While a bot runs on a ticket the team sees it: `Ticket.ai_activity` (`contracts/api.md`) holds the run,
+and events `ai_activity.started` / `ai_activity.finished` (`contracts/events.md`) say when it begins and
+ends, so a teammate can tell whether to wait before answering.
+
+| job | `kind` | bot |
+| --- | --- | --- |
+| auto-triage of a new ticket | `triage` | Ollie (`bot: null`) |
+| `ai.email_answer`, `ai.widget_answer` (once it is going to answer) | `reply` | the mailbox's or widget's bot |
+| `ai.widget_action` (a confirmed or declined action, and the reply after it) | `action`, `label` the action's title | the widget's bot |
+| `ai.procedure_run` (once claimed) | `procedure`, `label` the procedure's name | Ollie |
+| `ai.summarize` (auto-summarize) | `summary` | Ollie |
+
+- The marker is written when the run starts, in one transaction with `ai_activity.started`, and
+  cleared when it ends with `ai_activity.finished` (`outcome: "failed"` when the run failed). A newer
+  run on the same ticket replaces it, and the older run's end leaves the newer one in place.
+- A marker older than six minutes (`domain.AIActivityTTL`, longer than any of these jobs may run)
+  reads as `null`, so a run that died never leaves it on. Clients drop it at the same age.
+- The events carry the ticket (`events.Event.TicketID`), so a private team's ticket shows it to that
+  team alone. Things a person runs in their own window (Ask Ollie, a draft, a manual triage) show only
+  there and set no marker.
+- The app shows a row above the composer ("Ollie is writing a reply…") with the bot's look in its
+  thinking state, and a small mark on the ticket's row in lists; both stay still under reduced motion.
+
 ## Knowledge sources
 
 Besides KB articles, the agent (and drafts and copilot) answer from knowledge sources:

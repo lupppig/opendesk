@@ -177,7 +177,7 @@ func (ac *agentConv) input(wid, tid uuid.UUID, pageURL string) agentInput {
 
 // WidgetAnswer replies to the visitor's latest messages, hands off, or does nothing.
 // It replies at most once per message and only while the message is the latest.
-func (s *Service) WidgetAnswer(ctx context.Context, a jobs.AIWidgetAnswerArgs) error {
+func (s *Service) WidgetAnswer(ctx context.Context, a jobs.AIWidgetAnswerArgs) (err error) {
 	var handled bool
 	if err := s.d.DB.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ai_widget_answers WHERE message_id = $1)`, a.MessageID).Scan(&handled); err != nil || handled {
 		return err
@@ -206,6 +206,8 @@ func (s *Service) WidgetAnswer(ctx context.Context, a jobs.AIWidgetAnswerArgs) e
 		}
 		return err
 	}
+	finish := s.startWork(ctx, a.WorkspaceID, a.TicketID, workReply, "", ac.bot.Ref())
+	defer func() { finish(err != nil) }()
 	in := ac.input(a.WorkspaceID, a.TicketID, a.PageURL)
 	if s.jevFor(ctx, a.WorkspaceID) {
 		human, err := s.needsHuman(ctx, a.WorkspaceID, &a.TicketID, "answer_check", msgs)
@@ -219,7 +221,7 @@ func (s *Service) WidgetAnswer(ctx context.Context, a jobs.AIWidgetAnswerArgs) e
 
 // WidgetAction runs a confirmed action's tool, records the outcome and lets the agent
 // continue; a declined action only continues.
-func (s *Service) WidgetAction(ctx context.Context, a jobs.AIWidgetActionArgs) error {
+func (s *Service) WidgetAction(ctx context.Context, a jobs.AIWidgetActionArgs) (err error) {
 	var (
 		serverID  uuid.UUID
 		messageID *uuid.UUID
@@ -228,7 +230,7 @@ func (s *Service) WidgetAction(ctx context.Context, a jobs.AIWidgetActionArgs) e
 		sealed    []byte
 		status    string
 	)
-	err := s.d.DB.Pool.QueryRow(ctx, `SELECT server_id, message_id, tool, title, args, status FROM ai_widget_actions
+	err = s.d.DB.Pool.QueryRow(ctx, `SELECT server_id, message_id, tool, title, args, status FROM ai_widget_actions
 		WHERE workspace_id = $1 AND ticket_id = $2 AND id = $3`, a.WorkspaceID, a.TicketID, a.ActionID).
 		Scan(&serverID, &messageID, &tool, &title, &sealed, &status)
 	if db.IsNotFound(err) {
@@ -243,6 +245,10 @@ func (s *Service) WidgetAction(ctx context.Context, a jobs.AIWidgetActionArgs) e
 			s.finishAction(ctx, a, tool, "failed")
 		}
 		return err
+	}
+	if ac != nil && (a.Confirmed && status == "running" || !a.Confirmed && status == "declined") {
+		finish := s.startWork(ctx, a.WorkspaceID, a.TicketID, workAction, title, ac.bot.Ref())
+		defer func() { finish(err != nil) }()
 	}
 	result := ""
 	switch {

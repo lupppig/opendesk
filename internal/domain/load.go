@@ -82,7 +82,7 @@ var TicketSelect = `SELECT t.id, t.number, t.alias, t.subject, t.status, t.prior
 	t.sla_policy_id, t.first_response_due_at, t.resolution_due_at, t.sla_paused_at, t.sla_paused_seconds, t.first_responded_at, t.solved_at, t.snoozed_until,
 	t.last_message_at, t.last_customer_message_at, t.waiting_since, t.unanswered_count, t.last_message_preview, t.message_count, t.spam,
 	t.csat_score, t.csat_comment, t.custom, t.fields, t.created_at, t.updated_at,
-	t.brand_id, t.widget_id, t.origin_mailbox_id, t.received_at, t.page_url, t.routed, t.visitor_read_at,
+	t.brand_id, t.widget_id, t.origin_mailbox_id, t.received_at, t.page_url, t.routed, t.visitor_read_at, t.ai_activity,
 	c.id, c.email, c.name, c.avatar_url,
 	u.id, u.name, u.email, u.avatar_url,
 	` + TagRefsSQL("ticket_tags", "lt.ticket_id = t.id") + `,
@@ -140,6 +140,18 @@ func scanLastNote(raw []byte) (*LastNote, error) {
 	return n, nil
 }
 
+// liveAIActivity reads a stored Ticket.ai_activity; nil when none, unreadable or expired.
+func liveAIActivity(raw []byte, now time.Time) *AIActivity {
+	if len(raw) == 0 {
+		return nil
+	}
+	var a AIActivity
+	if json.Unmarshal(raw, &a) != nil || now.Sub(a.StartedAt) >= AIActivityTTL {
+		return nil
+	}
+	return &a
+}
+
 // ScanTicket scans one row of TicketSelect.
 func ScanTicket(row pgx.Row) (Ticket, error) {
 	var t Ticket
@@ -152,12 +164,12 @@ func ScanTicket(row pgx.Row) (Ticket, error) {
 	var cEmail, cName, cAvatar *string
 	var uID *uuid.UUID
 	var uName, uEmail, uAvatar *string
-	var tags, skills, lastNote []byte
+	var tags, skills, lastNote, aiActivity []byte
 	err := row.Scan(&t.ID, &t.Number, &t.Alias, &t.Subject, &t.Status, &t.Priority, &t.Severity, &t.Channel, &t.MailboxID, &t.TeamID,
 		&slaID, &frDue, &resDue, &pausedAt, &pausedSeconds, &t.FirstRespondedAt, &t.SolvedAt, &t.SnoozedUntil,
 		&t.LastMessageAt, &t.LastCustomerMessageAt, &t.WaitingSince, &t.UnansweredCount, &t.LastMessagePreview, &t.MessageCount, &t.Spam,
 		&csatScore, &csatComment, &t.Custom, &t.Fields, &t.CreatedAt, &t.UpdatedAt,
-		&t.BrandID, &t.WidgetID, &t.OriginMailboxID, &t.ReceivedAt, &t.PageURL, &t.Routed, &t.VisitorReadAt,
+		&t.BrandID, &t.WidgetID, &t.OriginMailboxID, &t.ReceivedAt, &t.PageURL, &t.Routed, &t.VisitorReadAt, &aiActivity,
 		&cID, &cEmail, &cName, &cAvatar, &uID, &uName, &uEmail, &uAvatar, &tags, &skills, &lastNote)
 	if err != nil {
 		return t, err
@@ -165,6 +177,7 @@ func ScanTicket(row pgx.Row) (Ticket, error) {
 	if t.LastNote, err = scanLastNote(lastNote); err != nil {
 		return t, err
 	}
+	t.AIActivity = liveAIActivity(aiActivity, time.Now())
 	if cID != nil {
 		t.Contact = &ContactRef{ID: *cID, Email: cEmail, Name: deref(cName), AvatarURL: Avatar(deref(cAvatar))}
 	}

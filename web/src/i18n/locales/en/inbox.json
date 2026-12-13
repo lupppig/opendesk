@@ -987,6 +987,13 @@
     "threshold": "threshold {{pct}}%",
     "setThis": "{{name}} set this"
   },
+  "aiWorking": {
+    "triage": "{{name}} is triaging this ticket",
+    "reply": "{{name}} is writing a reply",
+    "running": "{{name}} is running {{label}}",
+    "busy": "{{name}} is working on this ticket",
+    "summary": "{{name}} is summarizing this ticket"
+  },
   "suggest": {
     "title": "{{name}} suggests",
     "hint": "Below your confidence threshold, so {{name}} didn't apply it.",

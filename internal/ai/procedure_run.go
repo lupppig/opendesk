@@ -200,18 +200,22 @@ func (s *Service) RunProcedure(ctx context.Context, a jobs.AIProcedureRunArgs) e
 		return err
 	}
 	r := &procedureRun{s: s, a: a, runID: runID, proc: proc, auto: auto, tc: tc}
+	finish := s.startWork(ctx, a.WorkspaceID, a.TicketID, workProcedure, proc.Name, nil)
 	outcome, err := r.run(ctx, set)
 	if err != nil && r.writes == 0 {
 		// Nothing was written: the claim goes, so the job's retry runs it, and a skip
 		// (skippable) leaves the ticket as it was.
 		s.releaseProcedureRun(ctx, runID)
+		finish(true)
 		return err
 	}
 	if err != nil {
 		s.d.Log.Warn("procedure run stopped", "ticket_id", a.TicketID, "procedure_id", a.ProcedureID, "reason", errReason(err))
 		outcome = procedureFailed
 	}
-	return r.record(ctx, outcome)
+	err = r.record(ctx, outcome)
+	finish(err != nil || outcome == procedureFailed)
+	return err
 }
 
 // claimProcedureRun records the run, once per automation, ticket and trigger, within the

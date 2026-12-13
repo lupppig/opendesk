@@ -972,6 +972,13 @@
     "threshold": "Schwelle {{pct}} %",
     "setThis": "{{name}} hat das gesetzt"
   },
+  "aiWorking": {
+    "triage": "{{name}} sortiert dieses Ticket ein",
+    "reply": "{{name}} schreibt eine Antwort",
+    "running": "{{name}} führt {{label}} aus",
+    "busy": "{{name}} arbeitet an diesem Ticket",
+    "summary": "{{name}} fasst dieses Ticket zusammen"
+  },
   "suggest": {
     "title": "{{name}} schlägt vor",
     "hint": "Unter deiner Konfidenzschwelle, deshalb hat {{name}} es nicht angewendet.",

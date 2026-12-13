@@ -54,6 +54,7 @@ import { SnoozeMenu } from "./SnoozeMenu";
 import { readPanel, savePanel } from "./panel";
 import { useVisitorPresence, VisitorPresenceBar } from "./VisitorPresence";
 import { useChatVerification } from "@/components/contacts/VerificationBadge";
+import { AIWorkingLine } from "../AIWorking";
 
 const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
@@ -514,6 +515,7 @@ export default function TicketDetail({
             threadActions={threadActions}
             visitorReadAt={t?.channel === "chat" ? (t.visitor_read_at ?? null) : undefined}
           />
+          {t && <AIWorkingLine ticket={t} className={canEdit ? undefined : "pb-3"} />}
           {t && canEdit && <Composer ref={composer} ticket={t} onSent={onSent && ((status, heldMs) => !refused(status) && onSent(t, status, heldMs))} />}
         </div>
         {panel && (
