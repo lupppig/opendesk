@@ -51,6 +51,7 @@ type draftContent struct {
 	KeepAttachments []string `json:"keep_attachments,omitempty" maxItems:"100" doc:"The draft's own files to keep (MailAttachment ids); left out keeps them all"`
 	FromEmail       string   `json:"from_email,omitempty" maxLength:"254" doc:"One of the account's usable addresses; left out keeps the draft's"`
 	ClientRef       string   `json:"client_ref,omitempty" maxLength:"200" doc:"AI keys: a label of your own for the instructions behind this draft, returned with its outcome; left out keeps it"`
+	IncludeQuote    *bool    `json:"include_quote,omitempty" doc:"AI keys saving again: keep the draft's quote of the message replied to below body_html unless it holds a quote already (default true)"`
 }
 
 type draftCreateInput struct {
@@ -69,6 +70,7 @@ type draftCreateInput struct {
 		ClaimToken         *uuid.UUID  `json:"claim_token,omitempty" doc:"AI queue: the claim this reply reports back on; refused once that claim has expired or passed on"`
 		ClientRef          string      `json:"client_ref,omitempty" maxLength:"200" doc:"AI keys: a label of your own for the instructions behind this draft, returned with its outcome"`
 		AINote             string      `json:"ai_note,omitempty" maxLength:"20000" doc:"AI keys: an internal note for the team, saved as an AI note on the conversation with the draft (never sent)"`
+		IncludeQuote       *bool       `json:"include_quote,omitempty" doc:"AI keys: quote the message replied to below body_html unless it holds a quote already (default true)"`
 	}
 }
 
@@ -137,6 +139,10 @@ func (s *service) registerDraftRoutes(api huma.API) {
 			if err != nil {
 				return nil, err
 			}
+			body := b.BodyHTML
+			if viaAIClient(p) && quoteWanted(b.IncludeQuote) && savedReplyQuote(body) == "" {
+				body += replyQuote(t.orig)
+			}
 			var threadID *uuid.UUID
 			threadRemote := ""
 			if t.thread != nil && b.Mode != ModeForward {
@@ -155,7 +161,7 @@ func (s *service) registerDraftRoutes(api huma.API) {
 				defer unlock()
 			}
 			id, _, err := s.saveDraft(ctx, p, t, nil, threadRemote, threadID, composeIn{Mode: b.Mode, To: b.To, Cc: b.Cc, Bcc: b.Bcc,
-				Subject: b.Subject, BodyHTML: b.BodyHTML, AttachmentIDs: b.AttachmentIDs, ForwardAttachments: b.ForwardAttachments, FromEmail: b.FromEmail,
+				Subject: b.Subject, BodyHTML: body, AttachmentIDs: b.AttachmentIDs, ForwardAttachments: b.ForwardAttachments, FromEmail: b.FromEmail,
 				ClientRef: b.ClientRef, AINote: note})
 			if err != nil {
 				return nil, err
@@ -187,10 +193,20 @@ func (s *service) registerDraftRoutes(api huma.API) {
 			defer unlock()
 			// A key saves again only a draft it wrote and nobody has saved since: checked
 			// under the draft's lock, so a person's save cannot land in between.
-			if viaAIClient(p) && (m.AIAPIKeyID == nil || *m.AIAPIKeyID != p.APIKeyID) {
-				return nil, errAIDraftNotOwn
+			c := in.Body
+			if viaAIClient(p) {
+				if m.AIAPIKeyID == nil || *m.AIAPIKeyID != p.APIKeyID {
+					return nil, errAIDraftNotOwn
+				}
+				if quoteWanted(c.IncludeQuote) && savedReplyQuote(c.BodyHTML) == "" {
+					quote, err := s.draftQuote(ctx, m)
+					if err != nil {
+						return nil, httpx.Wrap(err)
+					}
+					c.BodyHTML += quote
+				}
 			}
-			id, _, err := s.saveDraft(ctx, p, target{a: a}, m, t.RemoteID, &t.ID, draftCompose(m, &in.Body, false))
+			id, _, err := s.saveDraft(ctx, p, target{a: a}, m, t.RemoteID, &t.ID, draftCompose(m, &c, false))
 			if err != nil {
 				return nil, err
 			}

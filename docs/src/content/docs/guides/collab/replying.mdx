@@ -104,7 +104,7 @@ Microsoft and IMAP signatures live in opendesk. From names or signatures using s
 
 ## AI drafts and privacy
 
-An AI client you choose, using a local or hosted model, can draft replies through an API key explicitly given `collab:draft`. The key acts as the member who created it and reads only conversations that member can see, including their messages and internal comments. It can save reply drafts but cannot send, discard, archive, mark read, assign, share or comment. Reading through the key does not mark mail read. The MCP tool `draft_collab_reply` includes the answered message as a quote by default. Set `include_quote: false` for a draft without it.
+An AI client you choose, using a local or hosted model, can draft replies through an API key explicitly given `collab:draft`. The key acts as the member who created it and reads only conversations that member can see, including their messages and internal comments. It can save reply drafts but cannot send, discard, archive, mark read, assign, share or comment. Reading through the key does not mark mail read. A reply draft the key saves, through the MCP tool `draft_collab_reply` or the REST API, includes the answered message as a quote by default, unless the draft already has one. Set `include_quote: false` for a draft without it.
 
 To attach a file through MCP, use `upload_collab_attachment` and pass the returned ID in `attachment_ids` when you call `draft_collab_reply` with the same key. You can add files to a new reply draft or when revising a draft the key already saved. Editing the reply text keeps its existing files.
 

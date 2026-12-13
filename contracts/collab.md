@@ -853,7 +853,13 @@ Any AI client, whatever model runs it (local or hosted), may draft replies for a
 - **Routes it may call**: `GET /v1/collab/threads`, `GET /v1/collab/threads/{id}` (messages and the
   team's internal comments), `POST /v1/collab/drafts` (mode `reply` or `reply_all`) and
   `PUT /v1/collab/drafts/{id}` for a draft it saved that nobody has saved since (`403 ai_draft_not_own`
-  otherwise), both with an optional `client_ref`. The key can upload a multipart `file` using
+  otherwise), both with an optional `client_ref`. A reply draft the key saves quotes the message
+  it answers below `body_html` (`include_quote`, default true), in the markup the web composer
+  keeps as its quote: a `blockquote` of class `gmail_quote` with the original's visible headers
+  (never its Bcc) and its text. A body that already holds such a quote is stored as sent, so it is
+  never quoted twice. `PUT` keeps the draft's own quote when the new body leaves it out, or quotes
+  the stored message the draft answers when the draft had none. `include_quote: false` saves the
+  body as sent. A person's draft is always saved as written. The key can upload a multipart `file` using
   `POST /v1/collab/draft-attachments` and use its returned id in `attachment_ids` on either save.
   The files must be unattached uploads from the same API key in the workspace. Draft saves apply
   the usual file and provider size limits. `forward_attachments` remains unavailable to the key.
@@ -872,10 +878,9 @@ Any AI client, whatever model runs it (local or hosted), may draft replies for a
 - **MCP tools** (contracts/agent.md): `list_collab_conversations`, `get_collab_conversation`,
   `upload_collab_attachment`, `draft_collab_reply`, `claim_collab_conversation`, `release_collab_conversation`,
   `add_collab_note` and `list_collab_draft_outcomes`, offered to a key with `collab:draft`.
-  `draft_collab_reply` quotes the text of the named message or the latest incoming message.
-  In a conversation with only outgoing mail it answers the latest sent message. Revising a
-  draft keeps the same original quote, or adds it from the stored reply target for an older
-  draft. `include_quote: false` omits it.
+  `draft_collab_reply` answers the named message or the latest incoming message (in a
+  conversation with only outgoing mail, the latest sent message) and passes `include_quote` to
+  the routes above, so its drafts carry the same quote as a REST client's.
 
 ### Mail organization
 
@@ -1544,8 +1549,8 @@ account or conversation; "act": sees it and is agent or above; "manage": "Who se
 | PATCH | `/v1/collab/comments/{id}` | its author | `{body_html}` → `MailComment`; people newly mentioned are notified and follow it |
 | DELETE | `/v1/collab/comments/{id}` | its author, or an admin | → 204 |
 | POST | `/v1/collab/messages` | act on the account | Send: `{account_id, mode: "new" \| "reply" \| "reply_all" \| "forward", message_id? (the `MailMessage.id` replied to or forwarded; required unless new), to: string[], cc?: string[], bcc?: string[], subject, body_html, attachment_ids?: string[] (POST /v1/attachments uploads of the caller), forward_attachments?: boolean, from_email?}` → `MailMessage`. `from_email` is the address it goes out from and must be one of the account's addresses that can send (`422 validation_failed`); left out, a reply or forward goes from the address the original was written to, new mail from the default ("Addresses"). At most 100 recipients, 25 MB of files. Sent through the provider within the request (`502 send_failed` with the provider's reason, nothing stored); then stored in the conversation (a reply stays in its conversation) and in Sent. The server sends `body_html` as written: the composer adds the signature and, for a forward, the original. Someone who sees only one conversation (shared or assigned) may reply to it or forward it; new mail needs sight of the account. At most 60 a minute per person (`429 rate_limited`) |
-| POST | `/v1/collab/drafts` | act on the account | Save a new draft ("Drafts"): the body of `POST /v1/collab/messages`, recipients optional → `MailMessage` (`draft: true`, `draft_id`). Saved at the provider first (`502 provider_error` with detail, nothing stored). At most 120 saves a minute per person (`429 rate_limited`) |
-| PUT | `/v1/collab/drafts/{id}` | act on its conversation | Save again: `{to, cc?, bcc?, subject, body_html, attachment_ids?, keep_attachments?: string[], from_email?}` (left out keeps the draft's From when it can still send) → `MailMessage`, the same id. `keep_attachments`: the draft's own files to keep (`MailAttachment.id`s); left out keeps every file that is not an inline image, and inline images stay while `body_html` shows them. `404` for a message that is not a draft. Counts toward the 120 a minute. Saves, sends and discards of one draft run one at a time (on every server), each checking the draft as it is once its turn comes; one that waits too long for its turn is `409 draft_busy` |
+| POST | `/v1/collab/drafts` | act on the account | Save a new draft ("Drafts"): the body of `POST /v1/collab/messages`, recipients optional, with `include_quote?` for AI keys ("AI drafts") → `MailMessage` (`draft: true`, `draft_id`). Saved at the provider first (`502 provider_error` with detail, nothing stored). At most 120 saves a minute per person (`429 rate_limited`) |
+| PUT | `/v1/collab/drafts/{id}` | act on its conversation | Save again: `{to, cc?, bcc?, subject, body_html, attachment_ids?, keep_attachments?: string[], from_email?, include_quote?}` (`include_quote`: AI keys, "AI drafts") (left out keeps the draft's From when it can still send) → `MailMessage`, the same id. `keep_attachments`: the draft's own files to keep (`MailAttachment.id`s); left out keeps every file that is not an inline image, and inline images stay while `body_html` shows them. `404` for a message that is not a draft. Counts toward the 120 a minute. Saves, sends and discards of one draft run one at a time (on every server), each checking the draft as it is once its turn comes; one that waits too long for its turn is `409 draft_busy` |
 | DELETE | `/v1/collab/drafts/{id}` | act on its conversation | Discard → 204: deleted at the provider, then here (a new-mail draft's conversation with it) |
 | POST | `/v1/collab/drafts/{id}/send` | act on its conversation | Send it; the body (as for `PUT`) is optional: when given the draft is saved with it first, else it goes as saved (composed again from what was saved when its From name names the sender, so it goes out with the sender's name). Needs a recipient. → `MailMessage`, the sent message, stored like `POST /v1/collab/messages` does (in the draft's conversation and in Sent) with the draft removed. `502 send_failed`; counts toward the 60 sends a minute |
 | GET | `/v1/collab/follow-up-settings` | agent | the caller's follow-up texts `{configured, first_html, second_html, second_after_hours, skip_weekends}` (defaults when never saved) ("Follow-ups") |

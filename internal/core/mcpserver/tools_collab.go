@@ -707,17 +707,6 @@ func draftCollabReply(ctx context.Context, c *caller, raw json.RawMessage) (any,
 		if draft == nil {
 			return nil, invalid("draft_id is not a draft of this conversation")
 		}
-		if includeQuote {
-			// A revision replaces the reply text and reuses its own quote. Legacy drafts
-			// without a quote get it from their original parent when it is still visible.
-			quote := savedCollabReplyQuote(draft.BodyHTML)
-			if quote == "" && draft.InReplyToID != "" {
-				if original, err := answered(d, draft.InReplyToID); err == nil {
-					quote = collabReplyQuote(original)
-				}
-			}
-			html += quote
-		}
 		to, cc := emailsOf(draft.To), emailsOf(draft.Cc)
 		if a.To != nil {
 			to = a.To
@@ -725,7 +714,8 @@ func draftCollabReply(ctx context.Context, c *caller, raw json.RawMessage) (any,
 		if a.Cc != nil {
 			cc = a.Cc
 		}
-		body := map[string]any{"to": to, "cc": cc, "subject": draft.Subject, "body_html": html}
+		// A revision replaces the reply text; the server keeps the draft's quote.
+		body := map[string]any{"to": to, "cc": cc, "subject": draft.Subject, "body_html": html, "include_quote": includeQuote}
 		if len(a.AttachmentIDs) > 0 {
 			body["attachment_ids"] = a.AttachmentIDs
 		}
@@ -743,9 +733,6 @@ func draftCollabReply(ctx context.Context, c *caller, raw json.RawMessage) (any,
 		if err != nil {
 			return nil, err
 		}
-		if includeQuote {
-			html += collabReplyQuote(orig)
-		}
 		to, cc := replyRecipients(d, orig, a.ReplyAll)
 		if a.To != nil {
 			to = a.To
@@ -761,7 +748,7 @@ func draftCollabReply(ctx context.Context, c *caller, raw json.RawMessage) (any,
 			mode = "reply_all"
 		}
 		body := map[string]any{"account_id": d.Account.ID, "mode": mode, "message_id": orig.ID, "to": to, "cc": cc,
-			"subject": "", "body_html": html}
+			"subject": "", "body_html": html, "include_quote": includeQuote}
 		if len(a.AttachmentIDs) > 0 {
 			body["attachment_ids"] = a.AttachmentIDs
 		}

@@ -1,6 +1,7 @@
 package collab
 
 import (
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/useopendesk/opendesk/internal/auth"
+	"github.com/useopendesk/opendesk/internal/email"
 	"github.com/useopendesk/opendesk/internal/ids"
 )
 
@@ -185,6 +187,101 @@ func TestAIClientDrafts(t *testing.T) {
 		sent.SentBy == nil || sent.SentBy.ID != w.agent.UserID || sent.DraftedByAI != nil {
 		t.Fatalf("person sends: %d %+v", st, sent)
 	}
+}
+
+// An AI key's reply draft over REST quotes the message it answers, as draft_collab_reply
+// does: once, below the body, kept when the draft is saved again, left out on request.
+// A person's draft is saved as written.
+func TestAIClientDraftQuote(t *testing.T) {
+	w := newWorld(t)
+	g := newFakeGmail(t)
+	w.useGmail(g)
+	a := w.account(w.agent, ProviderGoogle, VisibilityPrivate, Audience{})
+	g.add("m1", "t1", []string{"INBOX", "UNREAD"}, testMail{from: "Frank & Co <frank@example.com>", to: a.Email, subject: "Quote?",
+		msgID: "h1@example.com", body: "Price for 500?"})
+	if err := w.s.syncAccount(w.ctx, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	m1 := w.messageByRemote(a, "m1")
+	ai := w.api(w.key(w.agent, "Local drafter", auth.ScopeCollabDraft))
+	human := w.api(w.agent)
+	wantQuote := savedReplyQuote(email.SanitizeHTML(replyQuote(m1)))
+	if !strings.Contains(wantQuote, "Frank &amp; Co &lt;frank@example.com&gt;") || !strings.Contains(wantQuote, "Price for 500?") {
+		t.Fatalf("quote: %s", wantQuote)
+	}
+	stored := func(id uuid.UUID) string {
+		t.Helper()
+		var body string
+		if err := w.d.DB.Pool.QueryRow(w.ctx, `SELECT body_html FROM collab_messages WHERE id = $1`, id).Scan(&body); err != nil {
+			t.Fatal(err)
+		}
+		return body
+	}
+	check := func(id uuid.UUID, written string, quoted bool) {
+		t.Helper()
+		body := stored(id)
+		const open = `<blockquote class="gmail_quote">`
+		want := 0
+		if quoted {
+			want = 1
+		}
+		if strings.Count(body, open) != want || !strings.Contains(body, written) || quoted && strings.Index(body, written) > strings.Index(body, open) {
+			t.Fatalf("stored body (quoted %v): %s", quoted, body)
+		}
+		if quoted && savedReplyQuote(body) != wantQuote {
+			t.Fatalf("quote differs from the shared one:\n%s\n%s", savedReplyQuote(body), wantQuote)
+		}
+	}
+	create := func(c *httptest.Server, body string, extra map[string]any) uuid.UUID {
+		t.Helper()
+		req := map[string]any{"account_id": a.ID, "mode": "reply", "message_id": m1.ID, "to": []string{"frank@example.com"},
+			"subject": "", "body_html": body}
+		for k, v := range extra {
+			req[k] = v
+		}
+		var d MailMessage
+		if st := doJSON(t, "POST", c.URL+"/v1/collab/drafts", req, &d); st != 200 {
+			t.Fatalf("create: %d", st)
+		}
+		return d.ID
+	}
+	update := func(id uuid.UUID, body string, extra map[string]any) {
+		t.Helper()
+		req := map[string]any{"to": []string{"frank@example.com"}, "subject": "Re: Quote?", "body_html": body}
+		for k, v := range extra {
+			req[k] = v
+		}
+		if st := doJSON(t, "PUT", ai.URL+"/v1/collab/drafts/"+id.String(), req, nil); st != 200 {
+			t.Fatalf("update: %d", st)
+		}
+	}
+
+	// A plain body gets the quote below it.
+	d := create(ai, "<p>About $2 each.</p>", nil)
+	check(d, "About $2 each.", true)
+	// Saved again with only the new text, it keeps its quote.
+	update(d, "<p>About $1.90 each.</p>", nil)
+	check(d, "About $1.90 each.", true)
+	// A body that resends the quote is not quoted twice.
+	update(d, stored(d), nil)
+	check(d, "About $1.90 each.", true)
+	// include_quote false leaves it out; a later save without it quotes the answered message again.
+	update(d, "<p>About $1.80 each.</p>", map[string]any{"include_quote": false})
+	check(d, "About $1.80 each.", false)
+	update(d, "<p>About $1.70 each.</p>", nil)
+	check(d, "About $1.70 each.", true)
+
+	// A client that quotes on its own is stored as written.
+	own := `<p>Yes.</p><div class="gmail_quote"><div>On Monday Frank wrote:</div><blockquote class="gmail_quote"><p>Price for 500?</p></blockquote></div>`
+	d2 := create(ai, own, nil)
+	if body := stored(d2); strings.Count(body, `<blockquote class="gmail_quote">`) != 1 || !strings.Contains(body, "On Monday Frank wrote:") ||
+		strings.Contains(body, "Original Message") {
+		t.Fatalf("own quote: %s", body)
+	}
+	// include_quote false on a new draft.
+	check(create(ai, "<p>No quote.</p>", map[string]any{"include_quote": false}), "No quote.", false)
+	// A person's draft is saved as written.
+	check(create(human, "<p>Mine</p>", nil), "Mine", false)
 }
 
 // Ready for review takes the folders Needs action and the AI queue do: a conversation
