@@ -113,20 +113,25 @@ export function validPhrases(value: string): boolean {
   return list.length > 0 && list.length <= MAX_PHRASES && list.every((p) => [...p].length <= MAX_PHRASE) && [...list.join("\n")].length <= MAX_PHRASE_LIST;
 }
 
-const plainActions = ["set_status", "set_priority", "set_severity", "assign_user", "assign_replier", "assign_team", "set_reply_address", "add_tag", "remove_tag", "set_field", "send_reply", "add_note", "send_webhook", "mark_spam", "delete_ticket", "merge_into_open_ticket"] as const;
+const plainActions = ["set_status", "set_priority", "set_severity", "assign_user", "assign_replier", "assign_team", "set_reply_address", "add_tag", "remove_tag", "set_field", "send_reply", "add_note", "forward_email", "send_webhook", "mark_spam", "delete_ticket", "merge_into_open_ticket"] as const;
 export const actionLabel: Record<ActionType, string> = Object.defineProperties(labels(plainActions, "actionTypes"), {
   ai_triage: { get: () => i18n.t("ai:automation.ai_triage"), enumerable: true },
   run_procedure: { get: () => i18n.t("ai:automation.run_procedure"), enumerable: true },
 }) as Record<ActionType, string>;
 
-/** Whether the action's `value` must be filled. set_field may write "" to clear, so it needs only its field. */
+/** Whether the action's `value` must be filled. set_field may write "" to clear, so it needs only its field; forward_email's note is optional. */
 export function actionNeedsValue(t: ActionType) {
-  return t !== "mark_spam" && t !== "delete_ticket" && t !== "assign_replier" && t !== "ai_triage" && t !== "set_field";
+  return t !== "mark_spam" && t !== "delete_ticket" && t !== "assign_replier" && t !== "ai_triage" && t !== "set_field" && t !== "forward_email";
 }
+
+/** forward_email: at most this many addresses, as a side conversation takes (contracts/api.md). */
+export const MAX_FORWARD_TO = 20;
 
 /** A new action of a type, with its defaults. */
 export function newAction(type: ActionType): Action {
-  return type === "merge_into_open_ticket" ? { type, value: String(MERGE_WINDOW_DEFAULT), same_subject: true } : { type, value: "" };
+  if (type === "merge_into_open_ticket") return { type, value: String(MERGE_WINDOW_DEFAULT), same_subject: true };
+  if (type === "forward_email") return { type, value: "", to: [], include_attachments: true };
+  return { type, value: "" };
 }
 
 /** Actions that run on one trigger only: a merge joins a new ticket to an earlier one. */

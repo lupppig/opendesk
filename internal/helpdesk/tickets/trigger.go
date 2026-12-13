@@ -650,6 +650,10 @@ func (r *triggerRun) apply(ctx context.Context, a automation, f facts, trigger s
 				return nil, err
 			}
 			changed = append(changed, "messages")
+		case "forward_email":
+			if err := r.forwardEmail(ctx, a, act, actor); err != nil {
+				return nil, fmt.Errorf("automation %s: forward_email: %w", a.ID, err)
+			}
 		case "run_procedure":
 			// Ollie runs the procedure in a job, never in this transaction: once per automation,
 			// ticket and the message or call this run is about (contracts/ai.md "Automations").

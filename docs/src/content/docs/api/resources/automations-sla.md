@@ -25,10 +25,12 @@ type Automation = {
                 value: string /* up to 500 characters; any / none: phrases, one per line */;
                 question?: string /* ai_decide only: 3..300 characters of plain text */ }[];
   actions: { type: "set_status" | "set_priority" | "set_severity" | "assign_user" | "assign_replier" | "assign_team" | "add_tag" | "remove_tag"
-                 | "send_reply" | "add_note" | "mark_spam" | "delete_ticket" | "merge_into_open_ticket" | "ai_triage" | "set_field" | "send_webhook";
+                 | "send_reply" | "add_note" | "mark_spam" | "delete_ticket" | "merge_into_open_ticket" | "ai_triage" | "set_field" | "send_webhook" | "forward_email";
                  value: string;
                  field?: string /* set_field: the ticket field key */;
-                 same_subject?: boolean /* merge_into_open_ticket: default true */ }[];
+                 same_subject?: boolean /* merge_into_open_ticket: default true */;
+                 to?: string[] /* forward_email: 1..20 addresses */;
+                 include_attachments?: boolean /* forward_email: default true */ }[];
   enabled: boolean;
   position: number;
   run_count: number;
@@ -59,6 +61,8 @@ Conditions on `field.<key>` (the ticket's custom field) and `contact.field.<key>
 `merge_into_open_ticket` runs on `ticket_created` only (another trigger is `422`). Its `value` is a window in days, `"1"` to `"30"` (`""` stores `"7"`), and `same_subject` (stored, `true` by default) requires the same subject once reply prefixes and ticket tags are dropped. It merges the new ticket into the contact's most recent earlier open, pending or on hold ticket as [`POST /v1/tickets/{id}/merge`](/api/resources/tickets/) does, by actor `automation`; see [Merge follow-ups](/guides/automations/#merge-follow-ups) for which tickets qualify.
 
 `send_webhook` takes a webhook id of the workspace as `value` (another id is `422`) and runs on every trigger. Each run sends one `automation.webhook` delivery to that webhook alone, whatever its events; see [Sent by an automation](/api/webhooks/#sent-by-an-automation).
+
+`forward_email` starts a side conversation that forwards the customer's email to `to` (1 to 20 addresses, none of them an address or alias of the workspace's mailboxes, `422` otherwise), as [`POST /v1/tickets/{id}/threads`](/api/resources/tickets/) with `forward_message_id` does, from the ticket's reply address, by actor `automation`. `value` is an optional note above the email; `include_attachments` (stored, `true` by default) sends the email's files along. It runs on every trigger: the email is the run's message when that is the customer's, else the ticket's latest one, and the action is skipped when there is none. See [Forward the email](/guides/automations/#forward-the-email).
 
 See [Automations](/guides/automations/) and [SLA policies](/guides/sla-policies/) for how they behave.
 

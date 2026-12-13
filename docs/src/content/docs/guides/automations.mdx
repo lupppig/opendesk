@@ -118,6 +118,7 @@ Conditions join one way for the whole rule: there are no groups of conditions.
 | **Set field** | Fills in a ticket custom field. Leave it empty to clear the field. |
 | **Send a reply** | Sends a reply to the customer. It takes [variables](/guides/email-templates/variables/), with no agent. See [Automatic replies](#automatic-replies). |
 | **Add an internal note** | Adds a note only the team sees. |
+| **Forward the email to** | Forwards the customer's email to one or more addresses outside the team, such as a bookkeeper or a supplier, in a [side conversation](/guides/inbox-and-tickets/#ask-someone-outside-your-team) from the ticket's address, as **Forward** on a message does. A note above the email is optional, and the email's files go along unless you turn that off. See [Forward the email](#forward-the-email). |
 | **Send webhook** | Sends the ticket to one of your [webhooks](/api/webhooks/#sent-by-an-automation) a moment later, as an `automation.webhook` event: once per run, to that webhook alone, whatever events it subscribes to. It changes nothing on the ticket, so it works on every trigger. Skipped when the webhook is off, not verified yet or not granted the ticket's private team. |
 | **Mark as spam** | Moves the ticket to Spam. |
 | **Delete ticket** | Deletes the ticket, as **Delete ticket** in its menu does. Nothing else runs on it: not the automation's other steps, the automations after it, auto-assignment or notifications. For mail you never want to keep, such as form notifications. |
@@ -134,6 +135,20 @@ A **Send a reply** action is careful not to start mail loops or answer machines:
 - It goes out marked as an automatic message, so other systems do not reply to it.
 - It is skipped for automatic, bulk or list mail, mail that asks for no automatic answers, mail from a no-reply address or from one of your own addresses, and mail that failed sender checks.
 - It is sent at most 3 times per ticket, and 10 times per customer an hour.
+
+</Fold>
+
+<Fold>
+
+## Forward the email
+
+A **Forward the email to** action sends mail that belongs to someone outside the team on to them, without an agent doing it by hand:
+
+- On **A ticket is created** and **A customer replies** it forwards the email that started the run. On other triggers it forwards the ticket's latest email from the customer. A ticket with no email from the customer, such as a chat or a ticket an agent opened, is skipped.
+- It starts a side conversation from the ticket's address. The customer sees nothing. The recipient's answers come back into the side conversation, never count as a customer reply and never run an automation, so a forward cannot loop.
+- It never goes to one of your own addresses or aliases: saving one is refused, and one added later is left out. Nor does it go back to the person who wrote the email.
+- The note above the email takes the [variables](/guides/email-templates/variables/) a side conversation takes: your brand, team and address, never the customer's details.
+- The email and its files leave your workspace for the addresses you enter, so pick them with care.
 
 </Fold>
 

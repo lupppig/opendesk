@@ -386,6 +386,11 @@
     "chooseLine": "Leitung wählen",
     "chooseWebhook": "Webhook wählen",
     "sendWebhookHint": "Sendet dieses Ticket einmal je Lauf an den Webhook, unabhängig von seinen abonnierten Ereignissen.",
+    "forwardTo": "An",
+    "forwardFiles": "Dateien mitsenden",
+    "forwardNote": "Notiz über der E-Mail",
+    "forwardNotePlaceholder": "Eine Notiz über der weitergeleiteten E-Mail (optional)",
+    "forwardHint": "Leitet die E-Mail des Kunden in einer Nebenunterhaltung von der Adresse des Tickets weiter. Antworten kommen dorthin zurück, der Kunde sieht nichts davon. Die E-Mail und ihre Dateien gehen an diese Adressen außerhalb des Workspace.",
     "webhookOff": "Aus",
     "webhookUnverified": "Nicht bestätigt",
     "manageWebhooks": "Webhooks verwalten",
@@ -455,7 +460,8 @@
     "merge_into_open_ticket": "Mit dem offenen Ticket des Kontakts zusammenführen",
     "set_field": "Feld setzen",
     "set_reply_address": "Antwortadresse setzen",
-    "send_webhook": "Webhook senden"
+    "send_webhook": "Webhook senden",
+    "forward_email": "E-Mail weiterleiten an"
   },
   "unsaved": {
     "title": "Ohne Speichern verlassen?",

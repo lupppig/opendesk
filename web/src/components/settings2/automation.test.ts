@@ -117,6 +117,14 @@ describe("merge into the contact's open ticket", () => {
     for (const t of ["ticket_created", "customer_replied", "agent_replied", "ticket_updated", "call_ended"] as const) expect(actionFitsTrigger("send_webhook", t)).toBe(true);
   });
 
+  it("forwards the email on every trigger, with its files by default and the note optional", () => {
+    expect(actionLabel.forward_email).toBe("Forward the email to");
+    expect(newAction("forward_email")).toEqual({ type: "forward_email", value: "", to: [], include_attachments: true });
+    expect(actionNeedsValue("forward_email")).toBe(false);
+    expect(aiActions.has("forward_email")).toBe(false);
+    for (const t of ["ticket_created", "customer_replied", "agent_replied", "ticket_updated", "call_ended"] as const) expect(actionFitsTrigger("forward_email", t)).toBe(true);
+  });
+
   it("takes a window of 1 to 30 whole days, and offers one saved outside the choices", () => {
     for (const v of ["1", "7", "30"]) expect(validMergeWindow(v)).toBe(true);
     for (const v of ["", "0", "31", "1.5", "-2", " 7"]) expect(validMergeWindow(v)).toBe(false);

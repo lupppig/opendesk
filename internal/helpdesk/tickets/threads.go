@@ -2,6 +2,7 @@ package tickets
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"strings"
 
@@ -100,7 +101,7 @@ func registerThreads(d *deps.Deps, api huma.API) {
 				if err != nil {
 					return err
 				}
-				out, err = startThread(ctx, tx, d, p, tid, in.Body)
+				out, err = startThread(ctx, tx, d, senderOf(p), tid, in.Body)
 				return err
 			})
 			if err != nil {
@@ -127,7 +128,7 @@ func registerThreads(d *deps.Deps, api huma.API) {
 				if err != nil {
 					return err
 				}
-				msg, err = addThreadMessage(ctx, tx, d, p, tid, th, in.Body, carried{})
+				msg, err = addThreadMessage(ctx, tx, d, senderOf(p), tid, th, in.Body, carried{})
 				return err
 			})
 			if err != nil {
@@ -197,8 +198,29 @@ func resolveThread(ctx context.Context, tx pgx.Tx, p *auth.Principal, ticketRef,
 	return tid, th, err
 }
 
-func startThread(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Principal, tid uuid.UUID, b threadCreateBody) (threadCreated, error) {
-	wid := p.WorkspaceID
+// threadSender is who starts a thread or writes in one: a person or API key, or an
+// automation (forward_email), which writes as the system from any address of the ticket.
+type threadSender struct {
+	wid      uuid.UUID
+	actor    Actor
+	uploader hd.Uploader
+	// p is the person's or key's principal; nil for an automation.
+	p *auth.Principal
+}
+
+func senderOf(p *auth.Principal) threadSender {
+	return threadSender{wid: p.WorkspaceID, actor: actorOf(p), uploader: hd.Uploader{User: p.ActorUserID(), APIKey: p.ActorAPIKeyID()}, p: p}
+}
+
+func (s threadSender) canSendFrom(ctx context.Context, q db.Querier, mailbox uuid.UUID) (bool, error) {
+	if s.p == nil {
+		return true, nil
+	}
+	return domain.CanSendFrom(ctx, q, s.p, mailbox)
+}
+
+func startThread(ctx context.Context, tx pgx.Tx, d *deps.Deps, s threadSender, tid uuid.UUID, b threadCreateBody) (threadCreated, error) {
+	wid := s.wid
 	subject := strings.Join(strings.Fields(b.Subject), " ")
 	if subject == "" {
 		return threadCreated{}, httpx.Validation("a thread needs a subject")
@@ -247,7 +269,7 @@ func startThread(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Principal
 	if from == nil {
 		return threadCreated{}, httpx.Validation("this ticket's brand has no address to send from")
 	}
-	ok, err := domain.CanSendFrom(ctx, tx, p, *from)
+	ok, err := s.canSendFrom(ctx, tx, *from)
 	if err != nil {
 		return threadCreated{}, err
 	}
@@ -255,13 +277,13 @@ func startThread(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Principal
 		return threadCreated{}, httpx.E(http.StatusForbidden, "reply_address_forbidden",
 			"You can't send from this address. Pick another address to send from.")
 	}
-	actor := actorOf(p)
+	actor := s.actor
 	id := ids.New()
 	var carry carried
-	if carry.files, err = forwardAttachments(ctx, tx, p, tid, b.ForwardAttachmentIDs); err != nil {
+	if carry.files, err = forwardAttachments(ctx, tx, s, tid, b.ForwardAttachmentIDs); err != nil {
 		return threadCreated{}, err
 	}
-	forward, inline, err := forwardEmail(ctx, tx, p, tid, b.ForwardMessageID)
+	forward, inline, err := forwardEmail(ctx, tx, s, tid, b.ForwardMessageID)
 	if err != nil {
 		return threadCreated{}, err
 	}
@@ -274,11 +296,12 @@ func startThread(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Principal
 	if err != nil {
 		return threadCreated{}, err
 	}
-	if _, err := domain.LogActivity(ctx, tx, wid, tid, actor.Type, actor.UserID, "thread_started",
-		map[string]any{"thread_id": id.String(), "subject": th.Subject, "to": th.To}); err != nil {
+	started := map[string]any{"thread_id": id.String(), "subject": th.Subject, "to": th.To}
+	maps.Copy(started, actor.Meta)
+	if _, err := domain.LogActivity(ctx, tx, wid, tid, actor.Type, actor.UserID, "thread_started", started); err != nil {
 		return threadCreated{}, err
 	}
-	msg, err := addThreadMessage(ctx, tx, d, p, tid, th, threadMessageBody{BodyHTML: b.BodyHTML, AttachmentIDs: b.AttachmentIDs}, carry)
+	msg, err := addThreadMessage(ctx, tx, d, s, tid, th, threadMessageBody{BodyHTML: b.BodyHTML, AttachmentIDs: b.AttachmentIDs}, carry)
 	if err != nil {
 		return threadCreated{}, err
 	}
@@ -292,7 +315,7 @@ func startThread(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Principal
 // uploads, to send along in a thread. Files of inbound mail that failed its sender checks
 // stay out, as the timeline keeps them. A copy shares the stored file: only replies are
 // copied, and their attachments are removed only with the ticket, so the file outlives neither.
-func forwardAttachments(ctx context.Context, tx pgx.Tx, p *auth.Principal, tid uuid.UUID, raw []string) ([]uuid.UUID, error) {
+func forwardAttachments(ctx context.Context, tx pgx.Tx, s threadSender, tid uuid.UUID, raw []string) ([]uuid.UUID, error) {
 	src, err := hd.ParseAttachmentIDs(raw)
 	if err != nil || len(src) == 0 {
 		return nil, err
@@ -300,7 +323,7 @@ func forwardAttachments(ctx context.Context, tx pgx.Tx, p *auth.Principal, tid u
 	rows, err := tx.Query(ctx, `SELECT a.filename, a.content_type, a.size_bytes, a.storage_key FROM attachments a
 		JOIN messages m ON m.id = a.message_id AND m.workspace_id = a.workspace_id
 		WHERE a.workspace_id = $1 AND m.ticket_id = $2 AND m.kind = 'reply' AND NOT (m.direction = 'inbound' AND m.auth_failed)
-			AND a.id = ANY($3)`, p.WorkspaceID, tid, src)
+			AND a.id = ANY($3)`, s.wid, tid, src)
 	if err != nil {
 		return nil, err
 	}
@@ -322,7 +345,7 @@ func forwardAttachments(ctx context.Context, tx pgx.Tx, p *auth.Principal, tid u
 	for _, f := range files {
 		id := ids.New()
 		if _, err := tx.Exec(ctx, `INSERT INTO attachments (id, workspace_id, filename, content_type, size_bytes, storage_key, uploaded_by, uploaded_by_api_key_id)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, id, p.WorkspaceID, f.name, f.ct, f.size, f.key, p.ActorUserID(), p.ActorAPIKeyID()); err != nil {
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, id, s.wid, f.name, f.ct, f.size, f.key, s.uploader.User, s.uploader.APIKey); err != nil {
 			return nil, err
 		}
 		out = append(out, id)
@@ -335,7 +358,7 @@ func forwardAttachments(ctx context.Context, tx pgx.Tx, p *auth.Principal, tid u
 // another thread's message, mail that failed its sender checks or a reply that did not go out.
 // Its inline images are copied as the caller's uploads, inline and sharing the stored file
 // (as forwardAttachments), to go out in their places.
-func forwardEmail(ctx context.Context, tx pgx.Tx, p *auth.Principal, tid uuid.UUID, raw string) (*uuid.UUID, []uuid.UUID, error) {
+func forwardEmail(ctx context.Context, tx pgx.Tx, s threadSender, tid uuid.UUID, raw string) (*uuid.UUID, []uuid.UUID, error) {
 	if strings.TrimSpace(raw) == "" {
 		return nil, nil, nil
 	}
@@ -345,14 +368,14 @@ func forwardEmail(ctx context.Context, tx pgx.Tx, p *auth.Principal, tid uuid.UU
 	}
 	var ok bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM messages m WHERE m.workspace_id = $1 AND m.ticket_id = $2 AND m.id = $3 AND `+
-		domain.CustomerConversationSQL+`)`, p.WorkspaceID, tid, id).Scan(&ok); err != nil {
+		domain.CustomerConversationSQL+`)`, s.wid, tid, id).Scan(&ok); err != nil {
 		return nil, nil, err
 	}
 	if !ok {
 		return nil, nil, httpx.Validation("forward_message_id must be an email of this ticket's conversation with the customer")
 	}
 	rows, err := tx.Query(ctx, `SELECT filename, content_type, size_bytes, storage_key, content_id FROM attachments
-		WHERE workspace_id = $1 AND message_id = $2 AND inline ORDER BY created_at`, p.WorkspaceID, id)
+		WHERE workspace_id = $1 AND message_id = $2 AND inline ORDER BY created_at`, s.wid, id)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -371,7 +394,7 @@ func forwardEmail(ctx context.Context, tx pgx.Tx, p *auth.Principal, tid uuid.UU
 	for _, f := range files {
 		cp := ids.New()
 		if _, err := tx.Exec(ctx, `INSERT INTO attachments (id, workspace_id, filename, content_type, size_bytes, storage_key, content_id, inline, uploaded_by, uploaded_by_api_key_id)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,true,$8,$9)`, cp, p.WorkspaceID, f.name, f.ct, f.size, f.key, f.cid, p.ActorUserID(), p.ActorAPIKeyID()); err != nil {
+			VALUES ($1,$2,$3,$4,$5,$6,$7,true,$8,$9)`, cp, s.wid, f.name, f.ct, f.size, f.key, f.cid, s.uploader.User, s.uploader.APIKey); err != nil {
 			return nil, nil, err
 		}
 		inline = append(inline, cp)
@@ -388,13 +411,13 @@ type carried struct {
 
 // addThreadMessage writes the team's message in a thread and queues its email, with what it
 // takes along from the customer's conversation, if anything.
-func addThreadMessage(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Principal, tid uuid.UUID, th domain.Thread, b threadMessageBody,
+func addThreadMessage(ctx context.Context, tx pgx.Tx, d *deps.Deps, s threadSender, tid uuid.UUID, th domain.Thread, b threadMessageBody,
 	carry carried) (domain.Message, error) {
-	wid := p.WorkspaceID
+	wid := s.wid
 	if th.MailboxID == nil {
 		return domain.Message{}, httpx.Validation("this thread's address was removed; start a new thread")
 	}
-	actor := actorOf(p)
+	actor := s.actor
 	// A saved reply's tags are filled for the third party: nothing of the customer's.
 	ref, err := threadTemplateRef(ctx, tx, wid, tid, actor.UserID, th.MailboxID)
 	if err != nil {
@@ -418,7 +441,7 @@ func addThreadMessage(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Prin
 		return domain.Message{}, httpx.Validation("the message is empty")
 	}
 	attIDs = append(attIDs, carry.inline...)
-	if err := hd.CheckAttachments(ctx, tx, wid, attIDs, hd.Uploader{User: p.ActorUserID(), APIKey: p.ActorAPIKeyID()}); err != nil {
+	if err := hd.CheckAttachments(ctx, tx, wid, attIDs, s.uploader); err != nil {
 		return domain.Message{}, err
 	}
 	// Refused here rather than when sending: the email would fail for good.
@@ -430,7 +453,7 @@ func addThreadMessage(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Prin
 	if total > hd.MaxAttachmentBytes {
 		return domain.Message{}, httpx.Validation("attachments are limited to 25 MB per message")
 	}
-	ok, err := domain.CanSendFrom(ctx, tx, p, *th.MailboxID)
+	ok, err := s.canSendFrom(ctx, tx, *th.MailboxID)
 	if err != nil {
 		return domain.Message{}, err
 	}
@@ -443,8 +466,11 @@ func addThreadMessage(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Prin
 		return domain.Message{}, err
 	}
 	authorType := actor.Type
-	if authorType == "ai" {
+	switch authorType {
+	case "ai":
 		authorType = "user"
+	case "automation":
+		authorType = "system"
 	}
 	if actor.UserID != nil {
 		if u, err := domain.LoadUserRef(ctx, tx, *actor.UserID); err == nil {
@@ -454,7 +480,7 @@ func addThreadMessage(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Prin
 	return domain.AddMessage(ctx, tx, d.Jobs, domain.NewMessage{WorkspaceID: wid, TicketID: tid, ThreadID: &th.ID, Kind: "note",
 		Direction: "outbound", AuthorType: authorType, AuthorUserID: actor.UserID, BodyHTML: bodyHTML, BodyText: bodyText,
 		Subject: th.Subject, FromEmail: fromEmail, FromName: fromName, To: th.To, Cc: th.Cc, MailboxID: th.MailboxID,
-		AttachmentIDs: attIDs, DeliveryStatus: "pending", APIKeyID: p.ActorAPIKeyID()})
+		AttachmentIDs: attIDs, DeliveryStatus: "pending", APIKeyID: s.uploader.APIKey})
 }
 
 // threadTemplateRef is what a thread's text is filled with (contracts/templates.md): the

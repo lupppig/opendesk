@@ -3,6 +3,7 @@ package hd
 import (
 	"context"
 	"fmt"
+	"net/mail"
 	"regexp"
 	"slices"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/useopendesk/opendesk/internal/db"
 	"github.com/useopendesk/opendesk/internal/domain"
@@ -33,7 +35,7 @@ var (
 	ConditionOps   = []string{"contains", "not_contains", "equals", "not_equals", "any", "none"}
 	// PhraseFields take the phrase ops any and none: a list of phrases, one per line.
 	PhraseFields = []string{"subject", "body", "from_email", "received_at", "tag"}
-	ActionTypes  = []string{"set_status", "set_priority", "set_severity", "assign_user", "assign_replier", "assign_team", "add_tag", "remove_tag", "send_reply", "add_note", "mark_spam", "delete_ticket", "merge_into_open_ticket", "ai_triage", "set_field", "set_reply_address", "run_procedure", "send_webhook"}
+	ActionTypes  = []string{"set_status", "set_priority", "set_severity", "assign_user", "assign_replier", "assign_team", "add_tag", "remove_tag", "send_reply", "add_note", "mark_spam", "delete_ticket", "merge_into_open_ticket", "ai_triage", "set_field", "set_reply_address", "run_procedure", "send_webhook", "forward_email"}
 	// AutomationMatches say how an automation joins its conditions: all must hold, or any one.
 	AutomationMatches = []string{MatchAll, MatchAny}
 	// Sentiments are the values triage writes to custom.ai_sentiment (contracts/ai.md).
@@ -70,13 +72,66 @@ type Condition struct {
 }
 
 type Action struct {
-	Type  string `json:"type" enum:"set_status,set_priority,set_severity,assign_user,assign_replier,assign_team,add_tag,remove_tag,send_reply,add_note,mark_spam,delete_ticket,merge_into_open_ticket,ai_triage,set_field,set_reply_address,run_procedure,send_webhook"`
+	Type  string `json:"type" enum:"set_status,set_priority,set_severity,assign_user,assign_replier,assign_team,add_tag,remove_tag,send_reply,add_note,mark_spam,delete_ticket,merge_into_open_ticket,ai_triage,set_field,set_reply_address,run_procedure,send_webhook,forward_email"`
 	Value string `json:"value" maxLength:"20000"`
 	// Field is the ticket custom field key of set_field.
 	Field string `json:"field,omitempty" maxLength:"40"`
 	// SameSubject is merge_into_open_ticket's option: merge only into a ticket with the
 	// same subject, once reply prefixes and ticket tags are dropped. Stored true or false.
 	SameSubject *bool `json:"same_subject,omitempty" doc:"merge_into_open_ticket only: merge only into a ticket with the same subject (reply prefixes and ticket tags dropped, case ignored); default true"`
+	// To and IncludeAttachments are forward_email's: who the email goes to, and whether its
+	// files go along. Its value is the note above the forwarded email.
+	To                 []string `json:"to,omitempty" maxItems:"20" doc:"forward_email only: 1 to 20 addresses, none of them the workspace's own"`
+	IncludeAttachments *bool    `json:"include_attachments,omitempty" doc:"forward_email only: send the email's files along; default true"`
+}
+
+// MaxForwardRecipients bounds the addresses of a forward_email action, as a side conversation's.
+const MaxForwardRecipients = 20
+
+// ForwardAttachments reports whether a forward_email action sends the email's files along.
+func (a Action) ForwardAttachments() bool {
+	return a.IncludeAttachments == nil || *a.IncludeAttachments
+}
+
+// OwnAddresses is every address of the workspace's mailboxes, aliases included, lower case.
+func OwnAddresses(ctx context.Context, q db.Querier, wid uuid.UUID) ([]string, error) {
+	rows, err := q.Query(ctx, `SELECT lower(email::text) FROM mailboxes WHERE workspace_id = $1
+		UNION SELECT lower(a) FROM mailboxes mb, unnest(mb.aliases) a WHERE mb.workspace_id = $1 AND a <> ''`, wid)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+// forwardRecipients checks a forward_email action's addresses: valid, deduplicated, lower
+// case, 1 to MaxForwardRecipients, and none of the workspace's own, so a forward never
+// comes back in as new mail.
+func forwardRecipients(ctx context.Context, q db.Querier, wid uuid.UUID, in []string) ([]string, error) {
+	out := []string{}
+	for _, raw := range in {
+		s := strings.ToLower(strings.TrimSpace(raw))
+		if s == "" || slices.Contains(out, s) {
+			continue
+		}
+		a, err := mail.ParseAddress(s)
+		if err != nil || a.Address != s || len(s) > 254 {
+			return nil, httpx.Validation(fmt.Sprintf("%q is not a valid email address", Truncate(s, 80)))
+		}
+		out = append(out, s)
+	}
+	if len(out) == 0 || len(out) > MaxForwardRecipients {
+		return nil, httpx.Validation("a forward needs 1 to 20 addresses")
+	}
+	own, err := OwnAddresses(ctx, q, wid)
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range out {
+		if slices.Contains(own, s) {
+			return nil, httpx.Validation(fmt.Sprintf("a forward cannot go to %s, an address of this workspace", s))
+		}
+	}
+	return out, nil
 }
 
 // MergeWindowDays is a merge_into_open_ticket action's window, in days.
@@ -367,6 +422,19 @@ func ValidateActions(ctx context.Context, q db.Querier, wid uuid.UUID, as []Acti
 			}
 		case "ai_triage", "delete_ticket", "assign_replier":
 			a.Value = ""
+		case "forward_email":
+			// A side conversation forwarding the customer's email to these addresses, under an
+			// optional note (contracts/api.md "Automations").
+			to, err := forwardRecipients(ctx, q, wid, a.To)
+			if err != nil {
+				return nil, err
+			}
+			a.To = to
+			if a.Value = SanitizeRich(a.Value); HTMLToText(a.Value) == "" && !strings.Contains(a.Value, "<img") {
+				a.Value = ""
+			}
+			files := a.ForwardAttachments()
+			a.IncludeAttachments = &files
 		case "set_reply_address":
 			// An address the ticket replies from; skipped on tickets of another brand.
 			id, err := ParseRef(a.Value, "set_reply_address value")
@@ -442,6 +510,9 @@ func ValidateActions(ctx context.Context, q db.Querier, wid uuid.UUID, as []Acti
 		}
 		if a.Type != "merge_into_open_ticket" {
 			a.SameSubject = nil
+		}
+		if a.Type != "forward_email" {
+			a.To, a.IncludeAttachments = nil, nil
 		}
 		out = append(out, a)
 	}

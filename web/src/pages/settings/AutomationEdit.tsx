@@ -14,6 +14,7 @@ import { useConfirm } from "@/components/ui/confirm";
 import { toast } from "@/components/ui/toast";
 import { RichEditor } from "@/components/editor/RichEditor";
 import { TemplateEditor } from "@/components/templates/TemplateEditor";
+import { EmailChips } from "@/components/tickets/detail/composerParts";
 import { UnsavedGuard } from "@/components/settings2/UnsavedGuard";
 import {
   SinglePick,
@@ -32,6 +33,7 @@ import { ConditionRow, RemoveButton, conditionInvalid, isFieldRule, type Rule } 
 import {
   actionFitsTrigger,
   actionLabel,
+  MAX_FORWARD_TO,
   actionNeedsValue,
   aiActions,
   callFields,
@@ -245,7 +247,9 @@ export default function AutomationEdit() {
       ? !a.field
       : a.type === "merge_into_open_ticket"
         ? !validMergeWindow(a.value)
-        : actionNeedsValue(a.type) && (a.type === "send_reply" || a.type === "add_note" ? isEmptyHtml(a.value) : !a.value.trim()));
+        : a.type === "forward_email"
+          ? !a.to?.length || a.to.length > MAX_FORWARD_TO
+          : actionNeedsValue(a.type) && (a.type === "send_reply" || a.type === "add_note" ? isEmptyHtml(a.value) : !a.value.trim()));
   const problems: string[] = [];
   if (!draft.name.trim()) problems.push(t("edit.problems.name"));
   if (!draft.actions.length) problems.push(t("edit.problems.action"));
@@ -593,6 +597,15 @@ function ActionRow({
       control = <WebhookControl value={a.value} onChange={set} invalid={invalid} />;
       hint = <WebhookHint />;
       break;
+    case "forward_email":
+      control = (
+        <label className="flex h-8 items-center gap-2 text-[12.5px] text-fg-2">
+          <Switch checked={a.include_attachments !== false} onCheckedChange={(include_attachments) => onChange({ ...a, include_attachments })} />
+          {ts("edit.forwardFiles")}
+        </label>
+      );
+      hint = ts("edit.forwardHint");
+      break;
     case "ai_triage": {
       const n = cost("triage");
       control = (
@@ -635,7 +648,18 @@ function ActionRow({
           )}
         </div>
       )}
-      {hint && <RuleHint className={cn("ml-11", rich && "mt-1.5")}>{hint}</RuleHint>}
+      {a.type === "forward_email" && (
+        <div
+          className={cn(
+            "ml-11 mt-2 overflow-hidden rounded-md border focus-within:border-fg-3 focus-within:shadow-[0_0_0_3px_var(--focus)]",
+            invalid ? "border-danger" : "border-line",
+          )}
+        >
+          <EmailChips label={ts("edit.forwardTo")} values={a.to ?? []} onChange={(to) => onChange({ ...a, to })} />
+          <RichEditor value={a.value} onChange={set} placeholder={ts("edit.forwardNotePlaceholder")} contentClassName="min-h-[56px]" ariaLabel={ts("edit.forwardNote")} />
+        </div>
+      )}
+      {hint && <RuleHint className={cn("ml-11", (rich || a.type === "forward_email") && "mt-1.5")}>{hint}</RuleHint>}
     </div>
   );
 }

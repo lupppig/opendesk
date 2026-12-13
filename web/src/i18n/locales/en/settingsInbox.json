@@ -402,6 +402,11 @@
     "chooseLine": "Choose a line",
     "chooseWebhook": "Choose a webhook",
     "sendWebhookHint": "Sends this ticket to the webhook once per run, whatever events it subscribes to.",
+    "forwardTo": "To",
+    "forwardFiles": "Send its files along",
+    "forwardNote": "Note above the email",
+    "forwardNotePlaceholder": "A note above the forwarded email (optional)",
+    "forwardHint": "Forwards the customer's email in a side conversation from the ticket's address. Answers come back into it, and the customer sees nothing. The email and its files go to these addresses outside your workspace.",
     "webhookOff": "Off",
     "webhookUnverified": "Not verified",
     "manageWebhooks": "Manage webhooks",
@@ -471,7 +476,8 @@
     "merge_into_open_ticket": "Merge into the contact's open ticket",
     "set_field": "Set field",
     "set_reply_address": "Set reply address",
-    "send_webhook": "Send webhook"
+    "send_webhook": "Send webhook",
+    "forward_email": "Forward the email to"
   },
   "unsaved": {
     "title": "Leave without saving?",

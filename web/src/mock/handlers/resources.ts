@@ -1032,6 +1032,7 @@ function actions(v: unknown, requireOne: boolean): Action[] {
   return list.map((a) => {
     if (typeof a.type !== "string" || typeof a.value !== "string") throw invalid("Each action needs a type and value");
     if (a.type === "merge_into_open_ticket") return mergeAction(a.value, a.same_subject);
+    if (a.type === "forward_email") return forwardAction(a.value, a.to, a.include_attachments);
     return { type: a.type, value: a.value } as Action;
   });
 }
@@ -1041,6 +1042,15 @@ function mergeAction(value: string, sameSubject: unknown): Action {
   const v = value.trim() || "7";
   if (!/^\d+$/.test(v) || Number(v) < 1 || Number(v) > 30) throw invalid("merge_into_open_ticket value must be a number of days from 1 to 30");
   return { type: "merge_into_open_ticket", value: String(Number(v)), same_subject: sameSubject !== false };
+}
+
+/** forward_email: 1 to 20 valid addresses, lower case and once each, an optional note, and its files unless include_attachments is false. */
+function forwardAction(value: string, to: unknown, files: unknown): Action {
+  const list = [...new Set((Array.isArray(to) ? to : []).filter((x): x is string => typeof x === "string").map((x) => x.trim().toLowerCase()).filter(Boolean))];
+  const bad = list.find((x) => !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(x));
+  if (bad) throw invalid(`"${bad}" is not a valid email address`);
+  if (!list.length || list.length > 20) throw invalid("a forward needs 1 to 20 addresses");
+  return { type: "forward_email", value: new DOMParser().parseFromString(value, "text/html").body.textContent?.trim() ? value : "", to: list, include_attachments: files !== false };
 }
 
 /** A merge joins a new ticket to an earlier one: it runs only when a ticket is created. A procedure
@@ -1061,6 +1071,9 @@ function checkActionTrigger(ws: WsData, trigger: Automation["trigger"], acts: Ac
   if (acts.some((a) => a.type === "run_procedure" && !known.has(a.value))) throw invalid("ai procedure not found in this workspace");
   const hooks = new Set(ws.webhooks.map((h) => h.id));
   if (acts.some((a) => a.type === "send_webhook" && !hooks.has(a.value))) throw invalid("webhook not found in this workspace");
+  const own = new Set(ws.mailboxes.flatMap((m) => [m.email, ...(m.aliases ?? [])]).map((x) => x.toLowerCase()));
+  const mine = acts.flatMap((a) => (a.type === "forward_email" ? (a.to ?? []) : [])).find((x) => own.has(x));
+  if (mine) throw invalid(`a forward cannot go to ${mine}, an address of this workspace`);
 }
 
 export function uniqueSlug(rows: { slug: string }[], base: string): string {

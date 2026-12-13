@@ -409,6 +409,11 @@
     "chooseLine": "Elige una línea",
     "chooseWebhook": "Elige un webhook",
     "sendWebhookHint": "Envía este ticket al webhook una vez por ejecución, sin importar los eventos a los que esté suscrito.",
+    "forwardTo": "Para",
+    "forwardFiles": "Enviar sus archivos",
+    "forwardNote": "Nota sobre el correo",
+    "forwardNotePlaceholder": "Una nota sobre el correo reenviado (opcional)",
+    "forwardHint": "Reenvía el correo del cliente en una conversación lateral desde la dirección del ticket. Las respuestas vuelven a ella y el cliente no ve nada. El correo y sus archivos van a estas direcciones fuera de tu espacio de trabajo.",
     "webhookOff": "Desactivado",
     "webhookUnverified": "Sin verificar",
     "manageWebhooks": "Gestionar webhooks",
@@ -478,7 +483,8 @@
     "merge_into_open_ticket": "Fusionar con el ticket abierto del contacto",
     "set_field": "Definir campo",
     "set_reply_address": "Definir la dirección de respuesta",
-    "send_webhook": "Enviar webhook"
+    "send_webhook": "Enviar webhook",
+    "forward_email": "Reenviar el correo a"
   },
   "unsaved": {
     "title": "¿Salir sin guardar?",

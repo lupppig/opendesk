@@ -416,6 +416,11 @@
     "chooseLine": "Vyberte linku",
     "chooseWebhook": "Vyberte webhook",
     "sendWebhookHint": "Odešle tento tiket webhooku jednou za běh, bez ohledu na události, které odebírá.",
+    "forwardTo": "Komu",
+    "forwardFiles": "Poslat i jeho soubory",
+    "forwardNote": "Poznámka nad e-mailem",
+    "forwardNotePlaceholder": "Poznámka nad přeposlaným e-mailem (volitelná)",
+    "forwardHint": "Přepošle e-mail zákazníka ve vedlejší konverzaci z adresy tiketu. Odpovědi se vrací do ní a zákazník nic nevidí. E-mail a jeho soubory odejdou na tyto adresy mimo váš pracovní prostor.",
     "webhookOff": "Vypnuto",
     "webhookUnverified": "Neověřeno",
     "manageWebhooks": "Spravovat webhooky",
@@ -485,7 +490,8 @@
     "merge_into_open_ticket": "Sloučit s otevřeným tiketem kontaktu",
     "set_field": "Nastavit pole",
     "set_reply_address": "Nastavit adresu pro odpověď",
-    "send_webhook": "Odeslat webhook"
+    "send_webhook": "Odeslat webhook",
+    "forward_email": "Přeposlat e-mail na"
   },
   "unsaved": {
     "title": "Odejít bez uložení?",

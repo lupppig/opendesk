@@ -409,6 +409,11 @@
     "chooseLine": "Choisir une ligne",
     "chooseWebhook": "Choisir un webhook",
     "sendWebhookHint": "Envoie ce ticket au webhook une fois par exécution, quels que soient les événements auxquels il est abonné.",
+    "forwardTo": "À",
+    "forwardFiles": "Joindre ses fichiers",
+    "forwardNote": "Note au-dessus de l’e-mail",
+    "forwardNotePlaceholder": "Une note au-dessus de l’e-mail transféré (facultatif)",
+    "forwardHint": "Transfère l’e-mail du client dans une conversation parallèle depuis l’adresse du ticket. Les réponses y reviennent et le client ne voit rien. L’e-mail et ses fichiers partent vers ces adresses, hors de votre espace de travail.",
     "webhookOff": "Désactivé",
     "webhookUnverified": "Non vérifié",
     "manageWebhooks": "Gérer les webhooks",
@@ -478,7 +483,8 @@
     "merge_into_open_ticket": "Fusionner dans le ticket ouvert du contact",
     "set_field": "Définir un champ",
     "set_reply_address": "Définir l’adresse de réponse",
-    "send_webhook": "Envoyer un webhook"
+    "send_webhook": "Envoyer un webhook",
+    "forward_email": "Transférer l’e-mail à"
   },
   "unsaved": {
     "title": "Quitter sans enregistrer ?",

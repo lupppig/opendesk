@@ -395,6 +395,11 @@
     "chooseLine": "选择线路",
     "chooseWebhook": "选择 Webhook",
     "sendWebhookHint": "每次运行将此工单发送到该 Webhook 一次，无论它订阅了哪些事件。",
+    "forwardTo": "收件人",
+    "forwardFiles": "附带其文件",
+    "forwardNote": "邮件上方的备注",
+    "forwardNotePlaceholder": "转发邮件上方的备注（可选）",
+    "forwardHint": "从工单的地址在侧边会话中转发客户的邮件。回复会回到该会话，客户看不到任何内容。邮件及其文件会发送到工作区以外的这些地址。",
     "webhookOff": "已关闭",
     "webhookUnverified": "未验证",
     "manageWebhooks": "管理 Webhook",
@@ -464,7 +469,8 @@
     "merge_into_open_ticket": "合并到联系人的待处理工单",
     "set_field": "设置字段",
     "set_reply_address": "设置回复地址",
-    "send_webhook": "发送 Webhook"
+    "send_webhook": "发送 Webhook",
+    "forward_email": "将邮件转发至"
   },
   "unsaved": {
     "title": "不保存就离开？",

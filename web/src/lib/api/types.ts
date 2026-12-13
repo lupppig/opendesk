@@ -914,12 +914,15 @@ export type ActionType =
   /** value: a procedure id; Ollie runs it on the ticket (contracts/ai.md "Automations"). Not on ticket_updated. */
   | "run_procedure"
   /** value: a webhook id; one automation.webhook delivery to that webhook alone (contracts/events.md "Automation webhooks"). */
-  | "send_webhook";
+  | "send_webhook"
+  /** to: 1..20 addresses, none the workspace's own; value: an optional note above the email; include_attachments (default true). */
+  | "forward_email";
 /**
+ * forward_email: `to` is who the customer's email goes to in a side conversation, `include_attachments` whether its files go along.
  * set_field: `field` is the ticket field key, `value` its string form ("12.5", "true", "2026-10-11", "a,b"; "" clears).
  * merge_into_open_ticket: `same_subject` merges only into a ticket with the same subject (contracts/api.md).
  */
-export type Action = { type: ActionType; value: string; field?: string; same_subject?: boolean };
+export type Action = { type: ActionType; value: string; field?: string; same_subject?: boolean; to?: string[]; include_attachments?: boolean };
 export type Automation = {
   id: string;
   name: string;
