@@ -55,7 +55,7 @@ func TestPortalInvite(t *testing.T) {
 		t.Fatalf("invited: %+v", a)
 	}
 	subject, token := invitedToken(t, e, email)
-	if subject != "You're invited to the customer portal of Customer help" || token == "" {
+	if subject != "Vous êtes invité sur le portail client de Customer help" || token == "" {
 		t.Fatalf("email %q", subject)
 	}
 	var stored []byte

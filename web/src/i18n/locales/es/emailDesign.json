@@ -1,12 +1,13 @@
 {
   "title": "Diseño del correo",
-  "description": "Cómo se ve cada correo a los clientes: respuestas, respuestas automáticas y la encuesta de satisfacción. Cada marca tiene su propio diseño.",
+  "description": "Cómo se ve cada correo a los clientes: respuestas, respuestas automáticas, la encuesta de satisfacción y los correos del portal de clientes. Cada marca tiene su propio diseño.",
   "brand": "Marca",
   "docs": "Guía de plantillas",
   "tabs": {
     "layout": "Estructura",
     "csat": "Correo de satisfacción",
-    "variables": "Variables"
+    "variables": "Variables",
+    "portal": "Correos del portal"
   },
   "readOnly": "Solo los administradores pueden cambiar el diseño del correo.",
   "default": "Predeterminado",
@@ -60,7 +61,14 @@
     "subject": "Asunto",
     "subjectHint": "Se añade el número de ticket cuando falta, para que las respuestas queden en el mismo hilo.",
     "body": "Correo",
-    "bodyHint": "Debe incluir {{survey}}, donde van los cinco botones de valoración."
+    "bodyHint": "Debe incluir {{survey}}, donde van los botones de valoración.",
+    "rating": "Botones de valoración",
+    "ratingHint": "Cada botón registra una puntuación de 1 a 5 con un clic. Las caras muestran las palabras de la puntuación debajo, en el idioma del cliente.",
+    "ratings": {
+      "numbers": "Números",
+      "emoji": "Cinco caras",
+      "emoji_3": "Tres caras"
+    }
   },
   "variables": {
     "title": "Variables",
@@ -81,5 +89,23 @@
     "title": "El diseño del correo no cargó",
     "description": "Algo salió mal al cargar los correos de esta marca. Inténtalo de nuevo en un momento.",
     "retry": "Reintentar"
+  },
+  "portal": {
+    "description": "Lo que el portal de clientes envía a los clientes. Usan el diseño de esta marca y se escriben en el idioma de la marca, si no en el idioma de clientes del espacio de trabajo, o en el idioma de la página desde la que el cliente lo pidió.",
+    "editLayout": "Editar el diseño",
+    "email": "Correo",
+    "kinds": {
+      "portal_invite": "Invitación",
+      "portal_reset": "Enlace de contraseña",
+      "portal_password_changed": "Contraseña cambiada"
+    },
+    "hints": {
+      "portal_invite": "Se envía cuando un miembro invita a un cliente. El enlace funciona durante 7 días y una sola vez.",
+      "portal_reset": "Se envía cuando un cliente pide un enlace de contraseña en el portal. El enlace funciona durante una hora.",
+      "portal_password_changed": "Se envía después de elegir una contraseña. Se cierran todas las sesiones."
+    },
+    "language": "Idioma de la vista previa",
+    "languageHint": "Los clientes reciben estos correos en su propio idioma.",
+    "languageDefault": "El idioma de la marca"
   }
 }

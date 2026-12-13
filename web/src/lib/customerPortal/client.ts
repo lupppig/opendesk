@@ -99,8 +99,9 @@ export const customerPortal = {
     if (!result.change_password) acceptToken(slug, result.access_token);
     return result;
   },
-  forgot: (slug: string, email: string, turnstile_token?: string) => request<void>(`${publicPath(slug)}/auth/forgot`, { email, turnstile_token }),
-  reset: (slug: string, token: string, password: string, turnstile_token?: string) => request<void>(`${publicPath(slug)}/auth/reset`, { token, password, turnstile_token }),
+  /** locale is the page's language: the email is written in it. */
+  forgot: (slug: string, email: string, turnstile_token?: string, locale?: string) => request<void>(`${publicPath(slug)}/auth/forgot`, { email, turnstile_token, locale }),
+  reset: (slug: string, token: string, password: string, turnstile_token?: string, locale?: string) => request<void>(`${publicPath(slug)}/auth/reset`, { token, password, turnstile_token, locale }),
   logout: async (slug: string) => {
     try { await authed<void>(slug, "/v1/customer/portal/auth/logout", {}); }
     catch (error) { if (!(error instanceof ApiError) || error.status !== 401) throw error; }

@@ -163,6 +163,29 @@
       "upload_failed": "{{name}} konnte nicht hochgeladen werden.",
       "uploading": "Wird hochgeladen…"
     },
-    "attachments": "Anhänge"
+    "attachments": "Anhänge",
+    "mail": {
+      "invite_subject": "Einladung zum Kundenportal von {{brand}}",
+      "invite_preheader": "Wählen Sie ein Passwort, um Ihre Anfragen online zu verfolgen.",
+      "invite_title": "Verfolgen Sie Ihre Anfragen online",
+      "invite_intro": "Das Team von {{brand}} hat Sie in sein Kundenportal eingeladen. Dort sehen Sie Ihre Supportanfragen, verfolgen ihren Stand und antworten darauf.",
+      "invite_button": "Passwort wählen",
+      "invite_expiry": "Der Link funktioniert {{days}} Tage lang und nur einmal. Danach fordern Sie auf der Anmeldeseite des Portals einen neuen Link an.",
+      "invite_reason": "Sie erhalten diese E-Mail, weil das Supportteam von {{brand}} diese Adresse eingeladen hat. Wenn Sie kein Konto möchten, ignorieren Sie sie und nichts ändert sich.",
+      "reset_subject": "Wählen Sie Ihr Passwort für {{brand}}",
+      "reset_preheader": "Mit diesem Link legen Sie das Passwort für Ihr Kundenportal fest oder setzen es zurück.",
+      "reset_title": "Wählen Sie Ihr Passwort",
+      "reset_intro": "Jemand hat angefragt, Ihr Passwort für das Kundenportal von {{brand}} festzulegen oder zurückzusetzen.",
+      "reset_button": "Passwort wählen",
+      "reset_expiry": "Der Link funktioniert eine Stunde lang und nur einmal. Wenn Sie ein Passwort wählen, werden Sie auf Ihren anderen Geräten abgemeldet.",
+      "reset_reason": "Sie erhalten diese E-Mail, weil für diese Adresse ein Passwortlink angefordert wurde. Wenn Sie das nicht waren, ignorieren Sie sie und nichts ändert sich.",
+      "changed_subject": "Ihr Passwort für das Kundenportal wurde geändert",
+      "changed_preheader": "Alle Sitzungen wurden abgemeldet. Wenn Sie das nicht waren, fordern Sie jetzt einen neuen Passwortlink an.",
+      "changed_title": "Ihr Passwort wurde geändert",
+      "changed_intro": "Ihr Passwort für das Kundenportal von {{brand}} wurde geändert. Alle Sitzungen wurden abgemeldet.",
+      "changed_warning": "Wenn Sie das nicht waren, fordern Sie jetzt einen neuen Passwortlink an und wenden Sie sich an das Supportteam.",
+      "changed_button": "Kundenportal öffnen",
+      "changed_reason": "Sie erhalten diese E-Mail, wenn sich Ihr Passwort für das Kundenportal ändert."
+    }
   }
 }

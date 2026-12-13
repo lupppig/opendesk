@@ -161,6 +161,29 @@
       "upload_failed": "无法上传 {{name}}。",
       "uploading": "正在上传…"
     },
-    "attachments": "附件"
+    "attachments": "附件",
+    "mail": {
+      "invite_subject": "邀请你使用 {{brand}} 的客户门户",
+      "invite_preheader": "设置密码，在线跟进你的请求。",
+      "invite_title": "在线跟进你的请求",
+      "invite_intro": "{{brand}} 团队邀请你使用其客户门户，你可以在那里查看支持请求、跟进进度并回复。",
+      "invite_button": "设置密码",
+      "invite_expiry": "链接在 {{days}} 天内有效，且只能使用一次。之后请在门户的登录页面申请新链接。",
+      "invite_reason": "你收到这封邮件，是因为 {{brand}} 的支持团队邀请了这个地址。如果你不需要账户，请忽略此邮件，一切不会改变。",
+      "reset_subject": "设置你在 {{brand}} 的密码",
+      "reset_preheader": "使用此链接设置或重置你的客户门户密码。",
+      "reset_title": "设置密码",
+      "reset_intro": "有人请求设置或重置你在 {{brand}} 客户门户的密码。",
+      "reset_button": "设置密码",
+      "reset_expiry": "链接在一小时内有效，且只能使用一次。设置密码后，你的其他设备将退出登录。",
+      "reset_reason": "你收到这封邮件，是因为有人为这个地址申请了密码链接。如果不是你，请忽略此邮件，一切不会改变。",
+      "changed_subject": "你的客户门户密码已更改",
+      "changed_preheader": "所有会话均已退出。如果不是你，请立即申请新的密码链接。",
+      "changed_title": "你的密码已更改",
+      "changed_intro": "你在 {{brand}} 客户门户的密码已更改。所有会话均已退出。",
+      "changed_warning": "如果不是你，请立即申请新的密码链接并联系支持团队。",
+      "changed_button": "打开客户门户",
+      "changed_reason": "每当你的客户门户密码更改时，你都会收到这封邮件。"
+    }
   }
 }

@@ -18,6 +18,20 @@ Reset links contain a random, single-use token stored only as a hash. The token 
 
 Customer access JWTs use purpose `customer_access`, last 15 minutes, and are accepted only by customer portal routes. Refresh credentials are random opaque values stored hashed and rotated on use. A browser receives them only in an HttpOnly, host-only, SameSite=Lax cookie, secure on HTTPS. Refresh requires the current help-center slug as a context check; the cookie's live session remains the source of identity. Logout revokes the current session. Customer cookies and in-memory access tokens are separate from the agent app's credentials.
 
+## Emails
+
+The portal emails customers three things: the invitation, the password link a customer asks for, and the
+notice that their password changed (with a link to the portal and a warning to ask for a new link if it was not
+them). Each goes out through the platform mailer, as before, in its brand's email design (contracts/templates.md
+"Email design": layout, accent, logo and footer; the default layout for a brand without one), with a hidden
+preview line and a plain-text part. The words are fixed and come from the customer-facing catalogs
+(`portal.mail.*` in `web/src/i18n/locales/<lng>/public.json`), in the customer's language: the language of the
+portal page the request came from (forgot and reset take an optional `locale`, BCP 47), else the brand's, else
+the workspace's customer language, else English. The brand reads as its help center title. A link carries its
+token in the URL fragment only, as the portal reads it (`/portal/<brand-slug>/reset#token=…`); the notice's link
+carries none. Settings preview each email per brand (`POST /v1/templates/preview`, `kind: "portal_invite" |
+"portal_reset" | "portal_password_changed"`) and send a test to the member's own address.
+
 ## Invitations
 
 A team member (agent role, or an API key with `contacts:write`) invites a contact to a brand's portal:

@@ -163,6 +163,29 @@
       "upload_failed": "{{name}} kon niet worden geüpload.",
       "uploading": "Uploaden…"
     },
-    "attachments": "Bijlagen"
+    "attachments": "Bijlagen",
+    "mail": {
+      "invite_subject": "Je bent uitgenodigd voor het klantenportaal van {{brand}}",
+      "invite_preheader": "Kies een wachtwoord om je aanvragen online te volgen.",
+      "invite_title": "Volg je aanvragen online",
+      "invite_intro": "Het team van {{brand}} heeft je uitgenodigd voor zijn klantenportaal, waar je je supportaanvragen ziet, de voortgang volgt en erop reageert.",
+      "invite_button": "Kies je wachtwoord",
+      "invite_expiry": "De link werkt {{days}} dagen en maar één keer. Vraag daarna een nieuwe link aan op de inlogpagina van het portaal.",
+      "invite_reason": "Je krijgt deze e-mail omdat het supportteam van {{brand}} dit adres heeft uitgenodigd. Wil je geen account, negeer hem dan en er verandert niets.",
+      "reset_subject": "Kies je wachtwoord voor {{brand}}",
+      "reset_preheader": "Gebruik deze link om het wachtwoord van je klantenportaal in te stellen of opnieuw in te stellen.",
+      "reset_title": "Kies je wachtwoord",
+      "reset_intro": "Iemand heeft gevraagd je wachtwoord voor het klantenportaal van {{brand}} in te stellen of opnieuw in te stellen.",
+      "reset_button": "Wachtwoord kiezen",
+      "reset_expiry": "De link werkt een uur en maar één keer. Als je een wachtwoord kiest, word je op je andere apparaten uitgelogd.",
+      "reset_reason": "Je krijgt deze e-mail omdat voor dit adres een wachtwoordlink is aangevraagd. Was jij het niet, negeer hem dan en er verandert niets.",
+      "changed_subject": "Het wachtwoord van je klantenportaal is gewijzigd",
+      "changed_preheader": "Alle sessies zijn uitgelogd. Was jij het niet, vraag dan nu een nieuwe wachtwoordlink aan.",
+      "changed_title": "Je wachtwoord is gewijzigd",
+      "changed_intro": "Je wachtwoord voor het klantenportaal van {{brand}} is gewijzigd. Alle sessies zijn uitgelogd.",
+      "changed_warning": "Was jij het niet, vraag dan nu een nieuwe wachtwoordlink aan en neem contact op met het supportteam.",
+      "changed_button": "Klantenportaal openen",
+      "changed_reason": "Je krijgt deze e-mail telkens als het wachtwoord van je klantenportaal verandert."
+    }
   }
 }

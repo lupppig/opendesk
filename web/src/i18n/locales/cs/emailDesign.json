@@ -1,12 +1,13 @@
 {
   "title": "Vzhled e-mailů",
-  "description": "Vzhled všech e-mailů zákazníkům: odpovědí, automatických odpovědí i dotazníku spokojenosti. Každá značka má vlastní vzhled.",
+  "description": "Vzhled všech e-mailů zákazníkům: odpovědí, automatických odpovědí, dotazníku spokojenosti i e-mailů zákaznického portálu. Každá značka má vlastní vzhled.",
   "brand": "Značka",
   "docs": "Průvodce šablonami",
   "tabs": {
     "layout": "Rozvržení",
     "csat": "E-mail s dotazníkem spokojenosti",
-    "variables": "Proměnné"
+    "variables": "Proměnné",
+    "portal": "E-maily portálu"
   },
   "readOnly": "Vzhled e-mailů mohou měnit pouze administrátoři.",
   "default": "Výchozí",
@@ -60,7 +61,14 @@
     "subject": "Předmět",
     "subjectHint": "Pokud chybí číslo tiketu, doplní se, aby odpovědi zůstaly ve vlákně.",
     "body": "E-mail",
-    "bodyHint": "Musí obsahovat {{survey}}, kam se vloží pět tlačítek hodnocení."
+    "bodyHint": "Musí obsahovat {{survey}}, kam patří tlačítka hodnocení.",
+    "rating": "Tlačítka hodnocení",
+    "ratingHint": "Každé tlačítko jedním kliknutím zaznamená hodnocení od 1 do 5. Obličeje pod sebou ukazují slova hodnocení v jazyce zákazníka.",
+    "ratings": {
+      "numbers": "Čísla",
+      "emoji": "Pět obličejů",
+      "emoji_3": "Tři obličeje"
+    }
   },
   "variables": {
     "title": "Proměnné",
@@ -81,5 +89,23 @@
     "title": "Vzhled e-mailů se nepodařilo načíst",
     "description": "Při načítání e-mailů této značky se něco nepovedlo. Zkuste to za chvíli znovu.",
     "retry": "Zkusit znovu"
+  },
+  "portal": {
+    "description": "Co zákaznický portál posílá zákazníkům. E-maily používají rozvržení této značky a jsou psané v jazyce značky, jinak v zákaznickém jazyce pracovního prostoru, nebo v jazyce stránky, ze které o ně zákazník požádal.",
+    "editLayout": "Upravit rozvržení",
+    "email": "E-mail",
+    "kinds": {
+      "portal_invite": "Pozvánka",
+      "portal_reset": "Odkaz na heslo",
+      "portal_password_changed": "Heslo změněno"
+    },
+    "hints": {
+      "portal_invite": "Posílá se, když člen pozve zákazníka. Odkaz funguje 7 dní a jen jednou.",
+      "portal_reset": "Posílá se, když zákazník na portálu požádá o odkaz na heslo. Odkaz funguje hodinu.",
+      "portal_password_changed": "Posílá se po zvolení hesla. Všechny relace se odhlásí."
+    },
+    "language": "Jazyk náhledu",
+    "languageHint": "Zákazníci dostávají tyto e-maily ve vlastním jazyce.",
+    "languageDefault": "Jazyk značky"
   }
 }

@@ -22,10 +22,10 @@ import (
 	"github.com/useopendesk/opendesk/internal/deps"
 	"github.com/useopendesk/opendesk/internal/emails"
 	"github.com/useopendesk/opendesk/internal/helpdesk/kb"
+	"github.com/useopendesk/opendesk/internal/helpdesk/portalmail"
 	"github.com/useopendesk/opendesk/internal/httpx"
 	"github.com/useopendesk/opendesk/internal/ids"
 	"github.com/useopendesk/opendesk/internal/jobs"
-	"github.com/useopendesk/opendesk/internal/mailer"
 )
 
 const resetTTL = time.Hour
@@ -147,6 +147,7 @@ func (s *service) registerAuth(api huma.API) {
 		Body struct {
 			Email          string `json:"email" maxLength:"320"`
 			TurnstileToken string `json:"turnstile_token,omitempty" maxLength:"4096"`
+			Locale         string `json:"locale,omitempty" maxLength:"35" doc:"The page's language (BCP 47): the email is written in it"`
 		}
 	}) (*struct{}, error) {
 		if err := s.limit(ctx, "forgot:ip:"+info(ctx).IP, 10, time.Hour); err != nil {
@@ -163,7 +164,7 @@ func (s *service) registerAuth(api huma.API) {
 		if email == "" || !s.passwordAllowed(ctx, hc) || s.limit(ctx, "forgot:email:"+hc.WorkspaceID.String()+":"+email, 3, time.Hour) != nil {
 			return nil, nil
 		}
-		_, err = s.d.Jobs.Insert(ctx, jobs.CustomerPortalForgotArgs{WorkspaceID: hc.WorkspaceID, Slug: hc.Slug, Email: email}, &river.InsertOpts{Queue: jobs.QueueEmail, MaxAttempts: 5})
+		_, err = s.d.Jobs.Insert(ctx, jobs.CustomerPortalForgotArgs{WorkspaceID: hc.WorkspaceID, Slug: hc.Slug, Email: email, Locale: in.Body.Locale}, &river.InsertOpts{Queue: jobs.QueueEmail, MaxAttempts: 5})
 		return nil, httpx.Wrap(err)
 	})
 	reset := s.operation("customer-portal-reset", "POST", prefix+"reset", "Choose a customer portal password", true)
@@ -174,9 +175,10 @@ func (s *service) registerAuth(api huma.API) {
 			Token          string `json:"token" maxLength:"200"`
 			Password       string `json:"password" maxLength:"1024"`
 			TurnstileToken string `json:"turnstile_token,omitempty" maxLength:"4096"`
+			Locale         string `json:"locale,omitempty" maxLength:"35" doc:"The page's language (BCP 47): the notice that the password changed is written in it"`
 		}
 	}) (*struct{}, error) {
-		return nil, httpx.Wrap(s.reset(ctx, in.Slug, in.Body.Token, in.Body.Password, in.Body.TurnstileToken))
+		return nil, httpx.Wrap(s.reset(ctx, in.Slug, in.Body.Token, in.Body.Password, in.Body.TurnstileToken, in.Body.Locale))
 	})
 	huma.Register(api, s.operation("customer-portal-refresh", "POST", "/v1/customer/portal/auth/refresh", "Refresh a customer session", true),
 		func(ctx context.Context, in *struct {
@@ -361,7 +363,7 @@ func (s *service) refresh(ctx context.Context, slug string) (*authOut, error) {
 	return out, err
 }
 
-func (s *service) reset(ctx context.Context, slug, token, password, challenge string) error {
+func (s *service) reset(ctx context.Context, slug, token, password, challenge, locale string) error {
 	if err := s.limit(ctx, "reset:ip:"+info(ctx).IP, 20, time.Hour); err != nil {
 		return err
 	}
@@ -421,11 +423,18 @@ func (s *service) reset(ctx context.Context, slug, token, password, challenge st
 			return err
 		}
 		link := emails.SiteFrom(s.d.Cfg).App("/portal/" + url.PathEscape(hc.Slug))
-		return enqueueMail(ctx, s.d, tx, email, emails.CustomerPortalPasswordChanged(emails.SiteFrom(s.d.Cfg), hc.Title, link))
+		return enqueueMail(ctx, s.d, tx, hc, email, portalmail.Input{Kind: portalmail.PasswordChanged, Locale: locale, Link: link})
 	})
 }
 
-func enqueueMail(ctx context.Context, d *deps.Deps, tx pgx.Tx, to string, m mailer.Mail) error {
-	_, err := d.Jobs.InsertTx(ctx, tx, jobs.SystemEmailArgs{To: to, Subject: m.Subject, HTML: m.HTML, Text: m.Text, Headers: m.Headers}, &river.InsertOpts{Queue: jobs.QueueEmail, MaxAttempts: 8})
+// enqueueMail queues a portal email to a customer in tx, written in the brand's design and
+// the customer's language (contracts/customer-portal.md "Emails"), through the platform mailer.
+func enqueueMail(ctx context.Context, d *deps.Deps, tx pgx.Tx, hc kb.HelpCenter, to string, in portalmail.Input) error {
+	in.Brand = hc.Title
+	m, err := portalmail.Load(ctx, tx, d.Cfg, hc.WorkspaceID, hc.BrandID, in)
+	if err != nil {
+		return err
+	}
+	_, err = d.Jobs.InsertTx(ctx, tx, jobs.SystemEmailArgs{To: to, Subject: m.Subject, HTML: m.HTML, Text: m.Text}, &river.InsertOpts{Queue: jobs.QueueEmail, MaxAttempts: 8})
 	return err
 }

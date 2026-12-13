@@ -16,6 +16,7 @@ import (
 	"github.com/useopendesk/opendesk/internal/db"
 	"github.com/useopendesk/opendesk/internal/emails"
 	"github.com/useopendesk/opendesk/internal/helpdesk/kb"
+	"github.com/useopendesk/opendesk/internal/helpdesk/portalmail"
 	"github.com/useopendesk/opendesk/internal/httpx"
 	"github.com/useopendesk/opendesk/internal/ids"
 )
@@ -26,7 +27,7 @@ import (
 
 const (
 	// inviteDays is how long an invitation's link works.
-	inviteDays = 7
+	inviteDays = portalmail.InviteDays
 	// linksPerContactHour bounds password links per contact, requested or invited.
 	linksPerContactHour = 5
 	// invitesPerMemberHour bounds the invitations one member (or API key) sends.
@@ -334,9 +335,8 @@ func (s *service) invite(ctx context.Context, tx pgx.Tx, p *auth.Principal, bran
 		ids.New(), p.WorkspaceID, cid, *email, crypto.HashToken(token), time.Now().Add(inviteDays*24*time.Hour)); err != nil {
 		return "", err
 	}
-	site := emails.SiteFrom(s.d.Cfg)
-	link := site.App("/portal/"+url.PathEscape(brand.Slug)+"/reset") + "#token=" + url.QueryEscape(token)
-	if err := enqueueMail(ctx, s.d, tx, *email, emails.CustomerPortalInvite(site, hc.Title, link, inviteDays)); err != nil {
+	link := emails.SiteFrom(s.d.Cfg).App("/portal/"+url.PathEscape(brand.Slug)+"/reset") + "#token=" + url.QueryEscape(token)
+	if err := enqueueMail(ctx, s.d, tx, hc, *email, portalmail.Input{Kind: portalmail.Invite, Link: link, Days: inviteDays}); err != nil {
 		return "", err
 	}
 	// Who invited whom, from which brand; never the link.

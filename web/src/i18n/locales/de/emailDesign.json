@@ -1,12 +1,13 @@
 {
   "title": "E-Mail-Design",
-  "description": "So sieht jede E-Mail an Kunden aus: Antworten, automatische Antworten und die Zufriedenheitsumfrage. Jede Marke hat ihr eigenes Design.",
+  "description": "So sieht jede E-Mail an Kunden aus: Antworten, automatische Antworten, die Zufriedenheitsumfrage und die E-Mails des Kundenportals. Jede Marke hat ihr eigenes Design.",
   "brand": "Marke",
   "docs": "Vorlagen-Anleitung",
   "tabs": {
     "layout": "Layout",
     "csat": "Zufriedenheits-E-Mail",
-    "variables": "Variablen"
+    "variables": "Variablen",
+    "portal": "Portal-E-Mails"
   },
   "readOnly": "Nur Admins können das E-Mail-Design ändern.",
   "default": "Standard",
@@ -60,7 +61,14 @@
     "subject": "Betreff",
     "subjectHint": "Die Ticketnummer wird ergänzt, wenn sie fehlt, damit Antworten im Verlauf landen.",
     "body": "E-Mail",
-    "bodyHint": "Muss {{survey}} enthalten, dort stehen die fünf Bewertungsbuttons."
+    "bodyHint": "Muss {{survey}} enthalten, dort stehen die Bewertungsknöpfe.",
+    "rating": "Bewertungsknöpfe",
+    "ratingHint": "Jeder Knopf speichert mit einem Klick eine Bewertung von 1 bis 5. Gesichter zeigen die Worte der Bewertung darunter, in der Sprache des Kunden.",
+    "ratings": {
+      "numbers": "Zahlen",
+      "emoji": "Fünf Gesichter",
+      "emoji_3": "Drei Gesichter"
+    }
   },
   "variables": {
     "title": "Variablen",
@@ -81,5 +89,23 @@
     "title": "E-Mail-Design wurde nicht geladen",
     "description": "Beim Laden der E-Mails dieser Marke ist etwas schiefgelaufen. Versuch es gleich noch einmal.",
     "retry": "Erneut versuchen"
+  },
+  "portal": {
+    "description": "Was das Kundenportal an Kunden sendet. Die E-Mails nutzen das Layout dieser Marke und sind in der Sprache der Marke geschrieben, sonst in der Kundensprache des Workspace oder in der Sprache der Seite, von der ein Kunde sie angefordert hat.",
+    "editLayout": "Layout bearbeiten",
+    "email": "E-Mail",
+    "kinds": {
+      "portal_invite": "Einladung",
+      "portal_reset": "Passwortlink",
+      "portal_password_changed": "Passwort geändert"
+    },
+    "hints": {
+      "portal_invite": "Wird gesendet, wenn ein Mitglied einen Kunden einlädt. Der Link funktioniert 7 Tage lang und nur einmal.",
+      "portal_reset": "Wird gesendet, wenn ein Kunde im Portal einen Passwortlink anfordert. Der Link funktioniert eine Stunde lang.",
+      "portal_password_changed": "Wird gesendet, nachdem ein Passwort gewählt wurde. Alle Sitzungen werden abgemeldet."
+    },
+    "language": "Sprache der Vorschau",
+    "languageHint": "Kunden erhalten diese E-Mails in ihrer eigenen Sprache.",
+    "languageDefault": "Die Sprache der Marke"
   }
 }

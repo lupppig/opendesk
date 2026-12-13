@@ -401,7 +401,7 @@ export const api = {
   },
   emailTemplates: {
     get: (brandId: string) => http.get<T.EmailTemplates>(`/v1/email-templates/${brandId}`),
-    save: (brandId: string, kind: "layout" | "csat", b: { subject?: string; body_html?: string; options?: T.EmailLayoutOptions }) =>
+    save: (brandId: string, kind: "layout" | "csat", b: { subject?: string; body_html?: string; options?: T.EmailLayoutOptions; rating?: T.CsatRating }) =>
       http.put<T.EmailTemplate>(`/v1/email-templates/${brandId}/${kind}`, b),
     reset: (brandId: string, kind: "layout" | "csat") => http.del(`/v1/email-templates/${brandId}/${kind}`),
   },

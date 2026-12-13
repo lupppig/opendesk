@@ -163,6 +163,29 @@
       "upload_failed": "{{name}} yüklənə bilmədi.",
       "uploading": "Yüklənir…"
     },
-    "attachments": "Əlavələr"
+    "attachments": "Əlavələr",
+    "mail": {
+      "invite_subject": "{{brand}} müştəri portalına dəvət olundunuz",
+      "invite_preheader": "Sorğularınızı onlayn izləmək üçün şifrə seçin.",
+      "invite_title": "Sorğularınızı onlayn izləyin",
+      "invite_intro": "{{brand}} komandası sizi müştəri portalına dəvət etdi. Orada dəstək sorğularınızı görə, onların gedişatını izləyə və cavab verə bilərsiniz.",
+      "invite_button": "Şifrənizi seçin",
+      "invite_expiry": "Keçid {{days}} gün ərzində və yalnız bir dəfə işləyir. Sonra portalın giriş səhifəsində yeni keçid istəyin.",
+      "invite_reason": "Bu e-poçtu {{brand}} dəstək komandası bu ünvanı dəvət etdiyi üçün alırsınız. Hesab istəmirsinizsə, nəzərə almayın, heç nə dəyişməyəcək.",
+      "reset_subject": "{{brand}} üçün şifrənizi seçin",
+      "reset_preheader": "Müştəri portalı şifrənizi təyin etmək və ya sıfırlamaq üçün bu keçiddən istifadə edin.",
+      "reset_title": "Şifrənizi seçin",
+      "reset_intro": "Kimsə {{brand}} müştəri portalı şifrənizi təyin etməyi və ya sıfırlamağı istədi.",
+      "reset_button": "Şifrə seçin",
+      "reset_expiry": "Keçid bir saat ərzində və yalnız bir dəfə işləyir. Şifrə seçmək digər cihazlarınızda sessiyanı bağlayır.",
+      "reset_reason": "Bu e-poçtu bu ünvan üçün şifrə keçidi istənildiyi üçün alırsınız. Siz deyilsinizsə, nəzərə almayın, heç nə dəyişməyəcək.",
+      "changed_subject": "Müştəri portalı şifrəniz dəyişdirildi",
+      "changed_preheader": "Bütün sessiyalar bağlandı. Siz deyilsinizsə, indi yeni şifrə keçidi istəyin.",
+      "changed_title": "Şifrəniz dəyişdirildi",
+      "changed_intro": "{{brand}} müştəri portalı şifrəniz dəyişdirildi. Bütün sessiyalar bağlandı.",
+      "changed_warning": "Siz deyilsinizsə, indi yeni şifrə keçidi istəyin və dəstək komandası ilə əlaqə saxlayın.",
+      "changed_button": "Müştəri portalını açın",
+      "changed_reason": "Müştəri portalı şifrəniz hər dəfə dəyişəndə bu e-poçtu alırsınız."
+    }
   }
 }

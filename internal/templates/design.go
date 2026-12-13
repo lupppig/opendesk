@@ -59,6 +59,41 @@ type Design struct {
 	CustomHTML  string
 	CSATSubject string
 	CSATHTML    string
+	CSATRating  string // RatingNumbers, RatingEmoji or RatingEmoji3
+}
+
+// How the score buttons of a satisfaction email look (contracts/templates.md "Email design").
+const (
+	RatingNumbers = "numbers" // 1 to 5
+	RatingEmoji   = "emoji"   // five faces, scores 1 to 5
+	RatingEmoji3  = "emoji_3" // three faces, scores 1, 3 and 5
+)
+
+// ValidRating reports whether r is a rating style.
+func ValidRating(r string) bool { return r == RatingNumbers || r == RatingEmoji || r == RatingEmoji3 }
+
+// csatOptions are the CSAT email's stored options.
+type csatOptions struct {
+	Rating string `json:"rating"`
+}
+
+// csatRating reads the rating style from a CSAT row's options.
+func csatRating(opts []byte) string {
+	var o csatOptions
+	_ = json.Unmarshal(opts, &o)
+	if !ValidRating(o.Rating) {
+		return RatingNumbers
+	}
+	return o.Rating
+}
+
+// CSATOptions are the stored options of a CSAT email with rating style r.
+func CSATOptions(r string) []byte {
+	if !ValidRating(r) {
+		r = RatingNumbers
+	}
+	b, _ := json.Marshal(csatOptions{Rating: r})
+	return b
 }
 
 // DefaultCSATSubject and DefaultCSATHTML are the satisfaction email of a brand that has
@@ -80,7 +115,7 @@ const (
 
 // DefaultDesign is the design of a brand without saved templates.
 func DefaultDesign() Design {
-	return Design{Layout: DefaultLayout(), CSATSubject: DefaultCSATSubject, CSATHTML: DefaultCSATHTML}
+	return Design{Layout: DefaultLayout(), CSATSubject: DefaultCSATSubject, CSATHTML: DefaultCSATHTML, CSATRating: RatingNumbers}
 }
 
 // LoadDesign reads a brand's saved templates over the defaults.
@@ -109,6 +144,7 @@ func LoadDesign(ctx context.Context, q db.Querier, wid, brandID uuid.UUID) (Desi
 			if strings.TrimSpace(body) != "" {
 				d.CSATHTML = body
 			}
+			d.CSATRating = csatRating(opts)
 		}
 	}
 	return d, rows.Err()
@@ -121,14 +157,15 @@ type EmailTemplate struct {
 	Subject   string        `json:"subject"`
 	BodyHTML  string        `json:"body_html"`
 	Options   LayoutOptions `json:"options"`
+	Rating    string        `json:"rating" enum:"numbers,emoji,emoji_3" doc:"csat only: the score buttons as the numbers 1 to 5, five faces or three faces (scores 1, 3 and 5)"`
 	IsDefault bool          `json:"is_default"`
 	UpdatedAt *time.Time    `json:"updated_at"`
 }
 
 // LoadTemplates returns a brand's layout and CSAT templates, the defaults filled in.
 func LoadTemplates(ctx context.Context, q db.Querier, wid, brandID uuid.UUID) (layout, csat EmailTemplate, err error) {
-	layout = EmailTemplate{BrandID: brandID, Kind: KindLayout, BodyHTML: DefaultCustomLayout, Options: DefaultLayout(), IsDefault: true}
-	csat = EmailTemplate{BrandID: brandID, Kind: KindCSAT, Subject: DefaultCSATSubject, BodyHTML: DefaultCSATHTML, Options: DefaultLayout(), IsDefault: true}
+	layout = EmailTemplate{BrandID: brandID, Kind: KindLayout, BodyHTML: DefaultCustomLayout, Options: DefaultLayout(), Rating: RatingNumbers, IsDefault: true}
+	csat = EmailTemplate{BrandID: brandID, Kind: KindCSAT, Subject: DefaultCSATSubject, BodyHTML: DefaultCSATHTML, Options: DefaultLayout(), Rating: RatingNumbers, IsDefault: true}
 	rows, err := q.Query(ctx, `SELECT kind, subject, body_html, options, updated_at FROM email_templates WHERE workspace_id = $1 AND brand_id = $2`, wid, brandID)
 	if err != nil {
 		return layout, csat, err
@@ -141,6 +178,10 @@ func LoadTemplates(ctx context.Context, q db.Querier, wid, brandID uuid.UUID) (l
 		t.Options = DefaultLayout()
 		_ = json.Unmarshal(opts, &t.Options)
 		t.Options = t.Options.normalized()
+		t.Rating = RatingNumbers
+		if t.Kind == KindCSAT {
+			t.Rating = csatRating(opts)
+		}
 		t.UpdatedAt = &at
 		return t, err
 	})

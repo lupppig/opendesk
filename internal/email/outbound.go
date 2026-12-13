@@ -20,6 +20,7 @@ import (
 	"github.com/useopendesk/opendesk/internal/displayname"
 	"github.com/useopendesk/opendesk/internal/domain"
 	"github.com/useopendesk/opendesk/internal/events"
+	"github.com/useopendesk/opendesk/internal/helpdesk/helpsite"
 	"github.com/useopendesk/opendesk/internal/ids"
 	"github.com/useopendesk/opendesk/internal/jobs"
 	"github.com/useopendesk/opendesk/internal/mailer"
@@ -978,7 +979,7 @@ func (s *service) sendTicketEmail(ctx context.Context, a jobs.SendTicketEmailArg
 			if accent == "" {
 				accent = tc.BrandColor
 			}
-			buttons, links := templates.SurveyButtons(a.SurveyURL, accent)
+			buttons, links := templates.SurveyButtons(a.SurveyURL, accent, templates.Survey{Rating: design.CSATRating, Labels: helpsite.ScoreLabels(tc.Locale)})
 			tc.Values.HTML["survey"] = "<p>" + strings.ReplaceAll(html.EscapeString(strings.TrimSpace(links)), "\n", "<br>") + "</p>"
 			text = templates.TextOf(tc.Fill(body))
 			tc.Values.HTML["survey"] = buttons

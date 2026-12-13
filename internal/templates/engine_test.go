@@ -1,6 +1,7 @@
 package templates
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -317,13 +318,51 @@ func TestCheckHistoryHeader(t *testing.T) {
 }
 
 func TestSurveyButtons(t *testing.T) {
-	h, txt := SurveyButtons("https://app.test/csat/tok?score=", "#2563EB")
+	h, txt := SurveyButtons("https://app.test/csat/tok?score=", "#2563EB", Survey{})
 	if !strings.Contains(h, `href="https://app.test/csat/tok?score=5"`) || !strings.Contains(txt, "5 (Great): https://app.test/csat/tok?score=5") {
 		t.Fatalf("%s\n%s", h, txt)
 	}
 	// Each button is its own light chip, so its dark number reads in a dark-mode mail app too.
 	if n := strings.Count(h, "background-color:#FFFFFF;color:#0A0A0A"); n != 5 {
 		t.Errorf("buttons with a background: %d of 5: %s", n, h)
+	}
+}
+
+// TestSurveyButtonsEmoji: faces are links that record the same scores as the numbers, with
+// the score's words under each face in the customer's language, kept by the send allowlist.
+func TestSurveyButtonsEmoji(t *testing.T) {
+	fr := [6]string{"", "Très mauvais", "Mauvais", "Correct", "Bien", "Excellent"}
+	h, txt := SurveyButtons("https://app.test/csat#t=tok&score=", "#2563EB", Survey{Rating: RatingEmoji, Labels: fr})
+	h = SanitizeForSend(h)
+	for n := 1; n <= 5; n++ {
+		link := `href="https://app.test/csat#t=tok&amp;score=` + strconv.Itoa(n) + `"`
+		i := strings.Index(h, link)
+		if i < 0 {
+			t.Fatalf("no link for %d: %s", n, h)
+		}
+		cell := h[i:]
+		cell = cell[:strings.Index(cell, "</a>")]
+		if !strings.Contains(cell, SurveyFaces[n]) || !strings.Contains(cell, ">"+fr[n]+"</span>") {
+			t.Errorf("score %d reads %q", n, cell)
+		}
+	}
+	if !strings.Contains(h, "font-size: 26px") || strings.Contains(h, "<img") || strings.Count(h, "2px solid #2563EB") != 5 {
+		t.Errorf("faces: %s", h)
+	}
+	if !strings.Contains(txt, "1 (Très mauvais): https://app.test/csat#t=tok&score=1\n") || !strings.Contains(txt, "5 (Excellent): https://app.test/csat#t=tok&score=5") {
+		t.Errorf("text %q", txt)
+	}
+
+	// Three faces: scores 1, 3 and 5; a missing word reads in English.
+	h, txt = SurveyButtons("https://app.test/csat#t=tok&score=", "", Survey{Rating: RatingEmoji3, Labels: [6]string{"", "Très mauvais"}})
+	for n, want := range map[int]bool{1: true, 2: false, 3: true, 4: false, 5: true} {
+		if got := strings.Contains(h, "score="+strconv.Itoa(n)+`"`); got != want {
+			t.Errorf("three faces, score %d: %v", n, got)
+		}
+	}
+	if !strings.Contains(h, SurveyFaces[1]) || !strings.Contains(h, SurveyFaces[3]) || !strings.Contains(h, SurveyFaces[5]) || strings.Contains(h, SurveyFaces[2]) ||
+		!strings.Contains(txt, "3 (Okay): ") || strings.Count(txt, "\n") != 3 {
+		t.Errorf("three faces: %s\n%s", h, txt)
 	}
 }
 

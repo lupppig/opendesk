@@ -306,9 +306,9 @@ func TestResetInvalidatesOtherLinksAndChecksPassword(t *testing.T) {
 	e.Do("POST", base(ws)+"/auth/reset", hdtest.Auth{}, map[string]any{"token": first, "password": "short"}).Want(t, 422)
 	reset(t, e, ws, first).Want(t, 204)
 	reset(t, e, ws, second).Want(t, 400)
-	// Both successful setup and later reset send a security notice in their transaction.
+	// Both successful setup and later reset send a security notice in their transaction, in the brand's language.
 	var n int
-	e.Scalar(`SELECT count(*) FROM river_job WHERE kind='mail.system' AND args->>'to'=$1 AND args->>'subject'='Your customer portal password was changed'`, &n, email)
+	e.Scalar(`SELECT count(*) FROM river_job WHERE kind='mail.system' AND args->>'to'=$1 AND args->>'subject'='Le mot de passe de votre portail client a été modifié'`, &n, email)
 	if n != 1 {
 		t.Fatalf("security notices: %d", n)
 	}

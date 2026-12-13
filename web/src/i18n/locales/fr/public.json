@@ -165,6 +165,29 @@
       "upload_failed": "{{name}} n’a pas pu être téléversé.",
       "uploading": "Téléversement…"
     },
-    "attachments": "Pièces jointes"
+    "attachments": "Pièces jointes",
+    "mail": {
+      "invite_subject": "Vous êtes invité sur le portail client de {{brand}}",
+      "invite_preheader": "Choisissez un mot de passe pour suivre vos demandes en ligne.",
+      "invite_title": "Suivez vos demandes en ligne",
+      "invite_intro": "L’équipe de {{brand}} vous invite sur son portail client, où vous pouvez voir vos demandes d’assistance, suivre leur avancement et y répondre.",
+      "invite_button": "Choisir votre mot de passe",
+      "invite_expiry": "Le lien fonctionne pendant {{days}} jours et une seule fois. Ensuite, demandez un nouveau lien sur la page de connexion du portail.",
+      "invite_reason": "Vous recevez cet e-mail car l’équipe d’assistance de {{brand}} a invité cette adresse. Si vous ne voulez pas de compte, ignorez-le et rien ne change.",
+      "reset_subject": "Choisissez votre mot de passe pour {{brand}}",
+      "reset_preheader": "Utilisez ce lien pour définir ou réinitialiser le mot de passe de votre portail client.",
+      "reset_title": "Choisissez votre mot de passe",
+      "reset_intro": "Quelqu’un a demandé à définir ou réinitialiser votre mot de passe du portail client de {{brand}}.",
+      "reset_button": "Choisir le mot de passe",
+      "reset_expiry": "Le lien fonctionne pendant une heure et une seule fois. Choisir un mot de passe vous déconnecte de vos autres appareils.",
+      "reset_reason": "Vous recevez cet e-mail car un lien de mot de passe a été demandé pour cette adresse. Si ce n’était pas vous, ignorez-le et rien ne change.",
+      "changed_subject": "Le mot de passe de votre portail client a été modifié",
+      "changed_preheader": "Toutes les sessions ont été déconnectées. Si ce n’était pas vous, demandez dès maintenant un nouveau lien de mot de passe.",
+      "changed_title": "Votre mot de passe a été modifié",
+      "changed_intro": "Votre mot de passe du portail client de {{brand}} a été modifié. Toutes les sessions ont été déconnectées.",
+      "changed_warning": "Si ce n’était pas vous, demandez dès maintenant un nouveau lien de mot de passe et contactez l’équipe d’assistance.",
+      "changed_button": "Ouvrir le portail client",
+      "changed_reason": "Vous recevez cet e-mail chaque fois que le mot de passe de votre portail client change."
+    }
   }
 }

@@ -161,6 +161,29 @@
       "upload_failed": "{{name}} 파일을 업로드하지 못했습니다.",
       "uploading": "업로드 중…"
     },
-    "attachments": "첨부 파일"
+    "attachments": "첨부 파일",
+    "mail": {
+      "invite_subject": "{{brand}} 고객 포털에 초대되었습니다",
+      "invite_preheader": "비밀번호를 설정하고 요청을 온라인으로 확인하세요.",
+      "invite_title": "요청을 온라인으로 확인하세요",
+      "invite_intro": "{{brand}} 팀이 고객 포털에 초대했습니다. 이곳에서 지원 요청을 보고, 진행 상황을 확인하고, 답장할 수 있습니다.",
+      "invite_button": "비밀번호 설정",
+      "invite_expiry": "이 링크는 {{days}}일 동안 한 번만 사용할 수 있습니다. 그 후에는 포털 로그인 페이지에서 새 링크를 요청하세요.",
+      "invite_reason": "{{brand}} 지원 팀이 이 주소를 초대했기 때문에 이 이메일을 받으셨습니다. 계정이 필요 없으면 무시하세요. 아무것도 바뀌지 않습니다.",
+      "reset_subject": "{{brand}} 비밀번호 설정",
+      "reset_preheader": "이 링크로 고객 포털 비밀번호를 설정하거나 재설정하세요.",
+      "reset_title": "비밀번호 설정",
+      "reset_intro": "누군가 {{brand}} 고객 포털 비밀번호의 설정 또는 재설정을 요청했습니다.",
+      "reset_button": "비밀번호 설정",
+      "reset_expiry": "이 링크는 1시간 동안 한 번만 사용할 수 있습니다. 비밀번호를 설정하면 다른 기기에서 로그아웃됩니다.",
+      "reset_reason": "이 주소로 비밀번호 링크가 요청되어 이 이메일을 받으셨습니다. 본인이 아니라면 무시하세요. 아무것도 바뀌지 않습니다.",
+      "changed_subject": "고객 포털 비밀번호가 변경되었습니다",
+      "changed_preheader": "모든 세션이 로그아웃되었습니다. 본인이 아니라면 지금 새 비밀번호 링크를 요청하세요.",
+      "changed_title": "비밀번호가 변경되었습니다",
+      "changed_intro": "{{brand}} 고객 포털 비밀번호가 변경되었습니다. 모든 세션이 로그아웃되었습니다.",
+      "changed_warning": "본인이 아니라면 지금 새 비밀번호 링크를 요청하고 지원 팀에 문의하세요.",
+      "changed_button": "고객 포털 열기",
+      "changed_reason": "고객 포털 비밀번호가 변경될 때마다 이 이메일을 받습니다."
+    }
   }
 }

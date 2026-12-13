@@ -165,6 +165,29 @@
       "upload_failed": "No se pudo subir {{name}}.",
       "uploading": "Subiendo…"
     },
-    "attachments": "Adjuntos"
+    "attachments": "Adjuntos",
+    "mail": {
+      "invite_subject": "Te invitamos al portal de clientes de {{brand}}",
+      "invite_preheader": "Elige una contraseña para seguir tus solicitudes en línea.",
+      "invite_title": "Sigue tus solicitudes en línea",
+      "invite_intro": "El equipo de {{brand}} te invitó a su portal de clientes, donde puedes ver tus solicitudes de soporte, seguir su progreso y responderlas.",
+      "invite_button": "Elige tu contraseña",
+      "invite_expiry": "El enlace funciona durante {{days}} días y una sola vez. Después, pide un enlace nuevo en la página de inicio de sesión del portal.",
+      "invite_reason": "Recibes este correo porque el equipo de soporte de {{brand}} invitó a esta dirección. Si no quieres una cuenta, ignóralo y no cambiará nada.",
+      "reset_subject": "Elige tu contraseña para {{brand}}",
+      "reset_preheader": "Usa este enlace para crear o restablecer la contraseña del portal de clientes.",
+      "reset_title": "Elige tu contraseña",
+      "reset_intro": "Alguien pidió crear o restablecer tu contraseña del portal de clientes de {{brand}}.",
+      "reset_button": "Elegir contraseña",
+      "reset_expiry": "El enlace funciona durante una hora y una sola vez. Al elegir una contraseña se cierra tu sesión en tus otros dispositivos.",
+      "reset_reason": "Recibes este correo porque se pidió un enlace de contraseña para esta dirección. Si no fuiste tú, ignóralo y no cambiará nada.",
+      "changed_subject": "Se cambió la contraseña de tu portal de clientes",
+      "changed_preheader": "Se cerraron todas las sesiones. Si no fuiste tú, pide ahora un enlace de contraseña nuevo.",
+      "changed_title": "Se cambió tu contraseña",
+      "changed_intro": "Se cambió tu contraseña del portal de clientes de {{brand}}. Se cerraron todas las sesiones.",
+      "changed_warning": "Si no fuiste tú, pide ahora un enlace de contraseña nuevo y contacta con el equipo de soporte.",
+      "changed_button": "Abrir el portal de clientes",
+      "changed_reason": "Recibes este correo cada vez que cambia la contraseña de tu portal de clientes."
+    }
   }
 }

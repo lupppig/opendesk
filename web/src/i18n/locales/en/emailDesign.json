@@ -1,12 +1,13 @@
 {
   "title": "Email design",
-  "description": "How every email to customers looks: replies, auto-replies and the satisfaction survey. Each brand has its own design.",
+  "description": "How every email to customers looks: replies, auto-replies, the satisfaction survey and the customer portal's emails. Each brand has its own design.",
   "brand": "Brand",
   "docs": "Template guide",
   "tabs": {
     "layout": "Layout",
     "csat": "Satisfaction email",
-    "variables": "Variables"
+    "variables": "Variables",
+    "portal": "Portal emails"
   },
   "readOnly": "Only admins can change the email design.",
   "default": "Default",
@@ -60,7 +61,14 @@
     "subject": "Subject",
     "subjectHint": "The ticket number is added when it's missing, so replies thread.",
     "body": "Email",
-    "bodyHint": "Must include {{survey}}, where the five rating buttons go."
+    "bodyHint": "Must include {{survey}}, where the rating buttons go.",
+    "rating": "Rating buttons",
+    "ratingHint": "Each button records a score from 1 to 5 with one click. Faces show the score's words under them, in the customer's language.",
+    "ratings": {
+      "numbers": "Numbers",
+      "emoji": "Five faces",
+      "emoji_3": "Three faces"
+    }
   },
   "variables": {
     "title": "Variables",
@@ -81,5 +89,23 @@
     "title": "Email design didn't load",
     "description": "Something went wrong while loading this brand's emails. Try again in a moment.",
     "retry": "Try again"
+  },
+  "portal": {
+    "description": "What the customer portal sends to customers. They use this brand's layout and are written in the brand's language, else the workspace's customer language, or the language of the page a customer asked from.",
+    "editLayout": "Edit the layout",
+    "email": "Email",
+    "kinds": {
+      "portal_invite": "Invitation",
+      "portal_reset": "Password link",
+      "portal_password_changed": "Password changed"
+    },
+    "hints": {
+      "portal_invite": "Sent when a member invites a customer. The link works for 7 days and only once.",
+      "portal_reset": "Sent when a customer asks for a password link on the portal. The link works for one hour.",
+      "portal_password_changed": "Sent after a password is chosen. Every session is signed out."
+    },
+    "language": "Preview language",
+    "languageHint": "Customers get these emails in their own language.",
+    "languageDefault": "The brand's language"
   }
 }

@@ -163,6 +163,29 @@
       "upload_failed": "{{name}} could not be uploaded.",
       "uploading": "Uploading…"
     },
-    "attachments": "Attachments"
+    "attachments": "Attachments",
+    "mail": {
+      "invite_subject": "You're invited to the customer portal of {{brand}}",
+      "invite_preheader": "Choose a password to follow your requests online.",
+      "invite_title": "Follow your requests online",
+      "invite_intro": "The team at {{brand}} invited you to its customer portal, where you can see your support requests, follow their progress and reply to them.",
+      "invite_button": "Choose your password",
+      "invite_expiry": "The link works for {{days}} days and only once. After that, ask for a new link on the portal's sign-in page.",
+      "invite_reason": "You get this email because the support team of {{brand}} invited this address. If you don't want an account, ignore it and nothing changes.",
+      "reset_subject": "Choose your password for {{brand}}",
+      "reset_preheader": "Use this link to set or reset your customer portal password.",
+      "reset_title": "Choose your password",
+      "reset_intro": "Someone asked to set or reset your password for the customer portal of {{brand}}.",
+      "reset_button": "Choose password",
+      "reset_expiry": "The link works for one hour and only once. Choosing a password signs you out on your other devices.",
+      "reset_reason": "You get this email because a password link was requested for this address. If it wasn't you, ignore it and nothing changes.",
+      "changed_subject": "Your customer portal password was changed",
+      "changed_preheader": "Every session was signed out. If this wasn't you, request a new password link now.",
+      "changed_title": "Your password was changed",
+      "changed_intro": "Your password for the customer portal of {{brand}} was changed. Every session was signed out.",
+      "changed_warning": "If this wasn't you, request a new password link now and contact the support team.",
+      "changed_button": "Open customer portal",
+      "changed_reason": "You get this email whenever your customer portal password changes."
+    }
   }
 }

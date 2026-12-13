@@ -165,6 +165,29 @@
       "upload_failed": "Impossibile caricare {{name}}.",
       "uploading": "Caricamento…"
     },
-    "attachments": "Allegati"
+    "attachments": "Allegati",
+    "mail": {
+      "invite_subject": "Sei invitato al portale clienti di {{brand}}",
+      "invite_preheader": "Scegli una password per seguire le tue richieste online.",
+      "invite_title": "Segui le tue richieste online",
+      "invite_intro": "Il team di {{brand}} ti ha invitato al suo portale clienti, dove puoi vedere le tue richieste di assistenza, seguirne l'avanzamento e rispondere.",
+      "invite_button": "Scegli la tua password",
+      "invite_expiry": "Il link funziona per {{days}} giorni e una sola volta. Dopo, chiedi un nuovo link dalla pagina di accesso del portale.",
+      "invite_reason": "Ricevi questa email perché il team di assistenza di {{brand}} ha invitato questo indirizzo. Se non vuoi un account, ignorala e non cambia nulla.",
+      "reset_subject": "Scegli la tua password per {{brand}}",
+      "reset_preheader": "Usa questo link per impostare o reimpostare la password del portale clienti.",
+      "reset_title": "Scegli la tua password",
+      "reset_intro": "Qualcuno ha chiesto di impostare o reimpostare la tua password del portale clienti di {{brand}}.",
+      "reset_button": "Scegli password",
+      "reset_expiry": "Il link funziona per un'ora e una sola volta. Scegliere una password ti disconnette dagli altri dispositivi.",
+      "reset_reason": "Ricevi questa email perché è stato chiesto un link per la password di questo indirizzo. Se non sei stato tu, ignorala e non cambia nulla.",
+      "changed_subject": "La password del tuo portale clienti è stata cambiata",
+      "changed_preheader": "Tutte le sessioni sono state chiuse. Se non sei stato tu, chiedi subito un nuovo link per la password.",
+      "changed_title": "La tua password è stata cambiata",
+      "changed_intro": "La tua password del portale clienti di {{brand}} è stata cambiata. Tutte le sessioni sono state chiuse.",
+      "changed_warning": "Se non sei stato tu, chiedi subito un nuovo link per la password e contatta il team di assistenza.",
+      "changed_button": "Apri il portale clienti",
+      "changed_reason": "Ricevi questa email ogni volta che cambia la password del tuo portale clienti."
+    }
   }
 }

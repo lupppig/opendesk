@@ -163,6 +163,29 @@
       "upload_failed": "{{name}} yüklenemedi.",
       "uploading": "Yükleniyor…"
     },
-    "attachments": "Ekler"
+    "attachments": "Ekler",
+    "mail": {
+      "invite_subject": "{{brand}} müşteri portalına davet edildiniz",
+      "invite_preheader": "Taleplerinizi çevrim içi takip etmek için bir şifre seçin.",
+      "invite_title": "Taleplerinizi çevrim içi takip edin",
+      "invite_intro": "{{brand}} ekibi sizi müşteri portalına davet etti. Orada destek taleplerinizi görebilir, ilerlemelerini takip edebilir ve yanıtlayabilirsiniz.",
+      "invite_button": "Şifrenizi seçin",
+      "invite_expiry": "Bağlantı {{days}} gün boyunca ve yalnızca bir kez çalışır. Sonrasında portalın giriş sayfasından yeni bir bağlantı isteyin.",
+      "invite_reason": "Bu e-postayı {{brand}} destek ekibi bu adresi davet ettiği için alıyorsunuz. Hesap istemiyorsanız yok sayın, hiçbir şey değişmez.",
+      "reset_subject": "{{brand}} için şifrenizi seçin",
+      "reset_preheader": "Müşteri portalı şifrenizi belirlemek veya sıfırlamak için bu bağlantıyı kullanın.",
+      "reset_title": "Şifrenizi seçin",
+      "reset_intro": "Birisi {{brand}} müşteri portalı şifrenizin belirlenmesini veya sıfırlanmasını istedi.",
+      "reset_button": "Şifre seç",
+      "reset_expiry": "Bağlantı bir saat boyunca ve yalnızca bir kez çalışır. Şifre seçmek diğer cihazlarınızda oturumunuzu kapatır.",
+      "reset_reason": "Bu e-postayı bu adres için bir şifre bağlantısı istendiği için alıyorsunuz. Siz değilseniz yok sayın, hiçbir şey değişmez.",
+      "changed_subject": "Müşteri portalı şifreniz değiştirildi",
+      "changed_preheader": "Tüm oturumlar kapatıldı. Siz değilseniz hemen yeni bir şifre bağlantısı isteyin.",
+      "changed_title": "Şifreniz değiştirildi",
+      "changed_intro": "{{brand}} müşteri portalı şifreniz değiştirildi. Tüm oturumlar kapatıldı.",
+      "changed_warning": "Siz değilseniz hemen yeni bir şifre bağlantısı isteyin ve destek ekibiyle iletişime geçin.",
+      "changed_button": "Müşteri portalını aç",
+      "changed_reason": "Müşteri portalı şifreniz her değiştiğinde bu e-postayı alırsınız."
+    }
   }
 }

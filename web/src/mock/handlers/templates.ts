@@ -4,7 +4,9 @@
 // (templateCatalog.json), so the demo offers what the server does. Filling is a small
 // stand-in for the server's engine: variables with filters, if/else blocks and the slots.
 
-import type { EmailLayoutOptions, EmailTemplate, Mailbox, TemplateCatalog, TemplatePreview, TemplateProblem, Ticket } from "@/lib/api/types";
+import i18n from "i18next";
+import { matchLocale, RTL } from "@/i18n";
+import type { CsatRating, EmailLayoutOptions, EmailTemplate, Mailbox, TemplateCatalog, TemplatePreview, TemplateProblem, Ticket } from "@/lib/api/types";
 import { db, me, type WsData } from "../db";
 import { profileOf } from "../profiles";
 import { publish } from "../gateway";
@@ -15,7 +17,9 @@ import catalog from "../templateCatalog.json";
 import { memberOut } from "./workspace";
 
 type Kind = "layout" | "csat";
-type Stored = { subject: string; body_html: string; options: EmailLayoutOptions; updated_at: string };
+type Stored = { subject: string; body_html: string; options: EmailLayoutOptions; rating?: CsatRating; updated_at: string };
+const RATINGS: CsatRating[] = ["numbers", "emoji", "emoji_3"];
+const isRating = (v: unknown): v is CsatRating => RATINGS.includes(v as CsatRating);
 
 const defaults = catalog as unknown as TemplateCatalog & {
   default_layout: EmailLayoutOptions;
@@ -46,7 +50,7 @@ function savedOf(ws: WsData) {
 
 function templateOut(ws: WsData, brandId: string, kind: Kind): EmailTemplate {
   const row = savedOf(ws)[brandId]?.[kind];
-  const base = { brand_id: brandId, kind, options: { ...defaults.default_layout } };
+  const base = { brand_id: brandId, kind, options: { ...defaults.default_layout }, rating: (kind === "csat" && row?.rating) || ("numbers" as CsatRating) };
   if (!row)
     return kind === "layout"
       ? { ...base, subject: "", body_html: defaults.default_custom_layout, is_default: true, updated_at: null }
@@ -185,12 +189,40 @@ function problems(src: string, kind: string): TemplateProblem[] {
   return out;
 }
 
-function surveyButtons(accent: string): string {
-  const labels = ["", "Very poor", "Poor", "Okay", "Good", "Great"];
+const FACES = ["", "😞", "🙁", "😐", "🙂", "😍"];
+
+/** The customer-facing words of key in lang (public catalogs), English when that language is not loaded. */
+const publicT = (lang: string, key: string, vars: Record<string, unknown> = {}) => i18n.getFixedT(lang, "public")(key as never, vars) as string;
+
+/** The score buttons, as internal/templates SurveyButtons draws them. */
+function surveyButtons(accent: string, rating: CsatRating, lang: string): string {
+  const scores = rating === "emoji_3" ? [1, 3, 5] : [1, 2, 3, 4, 5];
   let h = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:4px 0 16px"><tr>`;
-  for (let n = 1; n <= 5; n++)
-    h += `<td style="padding:0 6px 0 0"><a href="#" title="${labels[n]}" style="display:inline-block;width:44px;height:44px;line-height:42px;border:2px solid ${accent};border-radius:8px;background-color:#FFFFFF;color:#0A0A0A;text-decoration:none;font-weight:600;font-size:16px;text-align:center">${n}</a></td>`;
+  for (const n of scores) {
+    const label = esc(publicT(lang, `csat.scores.${n}`));
+    h +=
+      rating === "numbers"
+        ? `<td style="padding:0 6px 0 0"><a href="#" title="${label}" style="display:inline-block;width:44px;height:44px;line-height:42px;border:2px solid ${accent};border-radius:8px;background-color:#FFFFFF;color:#0A0A0A;text-decoration:none;font-weight:600;font-size:16px;text-align:center">${n}</a></td>`
+        : `<td align="center" valign="top" style="padding:0 6px 0 0"><a href="#" title="${label}" style="display:inline-block;width:58px;padding:8px 0 6px;border:2px solid ${accent};border-radius:8px;background-color:#FFFFFF;color:#0A0A0A;text-decoration:none;text-align:center">` +
+          `<span style="display:block;font-size:26px;line-height:32px;font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif">${FACES[n]}</span>` +
+          `<span style="display:block;padding:2px 2px 0;font-size:11px;line-height:14px;color:#525252">${label}</span></a></td>`;
+  }
   return h + `</tr></table>`;
+}
+
+const PORTAL_PREFIX: Record<string, string> = { portal_invite: "invite", portal_reset: "reset", portal_password_changed: "changed" };
+
+/** A customer portal email, as internal/helpdesk/portalmail writes it: fixed words in the customer's language. */
+function portalContent(kind: string, lang: string, brand: string, accent: string): { subject: string; content: string; text: string } {
+  const p = PORTAL_PREFIX[kind];
+  const t = (k: string) => publicT(lang, `portal.mail.${p}_${k}`, { brand, days: 7 });
+  const link = `${location.origin}/portal/demo${kind === "portal_password_changed" ? "" : "/reset#token=preview"}`;
+  const para = (x: string) => `<p>${esc(x)}</p>`;
+  const button = `<p style="margin:20px 0"><a href="${esc(link)}" style="display:inline-block;padding:10px 18px;border:2px solid ${accent};border-radius:8px;background-color:#FFFFFF;color:#0A0A0A;text-decoration:none;font-weight:600">${esc(t("button"))}</a></p>`;
+  const reason = `<p style="font-size:13px;color:#737373">${esc(t("reason"))}</p>`;
+  const middle = kind === "portal_password_changed" ? [para(t("warning")), button, reason] : [button, para(t("expiry")), reason];
+  const text = [t("title"), t("intro"), ...(kind === "portal_password_changed" ? [t("warning"), `${t("button")}: ${link}`] : [`${t("button")}: ${link}`, t("expiry")]), t("reason")];
+  return { subject: t("subject"), content: `<div dir="${RTL.has(lang) ? "rtl" : "ltr"}"><p><strong>${esc(t("title"))}</strong></p>${para(t("intro"))}${middle.join("")}</div>`, text: text.join("\n\n") };
 }
 
 /** The email around a message, as internal/templates RenderEmail builds it. */
@@ -285,7 +317,16 @@ function preview(ws: WsData, b: Record<string, unknown>): TemplatePreview {
   let signature = vals.html["agent.signature"];
   let probs: TemplateProblem[];
   let history = historyHTML(o, vals.text["contact.name"], vals.text["contact.email"]);
+  const lang = matchLocale(brand.locale) ?? matchLocale(ws.workspace.settings.locale) ?? "en";
   switch (kind) {
+    case "portal_invite":
+    case "portal_reset":
+    case "portal_password_changed": {
+      const pm = portalContent(kind, matchLocale(typeof b.locale === "string" ? b.locale : "") ?? lang, brand.help_center?.title || brand.name, o.accent || brand.color || "#0A0A0A");
+      const footer = o.mode !== "custom" && o.footer_html.trim() ? fill(o.footer_html, vals) : "";
+      const html = renderEmail(o, fill(custom, vals), { content: pm.content, signature: "", history: "", footer }, { name: brand.name, color: brand.color, logo: brand.images.logo ?? "" });
+      return { subject: pm.subject, html, text: `${pm.text}\n`, problems: [] };
+    }
     case "reply":
       probs = problems(body, kind);
       content = fill(body, vals);
@@ -321,14 +362,14 @@ function preview(ws: WsData, b: Record<string, unknown>): TemplatePreview {
       const src = body.trim() ? body : csat.body_html;
       const subj = subjectIn || csat.subject;
       probs = [...problems(src, "csat"), ...problems(subj, "subject")];
-      vals.html.survey = surveyButtons(o.accent || brand.color);
+      vals.html.survey = surveyButtons(o.accent || brand.color, isRating(b.rating) ? b.rating : csat.rating, lang);
       content = fill(src, vals);
       subject = `${fill(subj, vals)}${tag}`;
       history = "";
       break;
     }
     default:
-      throw invalid("kind must be reply, notice, signature, personal_signature, auto_reply, layout or csat");
+      throw invalid("kind must be reply, notice, signature, personal_signature, auto_reply, layout, csat, portal_invite, portal_reset or portal_password_changed");
   }
   const footer = o.mode !== "custom" && o.footer_html.trim() ? fill(o.footer_html, vals) : "";
   const html = renderEmail(o, fill(custom, vals), { content, signature, history, footer }, { name: brand.name, color: brand.color, logo: brand.images.logo ?? "" });
@@ -391,6 +432,7 @@ export function registerTemplates() {
       subject: typeof ctx.body.subject === "string" ? ctx.body.subject : cur.subject,
       body_html: typeof ctx.body.body_html === "string" ? ctx.body.body_html : cur.body_html,
       options: isRecord(ctx.body.options) ? { ...cur.options, ...(ctx.body.options as Partial<EmailLayoutOptions>) } : cur.options,
+      rating: kind === "csat" ? (isRating(ctx.body.rating) ? ctx.body.rating : cur.rating) : undefined,
       updated_at: nowIso(),
     };
     const probs = kind === "csat" ? [...problems(next.body_html, "csat"), ...problems(next.subject, "subject")] : next.options.mode === "custom" ? problems(next.body_html, "layout") : [];

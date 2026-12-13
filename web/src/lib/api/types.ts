@@ -3256,14 +3256,19 @@ export type EmailTemplate = {
   subject: string;
   body_html: string;
   options: EmailLayoutOptions;
+  /** csat only: the score buttons as the numbers 1 to 5, five faces, or three faces (scores 1, 3 and 5). */
+  rating: CsatRating;
   /** The brand has not changed it; the fields carry the default. */
   is_default: boolean;
   updated_at: string | null;
 };
+export type CsatRating = "numbers" | "emoji" | "emoji_3";
 export type EmailTemplates = { layout: EmailTemplate; csat: EmailTemplate };
 
+/** The customer portal's emails (contracts/customer-portal.md "Emails"): fixed words in the brand's language and layout. */
+export type PortalEmailKind = "portal_invite" | "portal_reset" | "portal_password_changed";
 /** notice: a message to many customers (contracts/api.md "Messages to many customers"): its own subject, no history. */
-export type PreviewKind = "reply" | "notice" | "signature" | "personal_signature" | "auto_reply" | "layout" | "csat";
+export type PreviewKind = "reply" | "notice" | "signature" | "personal_signature" | "auto_reply" | "layout" | "csat" | PortalEmailKind;
 /** A message sent to many customers, and how far it got (contracts/api.md "Messages to many customers"). */
 export type ContactMessage = {
   id: string;
@@ -3300,6 +3305,10 @@ export type TemplatePreviewBody = {
   /** One of mailbox_id's aliases: preview mail written to it. */
   alias?: string;
   ticket_id?: string;
+  /** csat: the score buttons to preview; empty = the brand's. */
+  rating?: CsatRating;
+  /** A portal email's language (BCP 47); empty = the brand's, else the workspace's. */
+  locale?: string;
 };
 export type TemplatePreview = { subject: string; html: string; text: string; problems: TemplateProblem[] };
 export type TicketVariables = { values: Record<string, string>; signature_html: string };

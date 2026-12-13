@@ -167,6 +167,29 @@
       "upload_failed": "Soubor {{name}} se nepodařilo nahrát.",
       "uploading": "Nahrávání…"
     },
-    "attachments": "Přílohy"
+    "attachments": "Přílohy",
+    "mail": {
+      "invite_subject": "Pozvánka do zákaznického portálu {{brand}}",
+      "invite_preheader": "Zvolte si heslo a sledujte své požadavky online.",
+      "invite_title": "Sledujte své požadavky online",
+      "invite_intro": "Tým {{brand}} vás pozval do svého zákaznického portálu, kde uvidíte své požadavky na podporu, budete sledovat jejich průběh a odpovídat na ně.",
+      "invite_button": "Zvolit heslo",
+      "invite_expiry": "Odkaz funguje {{days}} dní a jen jednou. Potom si o nový odkaz požádejte na přihlašovací stránce portálu.",
+      "invite_reason": "Tento e-mail dostáváte, protože tým podpory {{brand}} pozval tuto adresu. Pokud účet nechcete, ignorujte ho a nic se nezmění.",
+      "reset_subject": "Zvolte si heslo pro {{brand}}",
+      "reset_preheader": "Tímto odkazem nastavíte nebo obnovíte heslo k zákaznickému portálu.",
+      "reset_title": "Zvolte si heslo",
+      "reset_intro": "Někdo požádal o nastavení nebo obnovení vašeho hesla k zákaznickému portálu {{brand}}.",
+      "reset_button": "Zvolit heslo",
+      "reset_expiry": "Odkaz funguje hodinu a jen jednou. Zvolením hesla se odhlásíte na ostatních zařízeních.",
+      "reset_reason": "Tento e-mail dostáváte, protože pro tuto adresu byl vyžádán odkaz na heslo. Pokud jste to nebyli vy, ignorujte ho a nic se nezmění.",
+      "changed_subject": "Heslo k zákaznickému portálu bylo změněno",
+      "changed_preheader": "Všechny relace byly odhlášeny. Pokud jste to nebyli vy, požádejte hned o nový odkaz na heslo.",
+      "changed_title": "Vaše heslo bylo změněno",
+      "changed_intro": "Vaše heslo k zákaznickému portálu {{brand}} bylo změněno. Všechny relace byly odhlášeny.",
+      "changed_warning": "Pokud jste to nebyli vy, požádejte hned o nový odkaz na heslo a kontaktujte tým podpory.",
+      "changed_button": "Otevřít zákaznický portál",
+      "changed_reason": "Tento e-mail dostáváte pokaždé, když se změní heslo k zákaznickému portálu."
+    }
   }
 }

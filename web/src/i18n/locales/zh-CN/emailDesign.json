@@ -1,12 +1,13 @@
 {
   "title": "邮件设计",
-  "description": "发给客户的每封邮件的样式：回复、自动回复和满意度调查。每个品牌都有自己的设计。",
+  "description": "发给客户的每封邮件的样式：回复、自动回复、满意度调查和客户门户邮件。每个品牌都有自己的设计。",
   "brand": "品牌",
   "docs": "模板指南",
   "tabs": {
     "layout": "版式",
     "csat": "满意度邮件",
-    "variables": "变量"
+    "variables": "变量",
+    "portal": "门户邮件"
   },
   "readOnly": "只有管理员可以修改邮件设计。",
   "default": "默认",
@@ -60,7 +61,14 @@
     "subject": "主题",
     "subjectHint": "缺少工单编号时会自动补上，这样回复能归到同一会话。",
     "body": "邮件",
-    "bodyHint": "必须包含 {{survey}}，五个评分按钮会放在这里。"
+    "bodyHint": "必须包含 {{survey}}，评分按钮显示在那里。",
+    "rating": "评分按钮",
+    "ratingHint": "每个按钮单击即可记录 1 到 5 的评分。表情下方以客户的语言显示评分文字。",
+    "ratings": {
+      "numbers": "数字",
+      "emoji": "五个表情",
+      "emoji_3": "三个表情"
+    }
   },
   "variables": {
     "title": "变量",
@@ -81,5 +89,23 @@
     "title": "邮件设计加载失败",
     "description": "加载这个品牌的邮件时出错了，请稍后再试。",
     "retry": "重试"
+  },
+  "portal": {
+    "description": "客户门户发送给客户的邮件。它们使用此品牌的布局，以品牌的语言撰写，否则使用工作区的客户语言，或客户发出请求时所在页面的语言。",
+    "editLayout": "编辑布局",
+    "email": "邮件",
+    "kinds": {
+      "portal_invite": "邀请",
+      "portal_reset": "密码链接",
+      "portal_password_changed": "密码已更改"
+    },
+    "hints": {
+      "portal_invite": "成员邀请客户时发送。链接在 7 天内有效，且只能使用一次。",
+      "portal_reset": "客户在门户申请密码链接时发送。链接在一小时内有效。",
+      "portal_password_changed": "设置密码后发送。所有会话都会退出登录。"
+    },
+    "language": "预览语言",
+    "languageHint": "客户会收到以其自己语言撰写的这些邮件。",
+    "languageDefault": "品牌的语言"
   }
 }

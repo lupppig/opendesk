@@ -158,7 +158,8 @@ Signatures, auto-replies, layouts and CSAT templates are sanitized with the desi
 
 ## Email design (per brand)
 
-Every email to a customer (replies, chat follow-ups, auto-replies, CSAT) is rendered in its
+Every email to a customer (replies, chat follow-ups, auto-replies, CSAT, the chat verification
+email and the customer portal's emails, contracts/customer-portal.md "Emails") is rendered in its
 brand's layout. A brand without one uses the default (plain, no logo, the previous message quoted).
 
 ```ts
@@ -177,6 +178,7 @@ type EmailTemplate = {
   subject: string;                  // csat only; "" = the default
   body_html: string;                // layout: the custom layout (mode custom); csat: the email body
   options: EmailLayoutOptions | {}; // layout only
+  rating: "numbers" | "emoji" | "emoji_3"; // csat only ("numbers" on a layout): the score buttons, below
   is_default: boolean;              // true when the brand has not changed it (the fields carry the default)
   updated_at: string | null;
 };
@@ -184,8 +186,14 @@ type EmailTemplate = {
 
 - Custom layouts are a whole email body with the slots `{{ content }}` (required), `{{ signature }}`
   and `{{ history }}`, plus any variable. opendesk adds the document around it.
-- The CSAT body must contain `{{ survey }}`, the five score buttons in the accent colour.
-  The default reads "How did {{ team.name }} do?" with the request's number and subject.
+- The CSAT body must contain `{{ survey }}`, the score buttons in the accent colour. `rating` sets
+  how they look: `numbers` (the default) is five buttons 1 to 5; `emoji` is five faces
+  (😞 🙁 😐 🙂 😍 for 1 to 5); `emoji_3` is three faces for the scores 1, 3 and 5. Faces are plain
+  text in a table cell, so they show without images, each with the score's words under it (the
+  survey page's `csat.scores`, in the brand's language, else the workspace's). Every button is a link
+  that records its score with one click, through the same survey link as before, so scores stay 1 to 5
+  in tickets, reports and the API. The plain-text part lists each score with its words and link
+  ("1 (Very poor): …"). The default reads "How did {{ team.name }} do?" with the request's number and subject.
 - Quoted history holds earlier public replies of the ticket (never notes), newest first, without
   their images. The quote line's `message.author` is who wrote one, `message.email` the address it
   was sent from (the customer's From, or the address a reply went out from; for a customer's message
@@ -196,17 +204,20 @@ type EmailTemplate = {
 Endpoints (backend-email):
 
 - `GET /v1/email-templates/{brand_id}` (viewer+) returns `{ layout: EmailTemplate, csat: EmailTemplate }`.
-- `PUT /v1/email-templates/{brand_id}/{kind}` (admin) saves `{ subject?, body_html?, options? }`;
+- `PUT /v1/email-templates/{brand_id}/{kind}` (admin) saves `{ subject?, body_html?, options?, rating? }` (`rating`: csat only);
   problems are `422`. Publishes `email_template.updated` `{ brand_id, kind }`.
 - `DELETE /v1/email-templates/{brand_id}/{kind}` (admin) goes back to the default; publishes the same event.
 - `POST /v1/templates/preview` (agent+) renders without saving:
-  `{ kind, body_html?, subject?, options?, brand_id?, team_id?, mailbox_id?, ticket_id? }` →
+  `{ kind, body_html?, subject?, options?, rating?, locale?, brand_id?, team_id?, mailbox_id?, ticket_id? }` →
   `{ subject, html, text, problems: { message: string; token: string }[] }`. `html` is the whole email
   as the customer would see it: a signature or auto-reply inside its brand's layout, a layout or
   CSAT email around sample content. Values come from `ticket_id` (a ticket the caller can see),
   else sample data, with the caller as the agent. Referenced ids must be the workspace's.
   `kind: "notice"` previews a message to many customers (contracts/api.md "Messages to many customers"): `body_html` is
   filled like a reply, `subject` is the email's subject as written (default "Your update"), and there is no history.
+  `rating` previews the CSAT score buttons in a style not saved yet. `kind: "portal_invite" | "portal_reset" |
+  "portal_password_changed"` previews a customer portal email in the brand's layout, in `locale` (else the brand's
+  language, else the workspace's), with a sample link (contracts/customer-portal.md "Emails").
 - `POST /v1/templates/test` (agent+) takes the same body and sends the rendered email to the caller's
   own login address through the platform mailer, subject prefixed `[Test]`. Limited to 10 an hour
   per user (`429`).

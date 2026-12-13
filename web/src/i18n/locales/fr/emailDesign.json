@@ -1,12 +1,13 @@
 {
   "title": "Apparence des e-mails",
-  "description": "L’apparence de tous les e-mails aux clients : réponses, réponses automatiques et enquête de satisfaction. Chaque marque a sa propre apparence.",
+  "description": "L’apparence de tous les e-mails aux clients : réponses, réponses automatiques, enquête de satisfaction et e-mails du portail client. Chaque marque a sa propre apparence.",
   "brand": "Marque",
   "docs": "Guide des modèles",
   "tabs": {
     "layout": "Mise en page",
     "csat": "E-mail de satisfaction",
-    "variables": "Variables"
+    "variables": "Variables",
+    "portal": "E-mails du portail"
   },
   "readOnly": "Seuls les administrateurs peuvent modifier l’apparence des e-mails.",
   "default": "Par défaut",
@@ -60,7 +61,14 @@
     "subject": "Objet",
     "subjectHint": "Le numéro du ticket est ajouté s’il est absent pour regrouper les réponses dans le même fil.",
     "body": "E-mail",
-    "bodyHint": "Doit inclure {{survey}}, à l’emplacement des cinq boutons d’évaluation."
+    "bodyHint": "Doit contenir {{survey}}, à l’endroit des boutons de note.",
+    "rating": "Boutons de note",
+    "ratingHint": "Chaque bouton enregistre une note de 1 à 5 en un clic. Les visages affichent les mots de la note en dessous, dans la langue du client.",
+    "ratings": {
+      "numbers": "Chiffres",
+      "emoji": "Cinq visages",
+      "emoji_3": "Trois visages"
+    }
   },
   "variables": {
     "title": "Variables",
@@ -81,5 +89,23 @@
     "title": "L’apparence des e-mails n’a pas pu être chargée",
     "description": "Un problème est survenu lors du chargement des e-mails de cette marque. Réessayez dans un instant.",
     "retry": "Réessayer"
+  },
+  "portal": {
+    "description": "Ce que le portail client envoie aux clients. Ces e-mails utilisent la mise en page de cette marque et sont écrits dans la langue de la marque, sinon la langue client de l’espace de travail, ou la langue de la page d’où le client a fait la demande.",
+    "editLayout": "Modifier la mise en page",
+    "email": "E-mail",
+    "kinds": {
+      "portal_invite": "Invitation",
+      "portal_reset": "Lien de mot de passe",
+      "portal_password_changed": "Mot de passe modifié"
+    },
+    "hints": {
+      "portal_invite": "Envoyé quand un membre invite un client. Le lien fonctionne pendant 7 jours et une seule fois.",
+      "portal_reset": "Envoyé quand un client demande un lien de mot de passe sur le portail. Le lien fonctionne pendant une heure.",
+      "portal_password_changed": "Envoyé après le choix d’un mot de passe. Toutes les sessions sont déconnectées."
+    },
+    "language": "Langue de l’aperçu",
+    "languageHint": "Les clients reçoivent ces e-mails dans leur propre langue.",
+    "languageDefault": "La langue de la marque"
   }
 }

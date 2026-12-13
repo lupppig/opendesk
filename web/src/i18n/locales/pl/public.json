@@ -167,6 +167,29 @@
       "upload_failed": "Nie udało się przesłać pliku {{name}}.",
       "uploading": "Przesyłanie…"
     },
-    "attachments": "Załączniki"
+    "attachments": "Załączniki",
+    "mail": {
+      "invite_subject": "Zaproszenie do portalu klienta {{brand}}",
+      "invite_preheader": "Wybierz hasło, aby śledzić swoje zgłoszenia online.",
+      "invite_title": "Śledź swoje zgłoszenia online",
+      "invite_intro": "Zespół {{brand}} zaprosił Cię do swojego portalu klienta, gdzie możesz zobaczyć swoje zgłoszenia, śledzić ich postęp i na nie odpowiadać.",
+      "invite_button": "Wybierz hasło",
+      "invite_expiry": "Link działa przez {{days}} dni i tylko raz. Potem poproś o nowy link na stronie logowania portalu.",
+      "invite_reason": "Otrzymujesz tę wiadomość, ponieważ zespół wsparcia {{brand}} zaprosił ten adres. Jeśli nie chcesz konta, zignoruj ją, a nic się nie zmieni.",
+      "reset_subject": "Wybierz hasło do {{brand}}",
+      "reset_preheader": "Użyj tego linku, aby ustawić lub zresetować hasło do portalu klienta.",
+      "reset_title": "Wybierz hasło",
+      "reset_intro": "Ktoś poprosił o ustawienie lub zresetowanie Twojego hasła do portalu klienta {{brand}}.",
+      "reset_button": "Wybierz hasło",
+      "reset_expiry": "Link działa przez godzinę i tylko raz. Wybranie hasła wyloguje Cię na innych urządzeniach.",
+      "reset_reason": "Otrzymujesz tę wiadomość, ponieważ poproszono o link do hasła dla tego adresu. Jeśli to nie Ty, zignoruj ją, a nic się nie zmieni.",
+      "changed_subject": "Hasło do portalu klienta zostało zmienione",
+      "changed_preheader": "Wszystkie sesje zostały wylogowane. Jeśli to nie Ty, poproś teraz o nowy link do hasła.",
+      "changed_title": "Twoje hasło zostało zmienione",
+      "changed_intro": "Twoje hasło do portalu klienta {{brand}} zostało zmienione. Wszystkie sesje zostały wylogowane.",
+      "changed_warning": "Jeśli to nie Ty, poproś teraz o nowy link do hasła i skontaktuj się z zespołem wsparcia.",
+      "changed_button": "Otwórz portal klienta",
+      "changed_reason": "Otrzymujesz tę wiadomość za każdym razem, gdy zmienia się hasło do portalu klienta."
+    }
   }
 }

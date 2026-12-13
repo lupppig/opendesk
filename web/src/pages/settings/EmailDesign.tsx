@@ -1,6 +1,7 @@
 // Settings > Email design (contracts/templates.md "Email design"): each brand's
-// layout around every customer email, its satisfaction email, and the variable
-// reference. Editors sit next to a live preview of the email as sent.
+// layout around every customer email, its satisfaction email, the customer portal's
+// emails in that layout, and the variable reference. Editors sit next to a live
+// preview of the email as sent.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -25,7 +26,8 @@ import { Switch } from "@/components/ui/switch";
 import { Segmented, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api/endpoints";
-import type { Brand, EmailLayoutOptions, EmailTemplate, TemplateFilter, TemplateProblem } from "@/lib/api/types";
+import { LOCALE_NAMES, SUPPORTED } from "@/i18n";
+import type { Brand, CsatRating, EmailLayoutOptions, EmailTemplate, PortalEmailKind, TemplateFilter, TemplateProblem } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { q, qk } from "@/lib/queries";
 import { atLeast, useRole } from "@/lib/session";
@@ -72,6 +74,7 @@ export default function EmailDesign() {
         <TabsList>
           <TabsTrigger value="layout">{t("tabs.layout")}</TabsTrigger>
           <TabsTrigger value="csat">{t("tabs.csat")}</TabsTrigger>
+          <TabsTrigger value="portal">{t("tabs.portal")}</TabsTrigger>
           <TabsTrigger value="variables">{t("tabs.variables")}</TabsTrigger>
         </TabsList>
         <div className="pt-6">
@@ -87,6 +90,9 @@ export default function EmailDesign() {
               <TabsContent value="csat">
                 <BrandTemplates key={`csat-${brand.id}`} brand={brand} kind="csat" admin={admin} />
               </TabsContent>
+              <TabsContent value="portal">
+                <PortalEmails key={`portal-${brand.id}`} brand={brand} onLayout={() => setTab("layout")} />
+              </TabsContent>
               <TabsContent value="variables">
                 <VariablesReference />
               </TabsContent>
@@ -98,8 +104,8 @@ export default function EmailDesign() {
   );
 }
 
-type Draft = { subject: string; body_html: string; options: EmailLayoutOptions };
-const toDraft = (x: EmailTemplate): Draft => ({ subject: x.subject, body_html: x.body_html, options: { ...x.options } });
+type Draft = { subject: string; body_html: string; options: EmailLayoutOptions; rating: CsatRating };
+const toDraft = (x: EmailTemplate): Draft => ({ subject: x.subject, body_html: x.body_html, options: { ...x.options }, rating: x.rating ?? "numbers" });
 
 /** A load that failed: say so and offer to try again, rather than loading forever. */
 function LoadError({ onRetry }: { onRetry: () => void }) {
@@ -139,7 +145,7 @@ function BrandTemplates({ brand, kind, admin }: { brand: Brand; kind: "layout" |
 
   const save = useMutation({
     mutationFn: (d: Draft) =>
-      api.emailTemplates.save(brand.id, kind, kind === "layout" ? { body_html: d.body_html, options: d.options } : { subject: d.subject, body_html: d.body_html }),
+      api.emailTemplates.save(brand.id, kind, kind === "layout" ? { body_html: d.body_html, options: d.options } : { subject: d.subject, body_html: d.body_html, rating: d.rating }),
     onSuccess: (row) => {
       qc.setQueryData(qk.emailTemplates(brand.id), (old: typeof data) => (old ? { ...old, [kind]: row } : old));
       base.current = JSON.stringify(toDraft(row));
@@ -164,7 +170,7 @@ function BrandTemplates({ brand, kind, admin }: { brand: Brand; kind: "layout" |
       draft
         ? kind === "layout"
           ? { kind, brand_id: brand.id, options: draft.options, body_html: draft.options.mode === "custom" ? draft.body_html : "" }
-          : { kind, brand_id: brand.id, subject: draft.subject, body_html: draft.body_html }
+          : { kind, brand_id: brand.id, subject: draft.subject, body_html: draft.body_html, rating: draft.rating }
         : null,
     [draft, kind, brand.id],
   );
@@ -458,6 +464,23 @@ function CsatForm({ draft, set, problems, disabled }: { draft: Draft; set: (p: P
           </Link>
         </div>
       )}
+      <Field label={t("csat.rating")} hint={t("csat.ratingHint")}>
+        <Segmented
+          aria-label={t("csat.rating")}
+          value={draft.rating}
+          onChange={(rating) => set({ rating })}
+          options={RATINGS.map((r) => ({
+            value: r.value,
+            label: t(`csat.ratings.${r.value}`),
+            icon: r.sample ? (
+              <span className="text-[13px] leading-none" aria-hidden>
+                {r.sample}
+              </span>
+            ) : undefined,
+          }))}
+          className="self-start"
+        />
+      </Field>
       <Field label={t("csat.subject")} hint={t("csat.subjectHint")} end={!disabled && <VariablePicker kind="subject" side="bottom" onPick={(k) => insertSubject(tagFor(k))} onInsert={insertSubject} />}>
         <TextInput ref={subject} aria-label={t("csat.subject")} value={draft.subject} maxLength={200} disabled={disabled} onChange={(e) => set({ subject: e.target.value })} />
       </Field>
@@ -465,6 +488,70 @@ function CsatForm({ draft, set, problems, disabled }: { draft: Draft; set: (p: P
         <TemplateEditor kind="csat" html value={draft.body_html} onChange={(body_html) => set({ body_html })} ariaLabel={t("csat.body")} minHeight={200} disabled={disabled} problems={problems} />
       </Field>
     </>
+  );
+}
+
+const RATINGS: { value: CsatRating; sample: string }[] = [
+  { value: "numbers", sample: "" },
+  { value: "emoji", sample: "🙂" },
+  { value: "emoji_3", sample: "😐" },
+];
+
+const PORTAL_KINDS: PortalEmailKind[] = ["portal_invite", "portal_reset", "portal_password_changed"];
+
+/**
+ * The customer portal's emails (contracts/customer-portal.md "Emails"): fixed words in the
+ * customer's language, inside this brand's layout. Read-only here; the layout tab changes them.
+ */
+function PortalEmails({ brand, onLayout }: { brand: Brand; onLayout: () => void }) {
+  const { t } = useTranslation("emailDesign");
+  const [kind, setKind] = useState<PortalEmailKind>("portal_invite");
+  // "brand": the language customers of this brand get when their page's is unknown.
+  const [locale, setLocale] = useState("brand");
+  const body = useMemo(() => ({ kind, brand_id: brand.id, ...(locale !== "brand" ? { locale } : {}) }), [kind, brand.id, locale]);
+  return (
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      <div className="flex min-w-0 flex-col gap-6">
+        <p className="text-[12.5px] leading-[19px] text-fg-2">
+          {t("portal.description")}{" "}
+          <button type="button" onClick={onLayout} className="font-medium text-fg underline underline-offset-2">
+            {t("portal.editLayout")}
+          </button>
+        </p>
+        <Field label={t("portal.email")}>
+          <div role="radiogroup" aria-label={t("portal.email")} className="flex flex-col gap-2">
+            {PORTAL_KINDS.map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={kind === k}
+                onClick={() => setKind(k)}
+                className={cn(
+                  "flex flex-col rounded-lg border px-3 py-2.5 text-left outline-none transition-colors focus-visible:shadow-[0_0_0_3px_var(--focus)]",
+                  kind === k ? "border-fg-3 bg-surface shadow-xs" : "border-line hover:border-line-strong",
+                )}
+              >
+                <span className="text-[12.5px] font-medium">{t(`portal.kinds.${k}`)}</span>
+                <span className="text-[12px] leading-[17px] text-fg-3">{t(`portal.hints.${k}`)}</span>
+              </button>
+            ))}
+          </div>
+        </Field>
+        <Field label={t("portal.language")} hint={t("portal.languageHint")}>
+          <Select
+            aria-label={t("portal.language")}
+            className="w-[240px]"
+            value={locale}
+            onChange={setLocale}
+            options={[{ value: "brand", label: t("portal.languageDefault") }, ...SUPPORTED.map((l) => ({ value: l, label: LOCALE_NAMES[l] }))]}
+          />
+        </Field>
+      </div>
+      <div className="min-w-0 lg:sticky lg:top-4 lg:self-start">
+        <EmailPreview body={body} height={620} />
+      </div>
+    </div>
   );
 }
 

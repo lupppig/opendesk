@@ -13,6 +13,7 @@ import (
 	"github.com/useopendesk/opendesk/internal/db"
 	"github.com/useopendesk/opendesk/internal/deps"
 	"github.com/useopendesk/opendesk/internal/emails"
+	"github.com/useopendesk/opendesk/internal/helpdesk/portalmail"
 	"github.com/useopendesk/opendesk/internal/ids"
 	"github.com/useopendesk/opendesk/internal/jobs"
 )
@@ -74,9 +75,8 @@ func (w *forgotWorker) Work(ctx context.Context, job *river.Job[jobs.CustomerPor
 		if _, err := tx.Exec(ctx, `INSERT INTO customer_password_resets(id,workspace_id,contact_id,email,token_hash,expires_at) VALUES($1,$2,$3,$4,$5,$6)`, ids.New(), a.WorkspaceID, cid, email, crypto.HashToken(token), time.Now().Add(resetTTL)); err != nil {
 			return err
 		}
-		site := emails.SiteFrom(w.d.Cfg)
-		link := site.App("/portal/"+url.PathEscape(hc.Slug)+"/reset") + "#token=" + url.QueryEscape(token)
-		return enqueueMail(ctx, w.d, tx, email, emails.CustomerPortalReset(site, hc.Title, link))
+		link := emails.SiteFrom(w.d.Cfg).App("/portal/"+url.PathEscape(hc.Slug)+"/reset") + "#token=" + url.QueryEscape(token)
+		return enqueueMail(ctx, w.d, tx, hc, email, portalmail.Input{Kind: portalmail.Reset, Locale: a.Locale, Link: link})
 	})
 }
 

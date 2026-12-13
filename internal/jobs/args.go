@@ -557,6 +557,7 @@ type CustomerPortalForgotArgs struct {
 	WorkspaceID uuid.UUID `json:"workspace_id"`
 	Slug        string    `json:"slug"`
 	Email       string    `json:"email"`
+	Locale      string    `json:"locale,omitempty"` // the page's language, for the email
 }
 
 func (CustomerPortalForgotArgs) Kind() string { return "helpdesk.customer_portal_forgot" }

@@ -198,3 +198,14 @@ func dir(lang string) string {
 	}
 	return "ltr"
 }
+
+// ScoreLabels are the words of satisfaction scores 1 to 5 in locale (csat.scores), as the
+// survey page reads them.
+func ScoreLabels(locale string) [6]string {
+	tr := translator{lang: matchLocale(locale)}
+	var out [6]string
+	for n := 1; n <= 5; n++ {
+		out[n] = tr.T("csat.scores." + strconv.Itoa(n))
+	}
+	return out
+}

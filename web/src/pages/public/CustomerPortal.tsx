@@ -72,7 +72,7 @@ function SsoSignIn({ slug, error, auto, primary = false }: { slug: string; error
   </>;
 }
 export function AuthForm({ slug, authMode = "local", mode, resetToken, onLogin }: { slug: string; authMode?: "local" | "oidc" | "local_and_oidc"; mode: "login" | "forgot" | "reset"; resetToken: string; onLogin: () => void }) {
-  const { t } = useTranslation("public");
+  const { t, i18n } = useTranslation("public");
   const base = `/portal/${encodeURIComponent(slug)}`;
   const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [captcha, setCaptcha] = useState<string | null>(null); const [sent, setSent] = useState(false); const [weak, setWeak] = useState(false); const [error, setError] = useState(""); const [pending, setPending] = useState(false);
   const siteKey = useTurnstileSiteKey(); const turnstile = useRef<TurnstileHandle>(null);
@@ -80,8 +80,8 @@ export function AuthForm({ slug, authMode = "local", mode, resetToken, onLogin }
   const signedOut = useOnceParam("signed_out") !== "";
   async function submit(e: FormEvent) { e.preventDefault(); setError(""); setPending(true); try {
     if (mode === "login") { const result = await customerPortal.login(slug, email.trim(), password, captcha ?? undefined); if (result.change_password) setWeak(true); else onLogin(); }
-    else if (mode === "forgot") { await customerPortal.forgot(slug, email.trim(), captcha ?? undefined); setSent(true); }
-    else { await customerPortal.reset(slug, resetToken, password, captcha ?? undefined); setSent(true); }
+    else if (mode === "forgot") { await customerPortal.forgot(slug, email.trim(), captcha ?? undefined, i18n.language); setSent(true); }
+    else { await customerPortal.reset(slug, resetToken, password, captcha ?? undefined, i18n.language); setSent(true); }
   } catch (err) { turnstile.current?.reset(); setError(isApiError(err, "weak_password") ? t("portal.weak_password") : isApiError(err, "invalid_token") ? t("portal.invalid_link") : t("portal.error")); } finally { setPending(false); } }
   if (authMode === "oidc") return <div className="mx-auto w-full max-w-sm py-8"><h1 className="text-pretty text-2xl font-semibold text-fg">{t("portal.login")}</h1><SsoSignIn slug={slug} error={ssoError} auto={!signedOut} primary /></div>;
   return <div className="mx-auto w-full max-w-sm py-8"><h1 className="text-pretty text-2xl font-semibold text-fg">{t(`portal.${mode}`)}</h1>

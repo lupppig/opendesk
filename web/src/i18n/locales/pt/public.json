@@ -165,6 +165,29 @@
       "upload_failed": "Não foi possível carregar {{name}}.",
       "uploading": "A carregar…"
     },
-    "attachments": "Anexos"
+    "attachments": "Anexos",
+    "mail": {
+      "invite_subject": "Você foi convidado para o portal do cliente de {{brand}}",
+      "invite_preheader": "Escolha uma senha para acompanhar suas solicitações online.",
+      "invite_title": "Acompanhe suas solicitações online",
+      "invite_intro": "A equipe de {{brand}} convidou você para o portal do cliente, onde você pode ver suas solicitações de suporte, acompanhar o andamento e respondê-las.",
+      "invite_button": "Escolher sua senha",
+      "invite_expiry": "O link funciona por {{days}} dias e só uma vez. Depois disso, peça um novo link na página de login do portal.",
+      "invite_reason": "Você recebeu este e-mail porque a equipe de suporte de {{brand}} convidou este endereço. Se não quiser uma conta, ignore-o e nada muda.",
+      "reset_subject": "Escolha sua senha para {{brand}}",
+      "reset_preheader": "Use este link para definir ou redefinir a senha do portal do cliente.",
+      "reset_title": "Escolha sua senha",
+      "reset_intro": "Alguém pediu para definir ou redefinir sua senha do portal do cliente de {{brand}}.",
+      "reset_button": "Escolher senha",
+      "reset_expiry": "O link funciona por uma hora e só uma vez. Escolher uma senha encerra sua sessão nos outros dispositivos.",
+      "reset_reason": "Você recebeu este e-mail porque um link de senha foi pedido para este endereço. Se não foi você, ignore-o e nada muda.",
+      "changed_subject": "A senha do seu portal do cliente foi alterada",
+      "changed_preheader": "Todas as sessões foram encerradas. Se não foi você, peça um novo link de senha agora.",
+      "changed_title": "Sua senha foi alterada",
+      "changed_intro": "Sua senha do portal do cliente de {{brand}} foi alterada. Todas as sessões foram encerradas.",
+      "changed_warning": "Se não foi você, peça um novo link de senha agora e fale com a equipe de suporte.",
+      "changed_button": "Abrir o portal do cliente",
+      "changed_reason": "Você recebe este e-mail sempre que a senha do seu portal do cliente muda."
+    }
   }
 }

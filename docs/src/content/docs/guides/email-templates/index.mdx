@@ -18,6 +18,7 @@ This page covers what you can change and where. For the syntax and the full list
 | --- | --- | --- |
 | Email layout of a brand | **Settings**, **Email design**, **Layout** | Admins |
 | Satisfaction email of a brand | **Settings**, **Email design**, **Satisfaction email** | Admins |
+| Customer portal emails of a brand | **Settings**, **Email design**, **Portal emails** (preview; they follow the layout) | Admins, through the layout |
 | Team signature | **Settings**, **Teams**, a team, **Signature** | Admins and the team's leads |
 | Address signature and auto-reply | **Settings**, **Ticket mailboxes**, an address, **Signature** and **Auto-reply** | Admins |
 | Your job title, phone, pronouns and personal signature | **Settings**, **Profile** | You, and admins for anyone |
@@ -215,7 +216,15 @@ Signatures, auto-replies, layouts and the satisfaction email keep what email cli
 
 ### Satisfaction email
 
-When [CSAT](/guides/csat/) is on, solving a ticket sends the customer a satisfaction email. The **Satisfaction email** tab sets its subject and body for the brand. The body must contain `{{ survey }}`, where opendesk puts the five rating buttons in the accent colour. The default subject is "How did we do?", and the default body asks `How did {{ team.name }} do?` with the request's number and subject.
+When [CSAT](/guides/csat/) is on, solving a ticket sends the customer a satisfaction email. The **Satisfaction email** tab sets its subject and body for the brand. The body must contain `{{ survey }}`, where opendesk puts the rating buttons in the accent colour.
+
+**Rating buttons** sets how they look:
+
+- **Numbers**: five buttons from 1 to 5. This is the default.
+- **Five faces**: 😞 🙁 😐 🙂 😍 for the scores 1 to 5.
+- **Three faces**: 😞 😐 😍 for the scores 1, 3 and 5.
+
+Faces are ordinary text, not pictures, so they show even when the mail app blocks images, and each has the score's words under it (Very poor to Great) in the customer's language, so the buttons read the same without the faces and with a screen reader. Each face is still a link that records its score with one click, so tickets, reports and the API keep a score from 1 to 5. Faces look a little different from one mail app to another, as emoji do. The default subject is "How did we do?", and the default body asks `How did {{ team.name }} do?` with the request's number and subject.
 
 ```html
 <p>Hi {{ contact.first_name | default: "there" }},</p>
@@ -226,13 +235,19 @@ When [CSAT](/guides/csat/) is on, solving a ticket sends the customer a satisfac
 
 The satisfaction email has no author, so the `agent` variables are empty. It carries the team's or address's signature and goes out in the brand's layout.
 
+### Customer portal emails
+
+The [customer portal](/guides/knowledge-base/#the-customer-portal) sends three emails: the invitation, the password link a customer asks for, and the notice that their password was changed. They go out in the brand's layout, with its logo, accent colour and footer, and are written in the customer's language: the language of the portal page they used, else the brand's language, else the workspace's customer language. Their words are fixed, so the links and the security notice always say the same thing.
+
+The **Portal emails** tab previews each one for the brand, in any language, and **Send a test to me** sends it to you. To change how they look, change the brand's **Layout**.
+
 ### Variables
 
 The **Variables** tab lists every variable with what it means and an example, including your workspace's [custom fields](/guides/labels-and-custom-fields/#custom-fields). Search it to find the one you need.
 
 ## Preview and test
 
-Every editor shows a live preview as you type, on a desktop or a mobile width. A signature or auto-reply is shown inside its brand's layout; a layout or satisfaction email is shown around sample content.
+Every editor shows a live preview as you type, on a desktop or a mobile width. A signature or auto-reply is shown inside its brand's layout; a layout or satisfaction email is shown around sample content, and a portal email with a sample link.
 
 - **Preview with a real ticket** fills the preview from a ticket you can see, instead of sample data. You are the agent.
 - **Send a test to me** sends the email as the customer would get it to your own login address, with `[Test]` before the subject. You can send 10 tests an hour.

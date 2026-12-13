@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -18,6 +19,8 @@ import (
 	"github.com/useopendesk/opendesk/internal/domain"
 	"github.com/useopendesk/opendesk/internal/events"
 	"github.com/useopendesk/opendesk/internal/helpdesk/hd"
+	"github.com/useopendesk/opendesk/internal/helpdesk/helpsite"
+	"github.com/useopendesk/opendesk/internal/helpdesk/portalmail"
 	"github.com/useopendesk/opendesk/internal/httpx"
 	"github.com/useopendesk/opendesk/internal/ids"
 	"github.com/useopendesk/opendesk/internal/mailer"
@@ -49,7 +52,7 @@ type EmailTemplates struct {
 }
 
 type previewBody struct {
-	Kind     string                   `json:"kind" enum:"reply,signature,personal_signature,auto_reply,layout,csat,notice"`
+	Kind     string                   `json:"kind" enum:"reply,signature,personal_signature,auto_reply,layout,csat,notice,portal_invite,portal_reset,portal_password_changed"`
 	BodyHTML string                   `json:"body_html,omitempty"`
 	Subject  string                   `json:"subject,omitempty" maxLength:"200"`
 	Options  *templates.LayoutOptions `json:"options,omitempty" doc:"Layout options to preview (kind layout)"`
@@ -60,6 +63,8 @@ type previewBody struct {
 	// Alias is one of mailbox_id's aliases: its name, signature and brand apply.
 	Alias    string `json:"alias,omitempty" maxLength:"254" doc:"An alias of mailbox_id: preview mail written to it"`
 	TicketID string `json:"ticket_id,omitempty" doc:"Fill with this ticket's values instead of samples"`
+	Rating   string `json:"rating,omitempty" enum:"numbers,emoji,emoji_3" doc:"The score buttons to preview (kind csat); empty = the brand's"`
+	Locale   string `json:"locale,omitempty" maxLength:"35" doc:"The language of a customer portal email (BCP 47); empty = the brand's, else the workspace's"`
 }
 
 // TemplatePreview is a rendered email.
@@ -74,6 +79,7 @@ type saveTemplateBody struct {
 	Subject  *string                  `json:"subject,omitempty" maxLength:"200"`
 	BodyHTML *string                  `json:"body_html,omitempty"`
 	Options  *templates.LayoutOptions `json:"options,omitempty"`
+	Rating   *string                  `json:"rating,omitempty" enum:"numbers,emoji,emoji_3" doc:"csat only: how the score buttons look"`
 }
 
 func (s *service) registerTemplateRoutes(api huma.API) {
@@ -196,7 +202,11 @@ func (s *service) registerTemplateRoutes(api huma.API) {
 				if err := templates.CheckSaved("body_html", body, templates.KindCSAT, fields); err != nil {
 					return nil, err
 				}
-				options = []byte("{}")
+				rating := csat.Rating
+				if in.Body.Rating != nil {
+					rating = *in.Body.Rating
+				}
+				options = templates.CSATOptions(rating)
 			default:
 				return nil, httpx.NotFound("Template")
 			}
@@ -434,6 +444,20 @@ func (s *service) preview(ctx context.Context, p *auth.Principal, b previewBody)
 			HTML: "<p>Hi, I can't sign in to my account since this morning. Could you take a look?</p>"}}
 	}
 	switch b.Kind {
+	case portalmail.Invite, portalmail.Reset, portalmail.PasswordChanged:
+		// A customer portal email: fixed words in the brand's language and layout.
+		var title, slug string
+		if err := s.d.DB.Pool.QueryRow(ctx, `SELECT COALESCE(NULLIF(btrim(help_center_title), ''), name), slug FROM brands WHERE workspace_id = $1 AND id = $2`,
+			wid, tc.BrandID).Scan(&title, &slug); err != nil && !db.IsNotFound(err) {
+			return nil, httpx.Wrap(err)
+		}
+		link := strings.TrimRight(s.d.Cfg.AppURL, "/") + "/portal/" + url.PathEscape(slug)
+		if b.Kind != portalmail.PasswordChanged {
+			link += "/reset#token=preview"
+		}
+		m := portalmail.Render(tc, design, portalmail.Input{Kind: b.Kind, Brand: title, Locale: b.Locale, Link: link, Days: portalmail.InviteDays})
+		out.Subject, out.HTML, out.Text = m.Subject, m.HTML, m.Text
+		return out, nil
 	case templates.KindReply:
 		out.Problems = templates.Check(b.BodyHTML, templates.KindReply, fields)
 		content = hd.SanitizeRich(templates.Render(hd.SanitizeRichTemplate(b.BodyHTML), tc.Values, templates.HTML))
@@ -477,13 +501,17 @@ func (s *service) preview(ctx context.Context, p *auth.Principal, b previewBody)
 		if accent == "" {
 			accent = tc.BrandColor
 		}
-		buttons, _ := templates.SurveyButtons(s.d.Cfg.AppURL+"/csat#t=preview&score=", accent)
+		rating := design.CSATRating
+		if templates.ValidRating(b.Rating) {
+			rating = b.Rating
+		}
+		buttons, _ := templates.SurveyButtons(s.d.Cfg.AppURL+"/csat#t=preview&score=", accent, templates.Survey{Rating: rating, Labels: helpsite.ScoreLabels(tc.Locale)})
 		tc.Values.HTML["survey"] = buttons
 		content = tc.Fill(body)
 		subject = autoSubject(tc.FillText(subj), "", number, tag)
 		history = nil
 	default:
-		return nil, httpx.Validation("kind must be reply, notice, signature, personal_signature, auto_reply, layout or csat")
+		return nil, httpx.Validation("kind must be reply, notice, signature, personal_signature, auto_reply, layout, csat, portal_invite, portal_reset or portal_password_changed")
 	}
 	mail := tc.RenderEmail(design, templates.Parts{Content: content, ContentText: templates.TextOf(content), Signature: signature, History: history})
 	out.Subject, out.HTML, out.Text = subject, mail.HTML, mail.Text
