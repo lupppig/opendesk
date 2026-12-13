@@ -37,7 +37,7 @@ func wikiTools() []*tool {
 		},
 		{
 			Name: "get_wiki_page", Title: "Read a wiki page", Scopes: []string{auth.ScopeWikiRead}, ReadOnly: true, Idempotent: true,
-			Description: "Read one page of the team's internal wiki: its text in Markdown (the form update_wiki_page takes) or, with format html, its blocks as the editor stores them, where it sits, its subpages, who changed it last and its version. " +
+			Description: "Read one page of the team's internal wiki: its text in Markdown (the form update_wiki_page takes) or, with format html, its blocks as the editor stores them, its icon, where it sits, its subpages, who changed it last and its version. " +
 				"Markdown cannot hold every block (colours, columns, table of contents, synced blocks, mentions, dates, buttons are lost): read and write a page that has them as html.",
 			Schema: obj(map[string]any{
 				"page":   str("The page id."),
@@ -47,9 +47,10 @@ func wikiTools() []*tool {
 		},
 		{
 			Name: "create_wiki_page", Title: "Create a wiki page", Scopes: []string{auth.ScopeWikiWrite},
-			Description: "Add a page to the team's internal wiki or to Pages, at the top level or under another page (where it goes in that page's). Markdown body, or html with format html for blocks Markdown cannot hold.",
+			Description: "Add a page to the team's internal wiki or to Pages, at the top level or under another page (where it goes in that page's), optionally with an emoji icon. Markdown body, or html with format html for blocks Markdown cannot hold.",
 			Schema: obj(map[string]any{
 				"title":  strN("The page title.", 1, 200),
+				"icon":   str("One emoji shown beside the title (optional)."),
 				"body":   strN("The page, in markdown or, with format html, in the editor's html.", 0, 50000),
 				"format": enum("Markdown (default) or html: every block the editor has (colours, columns, toggles, table of contents, synced blocks, mentions, dates and more), as the editor stores them.", "markdown", "html"),
 				"parent": str("Put it under this page (an id; optional)."),
@@ -59,11 +60,12 @@ func wikiTools() []*tool {
 		},
 		{
 			Name: "update_wiki_page", Title: "Update a wiki page", Scopes: []string{auth.ScopeWikiWrite}, Destructive: true,
-			Description: "Rename a wiki page or replace its text. Pass the version get_wiki_page returned: when a teammate changed the page since, " +
+			Description: "Rename a wiki page, set or clear its icon, or replace its text. Pass the version get_wiki_page returned: when a teammate changed the page since, " +
 				"the update is refused (page_changed) instead of overwriting their work. Markdown body, or html with format html (what get_wiki_page returned with format html, edited).",
 			Schema: obj(map[string]any{
 				"page":    str("The page id."),
 				"title":   strN("A new title.", 1, 200),
+				"icon":    str("A new icon, one emoji; an empty string removes it. Left out, the icon stays."),
 				"body":    strN("The whole new text, in markdown or, with format html, in the editor's html. It replaces the page's text.", 0, 50000),
 				"format":  enum("Markdown (default) or html: every block the editor has (colours, columns, toggles, table of contents, synced blocks, mentions, dates and more), as the editor stores them.", "markdown", "html"),
 				"version": map[string]any{"type": "integer", "description": "The version this change is based on, from get_wiki_page.", "minimum": 1},
@@ -89,6 +91,7 @@ type apiWikiRef struct {
 type apiWikiPage struct {
 	ID          string       `json:"id"`
 	Title       string       `json:"title"`
+	Icon        string       `json:"icon"`
 	Area        string       `json:"area"`
 	BodyHTML    string       `json:"body_html"`
 	Version     int          `json:"version"`
@@ -108,6 +111,7 @@ type outWikiRef struct {
 type outWikiPage struct {
 	ID        string       `json:"id"`
 	Title     string       `json:"title"`
+	Icon      string       `json:"icon,omitempty"`
 	Area      string       `json:"area,omitempty"`
 	Path      string       `json:"path,omitempty"`
 	Text      string       `json:"text,omitempty"`
@@ -134,7 +138,7 @@ func wikiPath(refs []apiWikiRef) string {
 }
 
 func compactWikiPage(p apiWikiPage, text, html bool) outWikiPage {
-	o := outWikiPage{ID: p.ID, Title: untitled(p.Title), Area: p.Area, Path: wikiPath(p.Breadcrumbs), Version: p.Version, UpdatedAt: p.UpdatedAt}
+	o := outWikiPage{ID: p.ID, Title: untitled(p.Title), Icon: p.Icon, Area: p.Area, Path: wikiPath(p.Breadcrumbs), Version: p.Version, UpdatedAt: p.UpdatedAt}
 	if html {
 		o.HTML = fileSignature.ReplaceAllString(p.BodyHTML, "")
 	}
@@ -258,6 +262,7 @@ func wikiTitle(raw string) (string, error) {
 func createWikiPage(ctx context.Context, c *caller, raw json.RawMessage) (any, error) {
 	a, err := decode[struct {
 		Title  string `json:"title"`
+		Icon   string `json:"icon"`
 		Body   string `json:"body"`
 		Parent string `json:"parent"`
 		Area   string `json:"area"`
@@ -278,7 +283,8 @@ func createWikiPage(ctx context.Context, c *caller, raw json.RawMessage) (any, e
 	if err != nil {
 		return nil, err
 	}
-	req := map[string]any{"title": title, "body_html": html}
+	// The API checks the icon: one emoji, or empty.
+	req := map[string]any{"title": title, "icon": a.Icon, "body_html": html}
 	if a.Area == "pages" {
 		req["area"] = "pages"
 	}
@@ -298,6 +304,7 @@ func updateWikiPage(ctx context.Context, c *caller, raw json.RawMessage) (any, e
 	a, err := decode[struct {
 		Page    string  `json:"page"`
 		Title   *string `json:"title"`
+		Icon    *string `json:"icon"`
 		Body    *string `json:"body"`
 		Format  string  `json:"format"`
 		Version int     `json:"version"`
@@ -319,6 +326,9 @@ func updateWikiPage(ctx context.Context, c *caller, raw json.RawMessage) (any, e
 			return nil, err
 		}
 	}
+	if a.Icon != nil {
+		req["icon"] = *a.Icon
+	}
 	if a.Body != nil {
 		body, err := wikiText(*a.Body, asHTML)
 		if err != nil {
@@ -334,7 +344,7 @@ func updateWikiPage(ctx context.Context, c *caller, raw json.RawMessage) (any, e
 		req["body_html"] = body
 	}
 	if len(req) == 0 {
-		return nil, invalid("give a title, a body or both")
+		return nil, invalid("give a title, an icon or a body")
 	}
 	if a.Version > 0 {
 		req["version"] = a.Version

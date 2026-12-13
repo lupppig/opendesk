@@ -680,9 +680,9 @@ no severity to filter on, set or create with.
 | `create_company` / `update_company` | `contacts:write` | name, domain, `external_id`, notes, labels and `fields` as for contacts; a collision on domain or `external_id` is `already_exists` with `existing`, or `if_exists: "update"` |
 | `search_knowledge` | `kb:read` | KB articles and knowledge sources |
 | `create_kb_draft` | `kb:write` | a draft article |
-| `search_wiki` / `get_wiki_page` | `wiki:read` | the team's internal wiki (`contracts/wiki.md`): matching pages with their place and a passage; one page's text in Markdown (as `update_wiki_page` takes it), subpages and `version` |
-| `create_wiki_page` | `wiki:write` | a page (`body` markdown), optionally under `parent` |
-| `update_wiki_page` | `wiki:write` | a new title or text (`body` markdown replaces it); with `version`, a page changed since is refused (`page_changed`). Marked destructive |
+| `search_wiki` / `get_wiki_page` | `wiki:read` | the team's internal wiki (`contracts/wiki.md`): matching pages with their place and a passage; one page's `icon`, text in Markdown (as `update_wiki_page` takes it), subpages and `version` |
+| `create_wiki_page` | `wiki:write` | a page (`body` markdown), optionally under `parent` and with an `icon` (one emoji) |
+| `update_wiki_page` | `wiki:write` | a new title, `icon` (one emoji; `""` removes it) or text (`body` markdown replaces it); with `version`, a page changed since is refused (`page_changed`). Marked destructive |
 | `get_report` | `tickets:read` + `settings:read` | the overview report for a range |
 | `find_api` / `describe_api` | any | the API bridge (below): routes by keywords or area; one route's parameters, body and response |
 | `api_read` | any | the API bridge: a documented `GET` |

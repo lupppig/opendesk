@@ -161,9 +161,9 @@ A tool is offered only when the key, or the OAuth connection together with your 
 | `search_knowledge` | `kb:read` | Searches knowledge base articles and knowledge sources; the top matches come with their full text. | No |
 | `create_kb_draft` | `kb:write` | Creates an unpublished draft article for the team to review. | Yes |
 | `search_wiki` | `wiki:read` | Searches the team's internal wiki; each match comes with where it sits and a passage. | No |
-| `get_wiki_page` | `wiki:read` | Reads a wiki page as Markdown, with its subpages and its version. | No |
-| `create_wiki_page` | `wiki:write` | Adds a wiki page (markdown: headings, lists, tables, task lists, callouts and code keep their shape), at the top level or under another page. | Yes |
-| `update_wiki_page` | `wiki:write` | Renames a wiki page or replaces its text (markdown). With the version it read, a teammate's newer edit is never overwritten. | Yes |
+| `get_wiki_page` | `wiki:read` | Reads a wiki page as Markdown, with its icon, its subpages and its version. | No |
+| `create_wiki_page` | `wiki:write` | Adds a wiki page (markdown: headings, lists, tables, task lists, callouts and code keep their shape), at the top level or under another page, optionally with an emoji icon. | Yes |
+| `update_wiki_page` | `wiki:write` | Renames a wiki page, sets or clears its icon, or replaces its text (markdown). With the version it read, a teammate's newer edit is never overwritten. | Yes |
 | `get_report` | `settings:read` and `tickets:read` | Reads the overview report for a date range. | No |
 | `find_api` | any | Finds API routes by keywords or area. | No |
 | `describe_api` | any | Describes one route: parameters, body and response. | No |

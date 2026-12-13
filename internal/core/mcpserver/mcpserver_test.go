@@ -701,6 +701,7 @@ func TestWikiTools(t *testing.T) {
 	type out struct {
 		ID       string `json:"id"`
 		Title    string `json:"title"`
+		Icon     string `json:"icon"`
 		Path     string `json:"path"`
 		Text     string `json:"text"`
 		Version  int    `json:"version"`
@@ -710,9 +711,9 @@ func TestWikiTools(t *testing.T) {
 	}
 	var parent, child out
 	call(t, s, "create_wiki_page", map[string]any{"title": "Policies"}, &parent)
-	call(t, s, "create_wiki_page", map[string]any{"title": "Refund escalation", "parent": parent.ID,
+	call(t, s, "create_wiki_page", map[string]any{"title": "Refund escalation", "parent": parent.ID, "icon": "🧪",
 		"body": "Refunds over **100 euros** go to the team lead."}, &child)
-	if child.Path != "Policies" || child.Version != 1 {
+	if child.Path != "Policies" || child.Version != 1 || child.Icon != "🧪" {
 		t.Fatalf("create_wiki_page: %+v", child)
 	}
 	var found struct {
@@ -746,8 +747,35 @@ func TestWikiTools(t *testing.T) {
 		t.Fatalf("stale update: %s", text(res))
 	}
 	call(t, s, "get_wiki_page", map[string]any{"page": child.ID}, &got)
-	if !strings.Contains(got.Text, "50 euros") {
+	if !strings.Contains(got.Text, "50 euros") || got.Icon != "🧪" {
 		t.Fatalf("after update: %+v", got)
+	}
+
+	// The icon changes alone, clears with "", and the API refuses what is not one emoji.
+	call(t, s, "update_wiki_page", map[string]any{"page": child.ID, "icon": "📘"}, &got)
+	if got.Icon != "📘" || got.Version != 3 {
+		t.Fatalf("update icon: %+v", got)
+	}
+	call(t, s, "get_wiki_page", map[string]any{"page": child.ID}, &got)
+	if got.Icon != "📘" || !strings.Contains(got.Text, "50 euros") {
+		t.Fatalf("after icon: %+v", got)
+	}
+	var cleared, reread out
+	call(t, s, "update_wiki_page", map[string]any{"page": child.ID, "icon": ""}, &cleared)
+	if cleared.Icon != "" || cleared.Version != 4 {
+		t.Fatalf("clear icon: %+v", cleared)
+	}
+	call(t, s, "get_wiki_page", map[string]any{"page": child.ID}, &reread)
+	if reread.Icon != "" || reread.Version != 4 {
+		t.Fatalf("after clearing: %+v", reread)
+	}
+	res = call(t, s, "update_wiki_page", map[string]any{"page": child.ID, "icon": "book"}, nil)
+	if !res.IsError || !strings.Contains(text(res), "icon must be one emoji") {
+		t.Fatalf("bad icon on update: %s", text(res))
+	}
+	res = call(t, s, "create_wiki_page", map[string]any{"title": "Bad icon", "icon": "📘📘"}, nil)
+	if !res.IsError || !strings.Contains(text(res), "icon must be one emoji") {
+		t.Fatalf("bad icon on create: %s", text(res))
 	}
 
 	// Read only: the write tools are not offered and do not run.
