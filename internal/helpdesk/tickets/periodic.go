@@ -245,12 +245,17 @@ const heldByBody = `
 		AND NOT EXISTS (SELECT 1 FROM kb_articles k WHERE k.workspace_id = a.workspace_id AND strpos(lower(k.body_html), a.id::text) > 0)
 		AND NOT EXISTS (SELECT 1 FROM changelog_entries c WHERE c.workspace_id = a.workspace_id AND strpos(lower(c.body_html), a.id::text) > 0)`
 
+// heldByDraft leaves the files a ticket's shared draft holds.
+const heldByDraft = `
+		AND NOT EXISTS (SELECT 1 FROM ticket_drafts td WHERE td.workspace_id = a.workspace_id AND a.id = ANY(td.attachment_ids))`
+
 // PurgeAttachments deletes stale unattached uploads from storage and the database. A wiki
 // page's files (contracts/wiki.md "Files") are kept while the page is, a knowledge base
 // article's or changelog entry's while it is (contracts/api.md "Knowledge base").
 //
 // Uploads held by a member's unsent reply draft stay while the draft does; drafts untouched
-// for ReplyDraftRetention are deleted first, which frees their uploads. An image a knowledge
+// for ReplyDraftRetention are deleted first, which frees their uploads. Uploads held by a
+// ticket's shared draft stay while it does; sending or discarding it frees them. An image a knowledge
 // base article or changelog entry of the workspace shows stays while its body names it.
 func PurgeAttachments(ctx context.Context, d *deps.Deps) error {
 	// A scheduled reply stays until it goes out, however far ahead it is.
@@ -261,7 +266,7 @@ func PurgeAttachments(ctx context.Context, d *deps.Deps) error {
 	rows, err := d.DB.Pool.Query(ctx, `SELECT a.id, a.storage_key FROM attachments a WHERE a.message_id IS NULL AND a.wiki_page_id IS NULL
 		AND a.kb_article_id IS NULL AND a.changelog_entry_id IS NULL
 		AND a.created_at < now() - interval '24 hours'
-		AND NOT EXISTS (SELECT 1 FROM ticket_reply_drafts rd WHERE rd.workspace_id = a.workspace_id AND a.id = ANY(rd.attachment_ids))`+heldByBody+`
+		AND NOT EXISTS (SELECT 1 FROM ticket_reply_drafts rd WHERE rd.workspace_id = a.workspace_id AND a.id = ANY(rd.attachment_ids))`+heldByDraft+heldByBody+`
 		ORDER BY a.created_at LIMIT $1`, scanBatch)
 	if err != nil {
 		return err
@@ -282,7 +287,7 @@ func PurgeAttachments(ctx context.Context, d *deps.Deps) error {
 		// Claim the row first so an upload attached meanwhile is never removed.
 		tag, err := d.DB.Pool.Exec(ctx, `DELETE FROM attachments a WHERE a.id = $1 AND a.message_id IS NULL AND a.wiki_page_id IS NULL
 			AND a.kb_article_id IS NULL AND a.changelog_entry_id IS NULL
-			AND NOT EXISTS (SELECT 1 FROM ticket_reply_drafts rd WHERE rd.workspace_id = a.workspace_id AND a.id = ANY(rd.attachment_ids))`+heldByBody, a.id)
+			AND NOT EXISTS (SELECT 1 FROM ticket_reply_drafts rd WHERE rd.workspace_id = a.workspace_id AND a.id = ANY(rd.attachment_ids))`+heldByDraft+heldByBody, a.id)
 		if err != nil {
 			return err
 		}

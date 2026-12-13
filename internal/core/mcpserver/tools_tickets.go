@@ -109,10 +109,11 @@ func ticketTools() []*tool {
 			Name: "draft_reply", Title: "Draft a reply for the team", Scopes: []string{auth.ScopeTicketsWrite}, Idempotent: true,
 			Description: "Stage a reply on a ticket without sending it. Nothing reaches the customer: the draft appears in the composer of every " +
 				"teammate who opens the ticket, for one of them to review, edit and send as their own reply. Staging again replaces the draft; " +
-				"a reply going out clears it. Write the body in markdown, without a signature. Prefer this over reply_to_ticket when a person should check the answer first.",
+				"a reply going out clears it, and sends the files staged with it. Write the body in markdown, without a signature. Prefer this over reply_to_ticket when a person should check the answer first.",
 			Schema: obj(map[string]any{
-				"ticket": str(ticketArg),
-				"body":   strN("The draft reply, in markdown.", 1, maxBodyChars),
+				"ticket":         str(ticketArg),
+				"body":           strN("The draft reply, in markdown.", 1, maxBodyChars),
+				"attachment_ids": attachmentsArg,
 			}, "ticket", "body"),
 			Run: draftReply,
 		},
@@ -714,8 +715,9 @@ type draftResult struct {
 
 func draftReply(ctx context.Context, c *caller, raw json.RawMessage) (any, error) {
 	a, err := decode[struct {
-		Ticket string `json:"ticket"`
-		Body   string `json:"body"`
+		Ticket        string   `json:"ticket"`
+		Body          string   `json:"body"`
+		AttachmentIDs []string `json:"attachment_ids"`
 	}](raw)
 	if err != nil {
 		return nil, err
@@ -728,13 +730,17 @@ func draftReply(ctx context.Context, c *caller, raw json.RawMessage) (any, error
 	if err != nil {
 		return nil, err
 	}
+	req := map[string]any{"body_html": html}
+	if err := setAttachments(req, a.AttachmentIDs); err != nil {
+		return nil, err
+	}
 	var d struct {
 		TicketID string `json:"ticket_id"`
 		By       struct {
 			Name string `json:"name"`
 		} `json:"by"`
 	}
-	if err := c.do(ctx, http.MethodPut, "/v1/tickets/"+ref+"/draft", nil, map[string]any{"body_html": html}, &d); err != nil {
+	if err := c.do(ctx, http.MethodPut, "/v1/tickets/"+ref+"/draft", nil, req, &d); err != nil {
 		return nil, err
 	}
 	out := draftResult{TicketID: d.TicketID, By: d.By.Name, Note: "staged, not sent; a teammate reviews and sends it from the ticket"}

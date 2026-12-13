@@ -694,11 +694,11 @@ Each value is overridable: `NOTIFY_EMAIL_DELAY`, `NOTIFY_EMAIL_COOLDOWNS` (e.g. 
 | POST | `/v1/tickets/{id}/messages/{messageId}/purge` | admin, signed-in member; removes a deleted message's text, subject, files and the original email it came in for good, keeping the marker (`purged_at`). What was made from it goes too: its notifications, the text of Ollie's suggested reply to it or sent as it, an action card's summary and arguments, the ticket's AI summary (`custom.ai_summary`, written again on the next summary) and its search index. The ticket's own subject stays as it is, even when it came from the purged message (an email's subject): rename the ticket to change it. Events already delivered to webhooks and copies posted to support channels are not recalled. `422` when it is not deleted first; repeating it returns the marker. Records `message_purged` and an audit entry `message.purged` |
 | GET | `/v1/tickets/{id}/activities` | ascending |
 | GET | `/v1/tickets/{id}/draft` | viewer → `{draft: Draft \| null}` ("Drafts") |
-| PUT | `/v1/tickets/{id}/draft` | agent (`tickets:write`). `{body_html}` → `Draft`; replaces the ticket's draft. Sanitized like a reply, `422` when empty |
+| PUT | `/v1/tickets/{id}/draft` | agent (`tickets:write`). `{body_html, attachment_ids?, version?}` → `Draft`; replaces the ticket's draft, files included. Sanitized like a reply, `422` when empty. `attachment_ids`: the caller's uploads not on a message yet, or files the draft already holds (`422` otherwise). `version`: the one the edit started from, `0` for a new draft; when someone saved since (or the draft was sent or discarded), `409 draft_changed` and nothing changes. Left out, the save always applies ("Drafts") |
 | DELETE | `/v1/tickets/{id}/draft` | agent (`tickets:write`) → 204; idempotent |
 | GET | `/v1/tickets/{id}/visitor-presence` | viewer (`tickets:read`) → `{chat, present, last_seen_at, away_after_seconds, email_follow_up}`. Whether a chat's visitor is on the page, by the chat follow-up's own signal (contracts/teams.md "Chat follow-up"): `present` while one of their widget sessions made a request within `away_after_seconds` (120); `email_follow_up` when an agent's reply would also be emailed while they are away (the widget's `email_follow_up` on, an email known, not blocked). `chat: false` (the rest empty) for a ticket that is not a chat with a contact. Agents on the ticket get `"customer_presence"` when the visitor comes back (contracts/realtime.md "Live events"); going away sends nothing, so read it again after `last_seen_at + away_after_seconds`. A ticket the caller cannot see is `404` |
 | GET | `/v1/tickets/{id}/reply-draft` | agent, signed-in member → `{draft: ReplyDraft \| null}`: the caller's own unsent reply on the ticket ("Reply drafts") |
-| PUT | `/v1/tickets/{id}/reply-draft` | agent (`tickets:write`), signed-in member. `{body_html, attachment_ids?, to?, cc?, bcc?, mailbox_id?, from_account?: {account_id, email?, reply_to?}}` → `{draft}`; saves the caller's own reply, replacing the one before. Sanitized like a reply; `attachment_ids` are the caller's uploads not on a message yet (`422` otherwise). `to`, `cc` and `bcc` (at most 20 each, valid addresses) and the address it goes from are kept as written, checked again when it is sent: `mailbox_id` is an address of the workspace, `from_account` a Collab account the caller sees, not both (`422` otherwise). No text, image or file discards it (`{draft: null}`). A hidden ticket is `404`; an API key is `403` |
+| PUT | `/v1/tickets/{id}/reply-draft` | agent (`tickets:write`), signed-in member. `{body_html, attachment_ids?, to?, cc?, bcc?, mailbox_id?, from_account?: {account_id, email?, reply_to?}}` → `{draft}`; saves the caller's own reply, replacing the one before. Sanitized like a reply; `attachment_ids` are the caller's uploads not on a message yet, or files the ticket's shared draft holds (`422` otherwise). `to`, `cc` and `bcc` (at most 20 each, valid addresses) and the address it goes from are kept as written, checked again when it is sent: `mailbox_id` is an address of the workspace, `from_account` a Collab account the caller sees, not both (`422` otherwise). No text, image or file discards it (`{draft: null}`). A hidden ticket is `404`; an API key is `403` |
 | DELETE | `/v1/tickets/{id}/reply-draft` | agent (`tickets:write`), signed-in member → 204; idempotent |
 | POST | `/v1/tickets/{id}/typing` | agent (`tickets:write`), signed-in member (an API key gets `403`) → 204. A teammate is writing a reply: on a chat ticket with a contact, the visitor's widget gets `"typing"` `{ticket_id, user: {id, name}}` (contracts/realtime.md "Live events"); on other tickets nothing happens. A ticket the caller cannot see is `404`. Clients send it at most every 2.5 s while typing |
 | GET | `/v1/tickets/{id}/threads` | viewer → `{data: Thread[]}`, oldest first ("Threads") |
@@ -769,7 +769,7 @@ Each value is overridable: `NOTIFY_EMAIL_DELAY`, `NOTIFY_EMAIL_COOLDOWNS` (e.g. 
 | GET | `/v1/search?q=&brand_id=` | → `{tickets: Ticket[], contacts: Contact[], articles: KbArticle[], wiki_pages: WikiSearchHit[]}` (8 tickets, 5 of each other kind; each kind only with its read scope; "Search" below). `brand_id` (optional) narrows the articles to what that brand shows: its own and those of every brand |
 | GET | `/v1/reports/overview?from=&to=&team_id=&brand_id=&mailbox_id=&assignee_id=` | → `{created, solved, open_now, first_response_p50_minutes, resolution_p50_minutes, csat_avg, csat_count, sla_breached, by_day: [{date, created, solved}], by_channel: {...}, by_severity: Record<Severity \| "none", number> /* tickets created in the range */, by_agent: [{user, solved, first_response_p50_minutes}], by_team: [{team_id: string \| null, created, solved, open_now, first_response_p50_minutes}], by_brand: [{brand_id, created, solved, open_now, first_response_p50_minutes}]}`. `team_id` (a team, or `none`), `brand_id` and `mailbox_id` (a mailbox: the tickets that reply from it, `tickets.mailbox_id`; or `none`: the tickets without one, such as chats, calls and API tickets) narrow every figure, and `assignee_id` (a member) narrows it to the tickets assigned to them; a member who is not an admin may only name themselves (`403` otherwise). With `settings.reports_team_members`, a team's tickets are also those assigned to its leads and members, and `by_agent` holds only them. `by_agent` is personal, as in the Agents report: owners and admins (and API keys) get every member's row, other members their own row alone (none when they hold no ticket in the range); the other figures name nobody and are the same for everyone. Private teams' tickets are counted, with no subjects or contacts; spam, deleted and merged tickets are not. Every `first_response_p50_minutes` is the median, over tickets created in the range, of the time from a ticket's creation to its first response: `first_responded_at`, a person's first public reply (a member's, including one whose account was since deleted or an imported agent's; never Ollie's, a bot's or an automation's), none on a ticket the team started (a team's reply within a minute of its creation, before any customer message) |
 | GET | `/v1/reports/agents?from=&to=&team_id=&brand_id=&mailbox_id=&assignee_id=` | → `{data: ReportAgent[], online_time: "all" \| "self" \| "none" \| "off"}`, one row per member, most solved first; a member who is not an admin gets their own row only ("Agents report"). Same range, roles, scope and filters as the overview, except `assignee_id`, which answers that member's row alone |
-| POST | `/v1/attachments` | multipart `file` → `Attachment` (unattached, linked when sent). Only whoever uploaded it (that user, or that API key) may send it in `attachment_ids`, and not once an article or changelog entry owns it (`422` otherwise). An upload nothing holds is deleted after 24 hours; a message, a wiki page, an unsent reply draft, a knowledge base article or changelog entry that owns it, or the body of an article or entry of the workspace that links it holds it |
+| POST | `/v1/attachments` | multipart `file` → `Attachment` (unattached, linked when sent). Only whoever uploaded it (that user, or that API key) may send it in `attachment_ids`, or, while a ticket's shared draft holds it, a teammate who sees that ticket ("Drafts"), and not once an article or changelog entry owns it (`422` otherwise). An upload nothing holds is deleted after 24 hours; a message, a wiki page, an unsent reply draft, a ticket's shared draft, a knowledge base article or changelog entry that owns it, or the body of an article or entry of the workspace that links it holds it |
 | GET | `/v1/attachments/{id}` | → 302 to signed URL or streamed. `?stream=1` always streams it from the API, with the same headers (the app's preview reads the file with `fetch`, which cannot follow a redirect to the store's origin): a download (`Content-Disposition: attachment`, raster images `inline`), `X-Content-Type-Options: nosniff` and a sandbox `Content-Security-Policy`. For img tags, the links messages, wiki pages, articles and changelog entries carry when members read them are signed (`?exp=&sig=`) and work for one to two hours. A file on a ticket the caller may not see is `404` (contracts/teams.md "Visibility"); a wiki page's file is read by whoever may see the page (`wiki:read` for a key; contracts/wiki.md "Files"); an article's or changelog entry's file by any member (`kb:read` or `changelog:read` for a key); an upload not sent yet is its uploader's alone (`404` for anyone else) |
 
 #### Agents report
@@ -1000,22 +1000,36 @@ transaction, and cannot be undone. The contact in the path is removed; `into` st
 
 A ticket has at most one shared draft: a pending reply body staged for whoever opens the ticket
 next, by a teammate or by an API client such as an AI agent over MCP (`draft_reply`,
-contracts/agent.md). It is the ticket's, not the staging credential's: every teammate who can see
-the ticket sees the same text in their composer, and the app says who staged it.
+contracts/agent.md), or saved from the composer ("Save as shared draft"). It is the ticket's, not the
+staging credential's: every teammate who can see the ticket sees the same text and files in their
+composer, and the app says who saved it last and when.
 
 ```ts
-type Draft = { ticket_id: string; body_html: string; body_text: string;
-  by: { type: "user" | "api"; name: string; user?: UserRef /* type user */ }; updated_at: string };
+type Draft = { ticket_id: string; body_html: string; body_text: string; attachments: Attachment[];
+  by: { type: "user" | "api"; name: string; user?: UserRef /* type user: who saved it last */ }; updated_at: string;
+  version: number /* moves on with every save */ };
 ```
 
-- Whoever sends it edits it in the composer and sends it as their own reply through
-  `POST /v1/tickets/{id}/messages`, like any reply. Nothing is attributed to who staged it.
+- Whoever opens it edits it in the composer and saves it again (`PUT` with the `version` it was
+  opened at) or sends it as their own reply through `POST /v1/tickets/{id}/messages`, like any reply.
+  Nothing is attributed to who staged it.
+- Editing together: the last save wins, but a save that names its `version` is refused with
+  `409 draft_changed` when someone else saved since. The app then says so, keeps what was typed and
+  offers to load their version or to save its own over it. A new draft is saved with `version: 0`,
+  so one saved meanwhile by a teammate is never replaced unasked. `PUT` without `version` (an API
+  client or `draft_reply`) always applies.
+- `attachments` are the files staged with it: uploads (`POST /v1/attachments`) not on a message
+  yet. They are the ticket's while the draft holds them: every teammate who sees the ticket may open
+  them and send them in `attachment_ids` of a reply or note on this ticket, or keep them when saving
+  the draft again; the uploader rule holds for everything else. The purge of stale uploads leaves
+  them; a reply going out takes the ones it sends, and sending or discarding the draft frees the rest.
 - A reply going out on the ticket clears the draft, whoever or whatever sends it: the composer,
   a support channel thread, Ollie. A customer's message or a note leaves it. `PUT` replaces it;
   `DELETE` discards it without sending.
 - This is not Ollie's suggested reply (contracts/agent.md "Email"), which answers one customer
   message and is sent as written, attributed to the agent.
-- Event: `ticket_draft.updated` (contracts/events.md) with the draft, or `null` once it is gone.
+- Event: `ticket_draft.updated` (contracts/events.md) with the draft, or `null` once it is gone. It
+  is about the ticket, so a private team's ticket tells that team only.
 
 #### Reply drafts
 

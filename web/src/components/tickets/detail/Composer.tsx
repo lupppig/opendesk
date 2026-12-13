@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { tone } from "@/lib/tones";
 import { create } from "zustand";
-import type { Activity, Mailbox, Member, Message, SavedReply, Thread, Ticket, TicketStatus } from "@/lib/api/types";
+import type { Activity, Mailbox, Member, Message, SavedReply, Thread, Ticket, TicketDraft, TicketStatus } from "@/lib/api/types";
 import { api, type SendMessageBody } from "@/lib/api/endpoints";
 import { q, qk, upsertInList } from "@/lib/queries";
 import { useSession } from "@/lib/session";
@@ -37,7 +37,7 @@ import { useTicketViewers } from "../presence";
 import { useUpdateTicket } from "../useTicketActions";
 import { ComposerAiMenu, ComposerAiStatus, ComposerSources, useComposerAi } from "@/components/ai/ticket/ComposerAi";
 import { SuggestedReplyCard } from "./SuggestedReply";
-import { SharedDraftBar } from "./SharedDraft";
+import { SharedDraftBar, useSaveSharedDraft } from "./SharedDraft";
 import { useReplyDraftSync } from "./replyDraft";
 import { replyRecipient } from "./replyRecipient";
 import { backToNote, deliver, hold, undoSeconds as undoSecondsFor, useUnsent, type Upload } from "./outbox";
@@ -423,18 +423,22 @@ export const Composer = forwardRef<
     },
   }));
 
-  // The ticket's shared draft goes into the reply box; discarding it takes it back out.
+  // The ticket's shared draft goes into the reply box with its files; discarding it takes it back out.
   const takeShared = useCallback(
-    (html: string) => {
-      setDraft({ mode: "reply", html });
-      editor.current?.setHtml(html);
+    (d: TicketDraft) => {
+      setDraft({ mode: "reply", html: d.body_html });
+      editor.current?.setHtml(d.body_html);
+      setUploads(d.attachments.map((a) => ({ key: a.id, file: new File([], a.filename, { type: a.content_type }), status: "done" as const, attachment: a })));
     },
     [setDraft],
   );
   const dropShared = useCallback(() => {
     setDraft({ html: "", savedReplyIds: undefined });
     editor.current?.clear();
+    setUploads([]);
   }, [setDraft]);
+  // Save as shared draft: the reply box's text and files, for the team to edit and send.
+  const saveShared = useSaveSharedDraft(ticket.id);
 
   // My own unsent reply is kept on the server, so it follows me to another device and survives a refresh.
   const ownDraft = useReplyDraftSync({
@@ -1048,6 +1052,11 @@ export const Composer = forwardRef<
                     disabled={!canSend}
                     busy={busyUploads}
                     onSchedule={mode === "reply" && !draft.fromNote ? () => setScheduleOpen(true) : undefined}
+                    onShare={
+                      mode === "reply" && !disabled && !scheduled && !!draft.html && !busyUploads
+                        ? () => void saveShared({ html: draft.html, attachmentIds: uploads.filter((u) => u.status === "done" && u.attachment).map((u) => u.attachment!.id) })
+                        : undefined
+                    }
                     onSend={submit}
                     current={ticket.status}
                     phase={phase}

@@ -1,14 +1,15 @@
-// The ticket's shared draft on the mock (contracts/api.md "Drafts"): one pending reply body
-// per ticket, staged by a teammate or by an AI client over MCP (`draft_reply`), shown in
-// every teammate's composer. A reply going out clears it (handlers/tickets.ts).
+// The ticket's shared draft on the mock (contracts/api.md "Drafts"): one pending reply per
+// ticket with its files, staged by a teammate (Save as shared draft) or by an AI client over MCP
+// (`draft_reply`), shown in every teammate's composer. Each save moves its version on; a save
+// from an older one is refused (409 draft_changed). A reply going out clears it (handlers/tickets.ts).
 
 import type { Attachment, ReplyDraft, Ticket, TicketDraft } from "@/lib/api/types";
 import { db, userRef, type WsData } from "../db";
 import { publish } from "../gateway";
-import { del, dispatch, forbidden, get, invalid, notFound, post, put, respond, strArr, type Ctx } from "../router";
+import { del, dispatch, forbidden, get, HttpError, invalid, notFound, post, put, respond, strArr, type Ctx } from "../router";
 import { canSeeAccount } from "./collab";
 import { findTicket } from "../tickets";
-import { nowIso, textToHtml } from "../util";
+import { nowIso, textToHtml, uuid } from "../util";
 
 const store = new WeakMap<WsData, Map<string, TicketDraft>>();
 const drafts = (ws: WsData) => {
@@ -74,14 +75,16 @@ function ticketOf(ctx: Ctx): Ticket {
 }
 
 /** Stages (or replaces) the ticket's draft and tells every open tab. `by` names an AI client; absent, the current user staged it. */
-export function stageDraft(ws: WsData, t: Ticket, html: string, by?: string, opts: { publish?: boolean; at?: string } = {}): TicketDraft {
+export function stageDraft(ws: WsData, t: Ticket, html: string, by?: string, opts: { publish?: boolean; at?: string; attachments?: Attachment[] } = {}): TicketDraft {
   const user = by ? null : userRef(db.meId);
   const d: TicketDraft = {
     ticket_id: t.id,
     body_html: html,
     body_text: text(html),
+    attachments: opts.attachments ?? [],
     by: user ? { type: "user", name: user.name, user } : { type: "api", name: by ?? "API" },
     updated_at: opts.at ?? nowIso(),
+    version: (drafts(ws).get(t.id)?.version ?? 0) + 1,
   };
   drafts(ws).set(t.id, d);
   if (opts.publish ?? true) publish(ws, "ticket_draft.updated", { ticket_id: t.id, draft: d });
@@ -105,7 +108,16 @@ function seedDrafts(ws: WsData) {
       "Could you ask one or two people to sign out and back in to confirm? If anyone still loops back to the sign-in page, send me their email address and the time it happened and I'll check the logs.",
     ].join("\n\n"),
   );
-  stageDraft(ws, t, html, "Claude", { publish: false, at: ws.messages.filter((m) => m.ticket_id === t.id).at(-1)?.created_at });
+  const file: Attachment = {
+    id: uuid(),
+    filename: "sso-certificate.txt",
+    content_type: "text/plain",
+    size_bytes: 412,
+    inline: false,
+    url: `data:text/plain;charset=utf-8,${encodeURIComponent("SHA-256 fingerprint: 4F:1A:9C:22:E0:7B:51:D3\nValid until 2027-12-01\n")}`,
+  };
+  db.attachments.push(file);
+  stageDraft(ws, t, html, "Claude", { publish: false, at: ws.messages.filter((m) => m.ticket_id === t.id).at(-1)?.created_at, attachments: [file] });
 }
 
 export function registerDrafts() {
@@ -117,7 +129,16 @@ export function registerDrafts() {
     if ((ctx.ws.members.find((m) => m.user_id === db.meId)?.role ?? "viewer") === "viewer") throw forbidden("Viewers can't change tickets");
     const html = typeof ctx.body.body_html === "string" ? ctx.body.body_html : "";
     if (!text(html) && !html.includes("<img")) throw invalid("the draft is empty");
-    return stageDraft(ctx.ws, ticketOf(ctx), html);
+    const t = ticketOf(ctx);
+    const current = drafts(ctx.ws).get(t.id);
+    const ids = strArr(ctx.body.attachment_ids) ?? [];
+    if (ids.length > 20) throw invalid("at most 20 attachments per message");
+    const attachments = ids.map((id) => db.attachments.find((a) => a.id === id));
+    if (attachments.some((a) => !a)) throw invalid("attachment_ids must be your uploads that are not attached to a message yet");
+    const version = ctx.body.version;
+    if (typeof version === "number" && version !== (current?.version ?? 0))
+      throw new HttpError(409, "draft_changed", "Someone else saved this draft since you opened it. Load their version, or save yours again to replace it.");
+    return stageDraft(ctx.ws, t, html, undefined, { attachments: attachments as Attachment[] });
   });
 
   get("/v1/tickets/:id/reply-draft", (ctx) => ({ draft: readDraft(ctx.ws, ownDrafts(ctx.ws).get(ticketOf(ctx).id)) }));

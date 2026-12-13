@@ -255,6 +255,19 @@ An email you receive keeps its remote images hidden until you click **Load image
 
 What you write in the reply box is saved as you go, on the server. Close the tab, refresh, or open the same ticket on another device, and your reply is back in the box with its files, who it goes to (To, Cc and Bcc) and the address it goes from. An address that was turned off or removed since is left out, and the reply goes from the ticket's address instead. It is yours alone: teammates don't see it, and it is cleared when you send the reply or empty the box. A draft you don't touch for 30 days is removed. A reply a teammate or an AI agent staged for the ticket waits as a separate banner while you have your own text in the box.
 
+### Share a draft with your team
+
+To have a teammate finish or check a reply before it goes out, open the arrow beside **Send** and choose **Save as shared draft**. The text and its files become the ticket's shared draft. Anyone who can see the ticket finds it in their reply box when they open it, or on a bar above the box with **Use it** while they have their own text there. The bar says who saved it last and when.
+
+Whoever has it open can edit it, add or remove files, and **Save as shared draft** again, or send it as their own reply. Sending it puts its files on the reply and removes the draft; **Discard** removes it without sending.
+
+When two people work on it at once, the last save wins, but nobody overwrites a teammate by accident:
+
+- Saving over a shared draft you never opened asks first.
+- If someone saved since you opened it, the bar says **Sam saved a newer version**, with **Load it**. Saving yours anyway asks first and replaces theirs.
+
+A reply an AI agent stages through the API or MCP (`draft_reply`) is a shared draft too, with any files it attached. The draft and its files follow the ticket's visibility: on a private team's ticket, only that team sees them.
+
 ### Take back, turn into a note or delete
 
 - **Undo send**: an email reply waits a few seconds before it goes out (5 by default); a chat reply goes at once unless you give chat a wait too. Both are set in **Settings → Workspace**. Until then the timeline and a notice offer **Undo**, which puts it back in the reply box, **Turn into internal note**, and **Send now**. A reply that mentions a teammate with `@` asks first whether it was meant as a note. A reply that still holds a note in square brackets that an AI draft left to fill in, like *[confirm the refund amount]*, asks first too: **Fill it in** selects it, **Send anyway** sends the reply as it is. Links, `[#123]`-style references, quoted text and code don't count.

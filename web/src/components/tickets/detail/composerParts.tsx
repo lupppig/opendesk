@@ -64,7 +64,7 @@ export function UploadChip({ u, onRemove }: { u: Upload; onRemove: () => void })
   const label = (
     <>
       <span className="block truncate text-[11.5px] group-hover:underline">{u.file.name}</span>
-      <span className="mono block text-[10px] text-fg-4">{u.status === "uploading" ? t("composer.uploading") : u.status === "error" ? t("composer.failed") : bytes(u.file.size)}</span>
+      <span className="mono block text-[10px] text-fg-4">{u.status === "uploading" ? t("composer.uploading") : u.status === "error" ? t("composer.failed") : bytes(u.attachment?.size_bytes ?? u.file.size)}</span>
     </>
   );
   return (

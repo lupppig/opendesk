@@ -343,7 +343,8 @@ func PostMessage(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Principal
 	if bodyText == "" && len(attIDs) == 0 && !strings.Contains(bodyHTML, "<img") {
 		return domain.Message{}, httpx.Validation("the message is empty")
 	}
-	if err := hd.CheckAttachments(ctx, tx, wid, attIDs, hd.Uploader{User: p.ActorUserID(), APIKey: p.ActorAPIKeyID()}); err != nil {
+	// The files of the ticket's shared draft go out with it, whoever staged them.
+	if err := checkTicketAttachments(ctx, tx, wid, tid, attIDs, hd.Uploader{User: p.ActorUserID(), APIKey: p.ActorAPIKeyID()}); err != nil {
 		return domain.Message{}, err
 	}
 	fromNote, err := noteForReply(ctx, tx, p, tid, b)

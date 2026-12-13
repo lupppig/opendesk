@@ -15,7 +15,7 @@ import (
 // Files (contracts/api.md "Knowledge base"): a body keeps one of our files as its plain path,
 // /v1/attachments/<id>. As an article or changelog entry is saved, each upload its body names
 // that the person or key saving it uploaded, and that nothing else holds (a message, a wiki
-// page, another article or entry, an unsent reply draft), becomes its own. A file the body no
+// page, another article or entry, an unsent reply draft or a ticket's shared draft), becomes its own. A file the body no
 // longer names, or every file of one being deleted, passes to another article of the
 // workspace whose body names it (a published one first, then the oldest), else to such a
 // changelog entry; one nobody names is let go, and the sweep of unattached uploads removes it
@@ -38,7 +38,8 @@ func holdFiles(ctx context.Context, tx pgx.Tx, p *auth.Principal, col hd.FileHol
 		WHERE a.workspace_id = $1 AND a.id = ANY($2) AND a.message_id IS NULL AND a.wiki_page_id IS NULL
 		AND a.kb_article_id IS NULL AND a.changelog_entry_id IS NULL
 		AND (a.uploaded_by = $4 OR a.uploaded_by_api_key_id = $5)
-		AND NOT EXISTS (SELECT 1 FROM ticket_reply_drafts rd WHERE rd.workspace_id = a.workspace_id AND a.id = ANY(rd.attachment_ids))`,
+		AND NOT EXISTS (SELECT 1 FROM ticket_reply_drafts rd WHERE rd.workspace_id = a.workspace_id AND a.id = ANY(rd.attachment_ids))
+		AND NOT EXISTS (SELECT 1 FROM ticket_drafts td WHERE td.workspace_id = a.workspace_id AND a.id = ANY(td.attachment_ids))`,
 		p.WorkspaceID, files, owner, user, key)
 	return err
 }

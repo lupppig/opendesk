@@ -94,6 +94,10 @@ type storedAttachment struct {
 	WikiPage         *uuid.UUID
 	KbArticle        *uuid.UUID
 	ChangelogEntry   *uuid.UUID
+	// The ticket whose shared draft holds an upload not yet sent, if one does.
+	DraftHeld     bool
+	DraftTeam     *uuid.UUID
+	DraftAssignee *uuid.UUID
 }
 
 func loadStored(ctx context.Context, q db.Querier, id uuid.UUID) (storedAttachment, error) {
@@ -101,12 +105,15 @@ func loadStored(ctx context.Context, q db.Querier, id uuid.UUID) (storedAttachme
 	err := q.QueryRow(ctx, `SELECT a.workspace_id, a.filename, a.content_type, a.size_bytes, a.storage_key,
 		a.uploaded_by_contact_id, a.uploaded_by, a.uploaded_by_api_key_id, t.contact_id, m.kind,
 		COALESCE(t.deleted_at IS NOT NULL, false), COALESCE(m.deleted_at IS NOT NULL, false), m.id IS NOT NULL, t.team_id, t.assignee_id, a.wiki_page_id,
-		a.kb_article_id, a.changelog_entry_id
+		a.kb_article_id, a.changelog_entry_id, dt.id IS NOT NULL, dt.team_id, dt.assignee_id
 		FROM attachments a LEFT JOIN messages m ON m.id = a.message_id LEFT JOIN tickets t ON t.id = m.ticket_id
+		LEFT JOIN LATERAL (SELECT x.id, x.team_id, x.assignee_id FROM ticket_drafts td JOIN tickets x ON x.id = td.ticket_id
+			WHERE a.message_id IS NULL AND td.workspace_id = a.workspace_id AND a.id = ANY(td.attachment_ids) AND x.deleted_at IS NULL
+			LIMIT 1) dt ON true
 		WHERE a.id = $1`, id).Scan(&a.WorkspaceID, &a.Filename, &a.ContentType, &a.Size, &a.Key,
 		&a.UploaderContact, &a.UploaderUser, &a.UploaderKey, &a.TicketContact, &a.MessageKind, &a.TicketDeleted,
 		&a.MessageDeleted, &a.TicketIsAttached, &a.TicketTeam, &a.TicketAssignee, &a.WikiPage,
-		&a.KbArticle, &a.ChangelogEntry)
+		&a.KbArticle, &a.ChangelogEntry, &a.DraftHeld, &a.DraftTeam, &a.DraftAssignee)
 	return a, err
 }
 
@@ -114,7 +121,7 @@ func loadStored(ctx context.Context, q db.Querier, id uuid.UUID) (storedAttachme
 // see the ticket carrying it (contracts/teams.md "Visibility"), who may see the wiki page
 // holding it (contracts/wiki.md "Files"), any member (or a key that reads the knowledge base
 // or changelog) for a file a knowledge base article or changelog entry holds, or who uploaded
-// it while it is not sent yet, or the visitor who uploaded the file or whose conversation carries it
+// it (or who may see the ticket whose shared draft holds it) while it is not sent yet, or the visitor who uploaded the file or whose conversation carries it
 // in a public reply. A deleted message's files are an admin's alone, as its text is: only
 // links signed for the deleted message (handed to admins with it) open them, and a link
 // handed out before it was deleted no longer does.
@@ -150,11 +157,16 @@ func mayRead(r *http.Request, q db.Querier, id uuid.UUID, a storedAttachment) (b
 		}
 		if !a.TicketIsAttached {
 			// An upload not yet sent is its uploader's alone (a private Collab draft's
-			// pictures included), as attaching it is.
-			if p.Kind == auth.KindUser {
-				return a.UploaderUser != nil && *a.UploaderUser == p.UserID, nil
+			// pictures included), as attaching it is, unless a ticket's shared draft holds
+			// it: then everyone who sees that ticket may open it, as they may send it.
+			if p.Kind == auth.KindUser && a.UploaderUser != nil && *a.UploaderUser == p.UserID ||
+				p.Kind == auth.KindAPIKey && a.UploaderKey != nil && *a.UploaderKey == p.APIKeyID {
+				return true, nil
 			}
-			return a.UploaderKey != nil && *a.UploaderKey == p.APIKeyID, nil
+			if a.DraftHeld {
+				return domain.CanSee(r.Context(), q, p, a.DraftTeam, a.DraftAssignee)
+			}
+			return false, nil
 		}
 		return domain.CanSee(r.Context(), q, p, a.TicketTeam, a.TicketAssignee)
 	case auth.KindVisitor:

@@ -172,22 +172,9 @@ func loadReplyDraft(ctx context.Context, q db.Querier, wid, tid, uid uuid.UUID) 
 		s := ScheduledSend{SendAt: *sendAt}.from(in)
 		d.Schedule = &s
 	}
-	if len(ids) > 0 {
-		// Only files still there: a purged upload is dropped from the draft.
-		rows, err := q.Query(ctx, `SELECT id, filename, content_type, size_bytes, inline FROM attachments
-			WHERE workspace_id = $1 AND id = ANY($2) AND message_id IS NULL ORDER BY created_at`, wid, ids)
-		if err != nil {
-			return nil, err
-		}
-		d.Attachments, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Attachment, error) {
-			var a domain.Attachment
-			err := r.Scan(&a.ID, &a.Filename, &a.ContentType, &a.SizeBytes, &a.Inline)
-			a.URL = domain.AttachmentURL(a.ID)
-			return a, err
-		})
-		if err != nil {
-			return nil, err
-		}
+	// Only files still there: a purged upload is dropped from the draft.
+	if d.Attachments, err = loadUploads(ctx, q, wid, ids); err != nil {
+		return nil, err
 	}
 	return &d, nil
 }
@@ -267,7 +254,7 @@ func registerReplyDrafts(d *deps.Deps, api huma.API) {
 						p.WorkspaceID, tid, p.UserID)
 					return err
 				}
-				if err := hd.CheckAttachments(ctx, tx, p.WorkspaceID, attIDs, hd.Uploader{User: &p.UserID}); err != nil {
+				if err := checkTicketAttachments(ctx, tx, p.WorkspaceID, tid, attIDs, hd.Uploader{User: &p.UserID}); err != nil {
 					return err
 				}
 				r, err := parseDraftRecipients(ctx, tx, p, in.Body.To, in.Body.Cc, in.Body.Bcc, in.Body.MailboxID, in.Body.FromAccount)

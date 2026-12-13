@@ -714,6 +714,8 @@ export const api = {
     /** The ticket's shared draft (contracts/api.md "Drafts"): staged for the team, sent by whoever picks it up. */
     draft: {
       get: (id: string) => http.get<{ draft: T.TicketDraft | null }>(`/v1/tickets/${id}/draft`),
+      /** Saves the reply box as the shared draft; `version` is the one it started from (0: a new draft), 409 draft_changed when someone saved since. */
+      save: (id: string, b: { body_html: string; attachment_ids?: string[]; version?: number }) => http.put<T.TicketDraft>(`/v1/tickets/${id}/draft`, b),
       discard: (id: string) => http.del(`/v1/tickets/${id}/draft`),
     },
     /** My own unsent reply on the ticket, saved as I type (contracts/api.md "Reply drafts"). */

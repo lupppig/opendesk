@@ -1,4 +1,5 @@
-// The composer's send control: Send, a menu that sends and sets a status, and, where the
+// The composer's send control: Send, a menu that sends and sets a status, sends later or saves
+// the reply as the ticket's shared draft for the team (SharedDraft.tsx), and, where the
 // workspace asks for it (settings.send_and_finish_button), sending and finishing on a segment
 // of its own before Send ("Send and solve", "Send and close"). To keep that segment in view on
 // a narrow reply box the formatting buttons fold into one first; only where even that leaves
@@ -71,6 +72,7 @@ export function SendButton({
   busy,
   onSend,
   onSchedule,
+  onShare,
   current,
   phase,
   sentWith,
@@ -86,6 +88,8 @@ export function SendButton({
   busy: boolean;
   onSend: (s?: TicketStatus) => void;
   onSchedule?: () => void;
+  /** Saves the reply as the ticket's shared draft, for a teammate to edit and send; absent when it can't be saved. */
+  onShare?: () => void;
   current: TicketStatus;
   phase: Phase;
   /** The status the last send set, so its own segment shows the spinner and the check. */
@@ -110,7 +114,7 @@ export function SendButton({
   useLayoutEffect(() => onFold?.(fold), [fold, onFold]);
   const { button: own, menu: options } = choose(layout !== "menu");
   const includes = !!include && (include.quoted > 0 || include.files.length > 0);
-  const menu = options.length > 0 || includes || !!onSchedule;
+  const menu = options.length > 0 || includes || !!onSchedule || !!onShare;
   const along = useIncludeSummary(include);
   const status = (s: TicketStatus) => display.status(s).toLowerCase();
   // The header's words for finishing: "Send and solve", "Send and close", "Send and mark as Done".
@@ -163,7 +167,7 @@ export function SendButton({
         <M.Root>
           {/* Choosing what goes along works before the draft can be sent. */}
           <Tooltip content={includes ? t("side.optionsHint") : undefined}>
-            <M.Trigger asChild disabled={disabled && !includes}>
+            <M.Trigger asChild disabled={disabled && !includes && !onShare}>
               <Button
                 variant="primary"
                 size="sm"
@@ -177,6 +181,7 @@ export function SendButton({
           <M.Portal>
             <M.Content side="top" align="end" sideOffset={6} className={cn(floatingPanel, includes ? "w-[300px]" : "min-w-[230px]", "p-1")}>
               {onSchedule && <M.Item disabled={disabled} onSelect={onSchedule} className="flex h-8 cursor-default items-center rounded-md px-2 text-[12.5px] outline-none data-[highlighted]:bg-hover">{t("composer.sendLater")}</M.Item>}
+              {onShare && <M.Item onSelect={onShare} className="flex h-8 cursor-default items-center rounded-md px-2 text-[12.5px] outline-none data-[highlighted]:bg-hover">{t("composer.saveShared")}</M.Item>}
               {includes && <SideIncludeItems inc={include} />}
               {includes && options.length > 0 && <M.Separator className="-mx-1 my-1 h-px bg-line" />}
               {options.length > 0 && <div className="label-caps px-2 pb-1 pt-1.5">{t("composer.andStatus", { label })}</div>}

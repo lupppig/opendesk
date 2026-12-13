@@ -2852,9 +2852,13 @@ export type TicketDraft = {
   ticket_id: string;
   body_html: string;
   body_text: string;
-  /** Who staged it: a teammate, or an API client (an AI agent over MCP) by its key's name. */
+  /** The files staged with it, still unsent; any teammate on the ticket may send them. */
+  attachments: Attachment[];
+  /** Who saved it last: a teammate, or an API client (an AI agent over MCP) by its key's name. */
   by: { type: "user" | "api"; name: string; user?: UserRef };
   updated_at: string;
+  /** Moves on with every save; a save names the version it started from. */
+  version: number;
 };
 
 /** The signed-in member's own unsent reply on a ticket (contracts/api.md "Reply drafts"): private, kept on the server. */
