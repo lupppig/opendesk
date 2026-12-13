@@ -735,7 +735,7 @@ connectors (Claude, ChatGPT) connect with a sign-in instead of a key. Owner: `in
 
 | endpoint | does |
 | --- | --- |
-| `GET /.well-known/oauth-protected-resource` and `.../oauth-protected-resource/mcp` | Protected Resource Metadata (RFC 9728): `resource` = `{API_URL}/mcp`, `authorization_servers` = [`{API_URL}`], `scopes_supported` |
+| `GET /.well-known/oauth-protected-resource`, `.../oauth-protected-resource/` and `.../oauth-protected-resource/mcp` | Protected Resource Metadata (RFC 9728): `resource` = `{API_URL}/mcp`, `authorization_servers` = [`{API_URL}`], `scopes_supported` |
 | `GET /.well-known/oauth-authorization-server` | Authorization Server Metadata (RFC 8414); issuer `{API_URL}` |
 | `POST /oauth/register` | Dynamic Client Registration (RFC 7591), JSON |
 | `GET /oauth/authorize` | starts the authorization code flow |

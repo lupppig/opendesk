@@ -76,8 +76,8 @@ func (e *env) authorize(clientID, challenge, scope string) uuid.UUID {
 	}
 	res := e.Do("GET", "/oauth/authorize?"+q.Encode(), hdtest.Auth{}, nil).Want(e.T, http.StatusFound)
 	loc, _ := url.Parse(res.Header.Get("Location"))
-	if !strings.HasPrefix(res.Header.Get("Location"), "http://app.test/oauth/consent?") {
-		e.T.Fatalf("authorize redirect: %s", res.Header.Get("Location"))
+	if !strings.HasPrefix(res.Header.Get("Location"), "http://app.test/oauth/consent?") || res.Header.Get("Cache-Control") != "no-store" {
+		e.T.Fatalf("authorize redirect: %s %q", res.Header.Get("Location"), res.Header.Get("Cache-Control"))
 	}
 	id, err := uuid.Parse(loc.Query().Get("request"))
 	if err != nil {
@@ -138,7 +138,7 @@ func (e *env) connectAs(u hdtest.User, scope string) (registered, tokens) {
 
 func TestOAuthMetadata(t *testing.T) {
 	e := newEnv(t)
-	for _, p := range []string{"/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"} {
+	for _, p := range []string{"/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/", "/.well-known/oauth-protected-resource/mcp"} {
 		res := e.Do("GET", p, hdtest.Auth{Header: map[string]string{"Origin": "https://claude.ai"}}, nil).Want(t, 200)
 		m := res.Map(t)
 		if m["resource"] != "http://api.test/mcp" || m["authorization_servers"].([]any)[0] != "http://api.test" {
@@ -404,9 +404,9 @@ func TestOAuthAuthorizeValidation(t *testing.T) {
 	} {
 		v := base()
 		mod(v)
-		loc := e.Do("GET", "/oauth/authorize?"+v.Encode(), hdtest.Auth{}, nil).Want(t, 302).Header.Get("Location")
-		if !strings.HasPrefix(loc, "http://app.test/oauth/consent?error=") {
-			t.Fatalf("%v: %s", v, loc)
+		res := e.Do("GET", "/oauth/authorize?"+v.Encode(), hdtest.Auth{}, nil).Want(t, 302)
+		if loc := res.Header.Get("Location"); !strings.HasPrefix(loc, "http://app.test/oauth/consent?error=") || res.Header.Get("Cache-Control") != "no-store" {
+			t.Fatalf("%v: %s %q", v, loc, res.Header.Get("Cache-Control"))
 		}
 	}
 	// PKCE is S256 only and required; resource must be this server. Clients register

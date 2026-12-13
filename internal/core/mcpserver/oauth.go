@@ -88,6 +88,7 @@ func ResourceMetadataURL(d *deps.Deps) string { return d.Cfg.APIURL + pathResour
 
 func (o *oauth) mount(r chi.Router) {
 	r.Get(pathResourceMeta, o.resourceMetadata)
+	r.Get(pathResourceMeta+"/", o.resourceMetadata)
 	r.Get(pathResourceMeta+Path, o.resourceMetadata)
 	r.Get(pathServerMeta, o.serverMetadata)
 	r.Post(pathRegister, o.register)
@@ -347,6 +348,7 @@ func loadClient(ctx context.Context, q db.Querier, id uuid.UUID) (*oauthClient, 
 }
 
 func (o *oauth) authorize(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	if !o.d.Limiter.Allow("mcp:oauth:authorize:"+o.clientIP(r), authorizePerMinute, time.Minute) {
 		tooMany(w, r, authorizePerMinute)
 		return

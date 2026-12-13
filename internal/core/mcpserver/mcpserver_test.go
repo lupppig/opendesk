@@ -242,6 +242,13 @@ func TestOrigin(t *testing.T) {
 	}
 }
 
+func TestInstructionsLead(t *testing.T) {
+	// Hosts can show the first paragraph alone, so it stays within 512 characters.
+	if lead, _, _ := strings.Cut(instructions, "\n\n"); len(lead) > 512 {
+		t.Fatalf("first paragraph is %d characters", len(lead))
+	}
+}
+
 func TestToolsFollowScopes(t *testing.T) {
 	e := newEnv(t)
 	got := toolNames(t, e.session(e.APIKey(e.WS, auth.ScopeTicketsRead)))

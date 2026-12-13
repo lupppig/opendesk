@@ -545,7 +545,7 @@ Core notes:
   apply current ticket visibility, including assignment; hidden or deleted tickets' records are unavailable.
   Admin status alone does not grant private-team access. Recording runs after the answer in the background;
   rate-limited and replayed requests are recorded too.
-- MCP OAuth (outside `/v1`, `contracts/agent.md` "OAuth"): `/.well-known/oauth-protected-resource[/mcp]`,
+- MCP OAuth (outside `/v1`, `contracts/agent.md` "OAuth"): `/.well-known/oauth-protected-resource[/ or /mcp]`,
   `/.well-known/oauth-authorization-server`, `POST /oauth/register`, `GET /oauth/authorize`, `POST /oauth/token`,
   `POST /oauth/revoke`. A user acting through an OAuth grant is bound by the granted scopes like an API key, on top of
   their role; account routes and routes API keys may not call refuse it.
