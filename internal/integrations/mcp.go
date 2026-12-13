@@ -15,10 +15,12 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	"github.com/useopendesk/opendesk/internal/netsafe"
 	"github.com/useopendesk/opendesk/internal/version"
@@ -33,16 +35,44 @@ const (
 )
 
 // errUnauthorized means the server refused the credentials (401). challenge is its
-// WWW-Authenticate header, for OAuth discovery.
-type errUnauthorized struct{ challenge string }
+// WWW-Authenticate header, for OAuth discovery; reason is the server's own short word.
+type errUnauthorized struct{ challenge, reason string }
 
 func (e *errUnauthorized) Error() string { return "the server asked to sign in again" }
 
 // errSessionGone means the server forgot our MCP session (404 with a session id).
 var errSessionGone = errors.New("mcp session expired")
 
-// errTransport means the URL does not speak Streamable HTTP (4xx on initialize).
+// errTransport matches an answer to initialize that the older HTTP+SSE transport would
+// also give (400, 404 or 405 to a POST): the server may speak only that one.
 var errTransport = errors.New("not a streamable HTTP endpoint")
+
+// statusError is a request the server answered with an error status: the step it
+// answered and the server's own short reason, when its body gives one.
+type statusError struct {
+	status int
+	method string
+	reason string
+}
+
+func (e *statusError) Error() string {
+	msg := fmt.Sprintf("the server answered %d to %s", e.status, e.method)
+	if e.status == http.StatusForbidden {
+		msg = fmt.Sprintf("the server refused access (403) to %s", e.method)
+	}
+	if e.reason != "" {
+		msg += ": " + e.reason
+	}
+	if e.status == http.StatusForbidden {
+		msg += ". Check the account's permissions"
+	}
+	return msg
+}
+
+func (e *statusError) Is(target error) bool {
+	return target == errTransport && e.method == "initialize" &&
+		(e.status == http.StatusBadRequest || e.status == http.StatusNotFound || e.status == http.StatusMethodNotAllowed)
+}
 
 // RemoteError is a JSON-RPC error from the server, safe to show: code and a clipped message.
 type RemoteError struct {
@@ -202,16 +232,24 @@ func newSession(c *http.Client, endpoint, bearer string) *session {
 	return &session{http: c, url: endpoint, bearer: bearer, used: time.Now()}
 }
 
-// open runs the initialize handshake, trying Streamable HTTP first.
+// open runs the initialize handshake over Streamable HTTP. When the answer is one the
+// older HTTP+SSE transport would also give, the server speaks that transport if a GET
+// opens a stream naming its endpoint; otherwise the first answer is the error, since it
+// is the one that says what the server refused.
 func (s *session) open(ctx context.Context) error {
-	err := s.initialize(ctx)
-	if errors.Is(err, errTransport) {
-		s.mu.Lock()
-		s.legacy = true
-		s.mu.Unlock()
-		return nil // each legacy operation opens its own stream and handshake
+	first := s.initialize(ctx)
+	if !errors.Is(first, errTransport) {
+		return first
 	}
-	return err
+	ls, err := openLegacy(ctx, s)
+	if err != nil {
+		return first
+	}
+	ls.close() // each legacy operation opens its own stream and handshake
+	s.mu.Lock()
+	s.legacy = true
+	s.mu.Unlock()
+	return nil
 }
 
 func (s *session) initialize(ctx context.Context) error {
@@ -335,15 +373,25 @@ func (s *session) notify(ctx context.Context, method string) error {
 	if err != nil {
 		return transportError(err)
 	}
+	defer resp.Body.Close()
+	if err := s.statusErr(resp, method); err != nil {
+		return err
+	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
-	resp.Body.Close()
-	if resp.StatusCode == http.StatusUnauthorized {
-		return &errUnauthorized{challenge: resp.Header.Get("WWW-Authenticate")}
-	}
-	if resp.StatusCode >= 400 {
-		return fmt.Errorf("the server refused the request (%d)", resp.StatusCode)
-	}
 	return nil
+}
+
+// statusErr reads an error answer: a 401 for sign-in, else the status, the step and the
+// server's own reason. It is nil for a success.
+func (s *session) statusErr(resp *http.Response, method string) error {
+	if resp.StatusCode < 400 {
+		return nil
+	}
+	reason := s.serverReason(resp)
+	if resp.StatusCode == http.StatusUnauthorized {
+		return &errUnauthorized{challenge: resp.Header.Get("WWW-Authenticate"), reason: reason}
+	}
+	return &statusError{status: resp.StatusCode, method: method, reason: reason}
 }
 
 // roundTrip posts one request and reads its response from JSON or an SSE stream.
@@ -368,18 +416,11 @@ func (s *session) roundTrip(ctx context.Context, method string, params any, init
 	s.used = time.Now()
 	hadSession := s.sessionID != ""
 	s.mu.Unlock()
-	switch {
-	case resp.StatusCode == http.StatusUnauthorized:
-		return nil, nil, &errUnauthorized{challenge: resp.Header.Get("WWW-Authenticate")}
-	case resp.StatusCode == http.StatusNotFound && hadSession && !initializing:
+	if resp.StatusCode == http.StatusNotFound && hadSession && !initializing {
 		return nil, nil, errSessionGone
-	case initializing && (resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusMethodNotAllowed ||
-		resp.StatusCode == http.StatusBadRequest):
-		return nil, nil, errTransport
-	case resp.StatusCode == http.StatusForbidden:
-		return nil, nil, errors.New("the server refused access (403). Check the account's permissions")
-	case resp.StatusCode >= 400:
-		return nil, nil, fmt.Errorf("the server answered %d", resp.StatusCode)
+	}
+	if err := s.statusErr(resp, method); err != nil {
+		return nil, nil, err
 	}
 	ct, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	var msg *rpcMessage
@@ -396,7 +437,7 @@ func (s *session) roundTrip(ctx context.Context, method string, params any, init
 		return nil, nil, err
 	}
 	if msg.Error != nil {
-		return nil, nil, &RemoteError{Code: msg.Error.Code, Message: clip(msg.Error.Message, 300)}
+		return nil, nil, &RemoteError{Code: msg.Error.Code, Message: cleanReason(msg.Error.Message, s.bearer)}
 	}
 	return msg.Result, resp.Header, nil
 }
@@ -498,15 +539,15 @@ func openLegacy(ctx context.Context, s *session) (*legacyStream, error) {
 		cancel()
 		return nil, transportError(err)
 	}
-	if resp.StatusCode == http.StatusUnauthorized {
+	if err := s.statusErr(resp, "the request for its event stream"); err != nil {
 		resp.Body.Close()
 		cancel()
-		return nil, &errUnauthorized{challenge: resp.Header.Get("WWW-Authenticate")}
+		return nil, err
 	}
 	if resp.StatusCode != http.StatusOK {
 		resp.Body.Close()
 		cancel()
-		return nil, fmt.Errorf("the server answered %d", resp.StatusCode)
+		return nil, &statusError{status: resp.StatusCode, method: "the request for its event stream"}
 	}
 	ls := &legacyStream{s: s, cancel: cancel, waiting: map[string]chan *rpcMessage{}, done: make(chan struct{})}
 	endpoint := make(chan string, 1)
@@ -578,13 +619,11 @@ func (ls *legacyStream) request(ctx context.Context, method string, params any, 
 	if err != nil {
 		return nil, transportError(err)
 	}
+	err = ls.s.statusErr(resp, method)
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
 	resp.Body.Close()
-	if resp.StatusCode == http.StatusUnauthorized {
-		return nil, &errUnauthorized{challenge: resp.Header.Get("WWW-Authenticate")}
-	}
-	if resp.StatusCode >= 400 {
-		return nil, fmt.Errorf("the server answered %d", resp.StatusCode)
+	if err != nil {
+		return nil, err
 	}
 	if notification {
 		return nil, nil
@@ -592,7 +631,7 @@ func (ls *legacyStream) request(ctx context.Context, method string, params any, 
 	select {
 	case msg := <-ch:
 		if msg.Error != nil {
-			return nil, &RemoteError{Code: msg.Error.Code, Message: clip(msg.Error.Message, 300)}
+			return nil, &RemoteError{Code: msg.Error.Code, Message: cleanReason(msg.Error.Message, ls.s.bearer)}
 		}
 		return msg.Result, nil
 	case <-ls.done:
@@ -692,6 +731,65 @@ func transportError(err error) error {
 		return errors.New("the server's address is not a public internet address")
 	}
 	return errors.New("the server could not be reached")
+}
+
+// maxReason bounds a server's own words in an error.
+const maxReason = 200
+
+// serverReason is the short reason a server gives in an error answer's body: a
+// JSON-RPC error's message, an OAuth error with its description, or a short plain-text
+// body. Headers are never read.
+func (s *session) serverReason(resp *http.Response) string {
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	text := jsonReason(raw)
+	if ct, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type")); text == "" && ct == "text/plain" && len(raw) <= 1024 {
+		text = string(raw)
+	}
+	return cleanReason(text, s.bearer)
+}
+
+func jsonReason(raw []byte) string {
+	var body struct {
+		Error            json.RawMessage `json:"error"`
+		ErrorDescription string          `json:"error_description"`
+		Message          string          `json:"message"`
+	}
+	if json.Unmarshal(raw, &body) != nil {
+		return ""
+	}
+	var rpc struct {
+		Message string `json:"message"`
+	}
+	var code string
+	switch {
+	case json.Unmarshal(body.Error, &rpc) == nil && strings.TrimSpace(rpc.Message) != "":
+		return rpc.Message
+	case json.Unmarshal(body.Error, &code) == nil && strings.TrimSpace(code) != "":
+		if strings.TrimSpace(body.ErrorDescription) != "" {
+			return code + ": " + body.ErrorDescription
+		}
+		return code
+	}
+	return body.Message
+}
+
+var bearerText = regexp.MustCompile(`(?i)bearer\s+\S+`)
+
+// cleanReason makes a server's words safe to show and store: the connection's own token
+// and anything sent as a bearer are masked, control and formatting characters dropped,
+// spaces collapsed, and the text clipped.
+func cleanReason(text, bearer string) string {
+	if bearer != "" {
+		text = strings.ReplaceAll(text, bearer, "[token]")
+	}
+	text = bearerText.ReplaceAllString(text, "Bearer [token]")
+	text = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return ' '
+		}
+		return r
+	}, strings.ToValidUTF8(text, ""))
+	return clip(strings.Join(strings.Fields(text), " "), maxReason)
 }
 
 func clip(s string, n int) string {

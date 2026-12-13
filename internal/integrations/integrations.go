@@ -332,7 +332,11 @@ func (s *Service) withSession(ctx context.Context, x *row, fn func(*session) err
 		}
 	}
 	if errors.As(err, &ua) {
-		err = errors.New("the server refused the credentials. Reconnect the integration")
+		msg := "the server refused the credentials"
+		if ua.reason != "" {
+			msg += " (" + ua.reason + ")"
+		}
+		err = errors.New(msg + ". Reconnect the integration")
 		s.markError(context.WithoutCancel(ctx), x, err.Error())
 	}
 	return err

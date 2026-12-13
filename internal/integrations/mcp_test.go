@@ -3,6 +3,7 @@ package integrations
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -500,6 +501,59 @@ func TestOAuthIssuerMustMatch(t *testing.T) {
 		named = c.named
 		if _, _, _, err := s.discover(context.Background(), origin+"/mcp"); (err == nil) != c.ok {
 			t.Fatalf("issuer %q: err %v", c.named, err)
+		}
+	}
+}
+
+// slackLike answers initialize the way a Streamable HTTP server refusing the request does:
+// 400 with a JSON-RPC error, and no SSE stream on GET.
+type slackLike struct{ get int }
+
+func (f slackLike) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(f.get)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusBadRequest)
+	_, _ = io.WriteString(w, `{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"app_not_allowed\u0007: only approved apps, saw Bearer xoxp-secret-1"}}`)
+}
+
+// TestFirstAnswerOutlivesFallback: when initialize is refused and the server opens no
+// legacy stream either, the error is the server's first answer with its own reason.
+func TestFirstAnswerOutlivesFallback(t *testing.T) {
+	for _, get := range []int{http.StatusBadRequest, http.StatusMethodNotAllowed, http.StatusUnauthorized} {
+		srv := httptest.NewServer(slackLike{get: get})
+		err := newSession(http.DefaultClient, srv.URL+"/mcp", "xoxp-secret-1").open(context.Background())
+		srv.Close()
+		if err == nil {
+			t.Fatalf("GET %d: opened", get)
+		}
+		msg := err.Error()
+		if !strings.HasPrefix(msg, "the server answered 400 to initialize: app_not_allowed") || strings.Contains(msg, "xoxp-secret-1") ||
+			strings.ContainsRune(msg, '\a') || strings.Contains(msg, "event stream") {
+			t.Fatalf("GET %d: err = %q", get, msg)
+		}
+		if !errors.Is(err, errTransport) {
+			t.Fatalf("GET %d: discovery would not read %v as a transport answer", get, err)
+		}
+	}
+}
+
+func TestServerReason(t *testing.T) {
+	for _, c := range []struct{ ct, body, want string }{
+		{"application/json", `{"jsonrpc":"2.0","error":{"code":-32001,"message":"invalid_token"}}`, "invalid_token"},
+		{"application/json", `{"error":"invalid_scope","error_description":"chat:write is not allowed"}`, "invalid_scope: chat:write is not allowed"},
+		{"application/json", `{"ok":false,"error":"not_allowed_token_type"}`, "not_allowed_token_type"},
+		{"application/json", `{"message":"Unsupported protocol version"}`, "Unsupported protocol version"},
+		{"text/plain; charset=utf-8", "Bad Request: missing session\r\n", "Bad Request: missing session"},
+		{"text/html", "<html><body>Bad request</body></html>", ""},
+		{"application/json", `{"error":{"message":"` + strings.Repeat("x", 500) + `"}}`, strings.Repeat("x", maxReason) + "…"},
+		{"application/json", `{"error":{"message":"tok-123 refused‮"}}`, "[token] refused"},
+	} {
+		resp := &http.Response{Header: http.Header{"Content-Type": {c.ct}}, Body: io.NopCloser(strings.NewReader(c.body))}
+		if got := newSession(http.DefaultClient, "", "tok-123").serverReason(resp); got != c.want {
+			t.Errorf("%s %q: got %q want %q", c.ct, c.body, got, c.want)
 		}
 	}
 }

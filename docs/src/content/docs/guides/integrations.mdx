@@ -58,6 +58,14 @@ The **⋯** menu has **Check for new tools**, to fetch the list again after the 
 
 Click **Add by URL**, paste the server's URL (it usually ends in `/mcp` or `/sse`), optionally name it, and choose how it signs in: **Sign in** with an account, an **Access token**, or **No sign-in**. Servers that speak Streamable HTTP or the older HTTP and SSE transport both work.
 
+When a server refuses opendesk, its card shows **Needs attention** with what the server answered: the request it refused (for example `initialize`, the first one) and the reason the server gave, clipped and without any token.
+
+### Slack
+
+Slack lets two kinds of apps use its MCP server: apps listed in the Slack Marketplace, and internal apps of the Slack workspace that signs in. It refuses any other app. Slack workspace admins approve and manage these apps through Slack's usual app approval, and a Slack workspace with an IP allowlist refuses requests from addresses outside it. If Slack shows **Needs attention**, the message is Slack's own answer, and a Slack workspace admin can check the app there.
+
+On a self-host, create the app in your own Slack workspace, so it is an internal app of that workspace, and set it up as described in [Self-hosting](#self-hosting). opendesk asks for every user scope Slack's MCP server lists, so give the app those user token scopes.
+
 <Screenshot src="/guides/integrations/url" alt="The Connect an MCP server dialog: the Server URL ringed as 1, the Sign in, Access token and No sign-in choices ringed as 2, and Continue to the server ringed as 3" />
 
 ## Use it on a ticket

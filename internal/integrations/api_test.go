@@ -465,3 +465,17 @@ func TestCustomServerIcon(t *testing.T) {
 		t.Fatalf("icon jobs after a failed connect = %d", len(queued))
 	}
 }
+
+// TestConnectShowsTheServersReason: a server that refuses initialize is reported with
+// what it answered, not with the older transport's failure.
+func TestConnectShowsTheServersReason(t *testing.T) {
+	e, ws := apiEnv(t)
+	srv := httptest.NewServer(slackLike{get: http.StatusMethodNotAllowed})
+	defer srv.Close()
+	res := e.Do("POST", "/v1/integrations", ws.Admin.As(ws),
+		map[string]any{"provider": "custom", "url": srv.URL + "/mcp", "auth": "token", "token": "xoxp-secret-1"}).Want(t, 422)
+	body := string(res.Body)
+	if !strings.Contains(body, "the server answered 400 to initialize: app_not_allowed") || strings.Contains(body, "xoxp-secret-1") {
+		t.Fatalf("body = %s", body)
+	}
+}

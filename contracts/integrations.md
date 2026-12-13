@@ -60,6 +60,13 @@ normalized across providers; `external_state_name` is the provider's label. A st
 - Callback errors: `oauth_state`, `access_denied`, `forbidden` (no longer admin), `not_found`,
   `provider_error`, `sync_failed`.
 - API keys cannot connect (`403`): signing in to another service needs a person in a browser.
+- A server's refusal is reported with the request it refused and the server's own short reason
+  (a JSON-RPC error's message, an OAuth error and its description, or a short plain-text body):
+  control characters dropped, the connection's token masked, at most 200 characters, never its
+  headers. This is `last_error` and the `integration_failed` detail.
+- Transport: Streamable HTTP first. Only when `initialize` gets `400`, `404` or `405` does opendesk
+  try the older HTTP+SSE transport, and it uses it only when a `GET` opens a stream that names its
+  endpoint; otherwise the error is the answer to `initialize`.
 
 ### Icons
 
