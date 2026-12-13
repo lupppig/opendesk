@@ -107,3 +107,40 @@ func TestTriageConfig(t *testing.T) {
 		t.Fatalf("threshold %+v", c)
 	}
 }
+
+func TestBusinessDuration(t *testing.T) {
+	berlin, _ := time.LoadLocation("Europe/Berlin")
+	bh := hd.DefaultBusinessHours()
+	bh.Enabled = true
+	at := func(s string) time.Time {
+		v, err := time.ParseInLocation("2006-01-02 15:04", s, berlin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	cases := []struct {
+		from, to string
+		want     time.Duration
+	}{
+		{"2026-10-12 10:00", "2026-10-12 11:30", 90 * time.Minute}, // inside hours
+		{"2026-10-12 16:00", "2026-10-13 10:00", 2 * time.Hour},    // over the night
+		{"2026-10-16 16:00", "2026-10-19 10:00", 2 * time.Hour},    // over the weekend
+		{"2026-10-17 10:00", "2026-10-18 18:00", 0},                // all weekend
+		{"2026-10-12 11:00", "2026-10-12 10:00", 0},                // backwards
+	}
+	for _, c := range cases {
+		if got := bh.BusinessDuration(at(c.from), at(c.to), berlin); got != c.want {
+			t.Errorf("%s to %s = %s, want %s", c.from, c.to, got, c.want)
+		}
+		// Adding the open time back lands on the same open minute.
+		if c.want > 0 {
+			if got := bh.AddBusiness(at(c.from), c.want, berlin); !got.Equal(at(c.to)) {
+				t.Errorf("%s + %s = %s, want %s", c.from, c.want, got.In(berlin), c.to)
+			}
+		}
+	}
+	if got := hd.DefaultBusinessHours().BusinessDuration(at("2026-10-17 10:00"), at("2026-10-17 12:00"), berlin); got != 2*time.Hour {
+		t.Fatalf("off: %s", got)
+	}
+}

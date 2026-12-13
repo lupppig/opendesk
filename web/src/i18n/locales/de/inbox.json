@@ -469,7 +469,9 @@
     "met": "Eingehalten",
     "missed": "Verfehlt",
     "over": "{{time}} drüber",
-    "left": "Noch {{time}}"
+    "left": "Noch {{time}}",
+    "paused": "Pausiert",
+    "pausedHint": "Pausiert, solange das Ticket auf den Kunden wartet. Die Uhr läuft wieder, sobald das Ticket nicht mehr wartend oder angehalten ist."
   },
   "snooze": {
     "title": "Zurückstellen",

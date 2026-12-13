@@ -73,5 +73,11 @@ func replyNotDelivered(ctx context.Context, tx pgx.Tx, wid, mid uuid.UUID) error
 		map[string]any{"from": status, "to": domain.StatusOpen, "reason": reasonReplyNotDelivered, "message_id": mid.String()}); err != nil {
 		return err
 	}
-	return domain.PublishTicketUpdated(ctx, tx, wid, tid, []string{"status"})
+	changes := []string{"status"}
+	if changed, err := domain.SyncSLAPause(ctx, tx, wid, tid); err != nil {
+		return err
+	} else if changed {
+		changes = append(changes, "sla")
+	}
+	return domain.PublishTicketUpdated(ctx, tx, wid, tid, changes)
 }

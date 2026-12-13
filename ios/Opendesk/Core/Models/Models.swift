@@ -379,12 +379,15 @@ struct TicketSLA: Codable, Hashable, Sendable {
     var firstResponseDueAt: Date?
     var resolutionDueAt: Date?
     var breached: Bool
+    /// Set while the clock is paused: the policy pauses while waiting and the ticket is pending or on hold.
+    var pausedAt: Date?
 
     enum CodingKeys: String, CodingKey {
         case policyID = "policy_id"
         case firstResponseDueAt = "first_response_due_at"
         case resolutionDueAt = "resolution_due_at"
         case breached
+        case pausedAt = "paused_at"
     }
 
     init(from decoder: Decoder) throws {
@@ -393,6 +396,7 @@ struct TicketSLA: Codable, Hashable, Sendable {
         firstResponseDueAt = c.lenient(Date.self, forKey: .firstResponseDueAt)
         resolutionDueAt = c.lenient(Date.self, forKey: .resolutionDueAt)
         breached = c.lenient(Bool.self, forKey: .breached) ?? false
+        pausedAt = c.lenient(Date.self, forKey: .pausedAt)
     }
 }
 

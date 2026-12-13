@@ -39,7 +39,7 @@ func (s *Service) tips(ctx context.Context, p *auth.Principal) ([]Tip, error) {
 		FROM (SELECT assignee_id, status, created_at, last_message_at, last_customer_message_at,
 				CASE WHEN jsonb_typeof(custom #> '{ai_decisions,fields,sla_risk,value}') = 'number'
 					THEN (custom #>> '{ai_decisions,fields,sla_risk,value}')::float8 END AS sla_risk,
-				LEAST(CASE WHEN first_responded_at IS NULL THEN first_response_due_at END, resolution_due_at) AS due
+				CASE WHEN sla_paused_at IS NULL THEN LEAST(CASE WHEN first_responded_at IS NULL THEN first_response_due_at END, resolution_due_at) END AS due
 			 FROM tickets tk WHERE workspace_id = $1 AND deleted_at IS NULL AND NOT spam AND status IN ('open', 'pending', 'on_hold')
 			 AND `+domain.VisibleSQLUser("tk", 3, 2)+`) t`,
 		p.WorkspaceID, p.UserID, hidden).Scan(&soon, &atRisk, &breached, &staleUnassigned, &mineWaiting)

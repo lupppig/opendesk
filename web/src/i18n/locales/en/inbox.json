@@ -482,7 +482,9 @@
     "met": "Met",
     "missed": "Missed",
     "over": "{{time}} over",
-    "left": "{{time}} left"
+    "left": "{{time}} left",
+    "paused": "Paused",
+    "pausedHint": "Paused while the ticket waits on the customer. The clock starts again when the ticket leaves pending or on hold."
   },
   "snooze": {
     "title": "Snooze",

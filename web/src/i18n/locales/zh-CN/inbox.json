@@ -451,7 +451,9 @@
     "met": "已达成",
     "missed": "未达成",
     "over": "超出 {{time}}",
-    "left": "剩余 {{time}}"
+    "left": "剩余 {{time}}",
+    "paused": "已暂停",
+    "pausedHint": "工单等待客户期间已暂停。工单离开等待中或挂起后，计时重新开始。"
   },
   "snooze": {
     "title": "稍后处理",

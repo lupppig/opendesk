@@ -292,7 +292,10 @@
     "businessHoursHint": "Mimo pracovní dobu a o svátcích se čas nepočítá.",
     "businessHoursOff": "Pracovní doba je vypnutá. Dokud ji nezapnete, počítá se každá minuta.",
     "businessHoursLink": "Nastavit pracovní dobu",
-    "businessHoursBadge": "Pracovní doba"
+    "businessHoursBadge": "Pracovní doba",
+    "pauseWhileWaiting": "Pozastavit při čekání na zákazníka",
+    "pauseWhileWaitingHint": "Když je tiket čekající nebo pozastavený, čas se zastaví. Až se znovu rozběhne, termíny se posunou o dobu čekání.",
+    "pausesBadge": "Pozastaví se při čekání"
   },
   "automations": {
     "reorderAria": "Změnit pořadí automatizace {{name}}. Podržte Alt a přesuňte ji šipkami.",

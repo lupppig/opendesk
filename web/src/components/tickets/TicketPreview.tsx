@@ -16,7 +16,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { TagChip } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
-import { ChannelIcon, channelLabel, PriorityPill, SlaPill, slaState, StatusPill, TicketNumber } from "./bits";
+import { ChannelIcon, channelLabel, PriorityPill, SlaPill, slaAtRisk, slaState, StatusPill, TicketNumber } from "./bits";
 import { Timeline } from "./detail/Timeline";
 import { useDisplay } from "./fields";
 import { TicketTeamChips, useTeamsCtx } from "./teams";
@@ -59,7 +59,7 @@ export function TicketPreview({ ticket: t, onOpen, onReply }: { ticket: Ticket; 
         <div className="flex flex-wrap items-center gap-1.5">
           <StatusPill status={t.status} label={display.status(t.status)} hue={display.statusTone(t.status)} />
           <PriorityPill priority={t.priority} label={display.priority(t.priority)} hue={display.priorityTone(t.priority)} />
-          {sla && sla.state !== "on_track" && <SlaPill ticket={t} />}
+          {slaAtRisk(sla) && <SlaPill ticket={t} />}
           <TicketTeamChips t={t} ctx={teams} />
           <span className="ml-1 flex shrink-0 items-center gap-1.5 text-xs">
             {t.assignee ? (
@@ -98,7 +98,7 @@ export function TicketPreview({ ticket: t, onOpen, onReply }: { ticket: Ticket; 
                   </span>
                   <span className="text-fg-4">· {channelLabel(t.channel)}</span>
                 </span>
-                {sla && sla.state === "on_track" && <SlaPill ticket={t} />}
+                {sla && !slaAtRisk(sla) && <SlaPill ticket={t} />}
                 {t.tags.map((tag) => (
                   <TagChip key={tag.id} name={tag.name} color={tag.color} />
                 ))}

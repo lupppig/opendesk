@@ -289,7 +289,10 @@
     "businessHoursHint": "El reloj se pausa fuera de las horas hábiles y en los feriados.",
     "businessHoursOff": "Las horas hábiles están desactivadas, así que cada minuto cuenta hasta que las actives.",
     "businessHoursLink": "Definir horas hábiles",
-    "businessHoursBadge": "Horas hábiles"
+    "businessHoursBadge": "Horas hábiles",
+    "pauseWhileWaiting": "Pausar mientras se espera al cliente",
+    "pauseWhileWaitingHint": "El reloj se detiene mientras un ticket está pendiente o en espera. Cuando vuelve a correr, los vencimientos se retrasan el tiempo que esperó.",
+    "pausesBadge": "Se pausa en espera"
   },
   "automations": {
     "reorderAria": "Reordenar {{name}}. Mantén Alt y usa las flechas para moverla.",

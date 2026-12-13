@@ -491,7 +491,9 @@
     "met": "Respecté",
     "missed": "Non respecté",
     "over": "{{time}} de retard",
-    "left": "{{time}} restants"
+    "left": "{{time}} restants",
+    "paused": "En pause",
+    "pausedHint": "En pause tant que le ticket attend le client. Le décompte reprend quand le ticket n’est plus en attente ni en pause."
   },
   "snooze": {
     "title": "Mettre en attente",

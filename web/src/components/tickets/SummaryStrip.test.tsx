@@ -64,6 +64,16 @@ it("counts the loaded rows like the inbox shows them", () => {
   expect(loadedCounts(rows, now)).toEqual({ total: 7, awaiting: 2, urgent: 2, overdue: 1, dueSoon: 2 });
 });
 
+it("counts a paused SLA clock as it stood when the pause began", () => {
+  const paused = (due: string, pausedAt: string) => ({ ...sla(null, due), paused_at: pausedAt });
+  const rows = [
+    ticket({ status: "pending", first_responded_at: at(-90), sla: paused(at(-30), at(-60)) }), // due passed during the pause: not overdue
+    ticket({ status: "pending", first_responded_at: at(-90), sla: paused(at(20), at(-10)) }), // paused: never due soon
+    ticket({ status: "pending", first_responded_at: at(-90), sla: paused(at(-60), at(-30)) }), // ran out before the pause: overdue
+  ];
+  expect(loadedCounts(rows, now)).toMatchObject({ overdue: 1, dueSoon: 0 });
+});
+
 it("takes the whole list's numbers once the server counted it, else the loaded rows'", () => {
   const loaded = { total: 50, awaiting: 20, urgent: 1, overdue: 3, dueSoon: 0 };
   expect(stripCounts(whole, loaded, true)).toEqual({ total: 115, awaiting: 36, urgent: 2, overdue: 9, dueSoon: 4, partial: false });

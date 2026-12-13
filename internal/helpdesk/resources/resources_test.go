@@ -651,6 +651,7 @@ type sla struct {
 	Priority             *string `json:"priority"`
 	FirstResponseMinutes int     `json:"first_response_minutes"`
 	ResolutionMinutes    int     `json:"resolution_minutes"`
+	PauseWhileWaiting    bool    `json:"pause_while_waiting"`
 	Enabled              bool    `json:"enabled"`
 	Position             int     `json:"position"`
 }
@@ -663,7 +664,7 @@ func TestSLAPolicies(t *testing.T) {
 
 	var s sla
 	e.Do("POST", "/v1/sla-policies", ad, map[string]any{"name": "Urgent", "priority": "urgent", "first_response_minutes": 30, "resolution_minutes": 240}).Want(t, 201).JSON(t, &s)
-	if s.Priority == nil || *s.Priority != "urgent" || !s.Enabled || s.Position != 0 {
+	if s.Priority == nil || *s.Priority != "urgent" || !s.Enabled || s.Position != 0 || s.PauseWhileWaiting {
 		t.Fatalf("created %+v", s)
 	}
 	var def sla
@@ -679,6 +680,11 @@ func TestSLAPolicies(t *testing.T) {
 	e.Do("PATCH", "/v1/sla-policies/"+s.ID, ad, map[string]any{"priority": nil, "enabled": false}).Want(t, 200).JSON(t, &s)
 	if s.Priority != nil || s.Enabled || s.FirstResponseMinutes != 30 {
 		t.Fatalf("patched %+v", s)
+	}
+	e.Do("PATCH", "/v1/sla-policies/"+s.ID, ad, map[string]any{"pause_while_waiting": true}).Want(t, 200).JSON(t, &s)
+	e.Do("GET", "/v1/sla-policies/"+s.ID, ad, nil).Want(t, 200).JSON(t, &s)
+	if !s.PauseWhileWaiting || s.FirstResponseMinutes != 30 {
+		t.Fatalf("pause while waiting %+v", s)
 	}
 	e.Do("PATCH", "/v1/sla-policies/"+s.ID, other.Owner.As(other), map[string]any{"enabled": true}).Want(t, 404)
 	var p page[sla]
@@ -698,7 +704,7 @@ func TestSLAPolicies(t *testing.T) {
 		actions = append(actions, a)
 	}
 	rows.Close()
-	if strings.Join(actions, ",") != "sla_policy.created,sla_policy.created,sla_policy.updated,sla_policy.deleted" {
+	if strings.Join(actions, ",") != "sla_policy.created,sla_policy.created,sla_policy.updated,sla_policy.updated,sla_policy.deleted" {
 		t.Fatalf("audit %v", actions)
 	}
 	types, _ := e.Events(ws.ID, 0)

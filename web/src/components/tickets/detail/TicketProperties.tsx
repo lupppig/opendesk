@@ -120,11 +120,15 @@ function SlaTimers({ t }: { t: Ticket }) {
     { kind: "Resolution", label: tr("sla.resolution"), due: t.sla.resolution_due_at, done: t.solved_at },
   ];
   const active = slaState(t, now);
+  // A paused clock stands at the moment its pause began.
+  const clock = t.sla.paused_at ? Date.parse(t.sla.paused_at) : now;
+  const paused = (r: (typeof rows)[number]) => !!t.sla?.paused_at && !r.done && Date.parse(r.due!) >= clock;
   // Folded, the timer running now (else the first) stays in sight.
   const shown = rows.find((r) => r.kind === active?.kind && r.due) ?? rows.find((r) => r.due);
   const timeText = (r: (typeof rows)[number]) => {
-    const left = Math.round((Date.parse(r.due!) - now) / 60000);
+    const left = Math.round((Date.parse(r.due!) - clock) / 60000);
     const met = r.done && Date.parse(r.done) <= Date.parse(r.due!);
+    if (paused(r)) return tr("sla.paused");
     return r.done ? (met ? tr("sla.met") : tr("sla.missed")) : left < 0 ? tr("sla.over", { time: minutes(-left) }) : tr("sla.left", { time: minutes(left) });
   };
   return (
@@ -140,26 +144,27 @@ function SlaTimers({ t }: { t: Ticket }) {
       {fold.open && <div className="flex flex-col gap-1.5">
         {rows.map((r) => {
           if (!r.due) return null;
-          const left = Math.round((Date.parse(r.due) - now) / 60000);
+          const left = Math.round((Date.parse(r.due) - clock) / 60000);
           const met = r.done && Date.parse(r.done) <= Date.parse(r.due);
           const missed = (r.done && !met) || (!r.done && left < 0);
           const isActive = active?.kind === r.kind;
-          const soon = !r.done && !missed && left < 60;
+          const stopped = paused(r);
+          const soon = !r.done && !missed && !stopped && left < 60;
           return (
             <div key={r.kind} className="flex items-center gap-2 text-[12.5px]">
               <span
                 className={cn(
                   "size-1.5 shrink-0 rounded-full",
-                  missed ? tone.red.solid : met ? tone.green.solid : soon ? tone.amber.solid : isActive ? tone.green.solid : "bg-fg-4",
+                  missed ? tone.red.solid : met ? tone.green.solid : soon ? tone.amber.solid : isActive && !stopped ? tone.green.solid : "bg-fg-4",
                   missed && !r.done && "animate-pulse-soft motion-reduce:animate-none",
                 )}
               />
               <span className={cn("flex-1", isActive ? "text-fg" : "text-fg-3")}>{r.label}</span>
-              <Tooltip content={tr("sla.due", { when: fullDate(r.due) })}>
+              <Tooltip content={stopped ? tr("sla.pausedHint") : tr("sla.due", { when: fullDate(r.due) })}>
                 <span
                   className={cn(
                     "mono inline-flex h-[18px] items-center rounded-sm px-1.5 text-[11px] tabular-nums",
-                    missed ? tone.red.chip : soon ? tone.amber.chip : met ? tone.green.text : isActive ? "text-fg" : "text-fg-3",
+                    missed ? tone.red.chip : soon ? tone.amber.chip : met ? tone.green.text : stopped ? "bg-hover text-fg-2" : isActive ? "text-fg" : "text-fg-3",
                   )}
                 >
                   {timeText(r)}

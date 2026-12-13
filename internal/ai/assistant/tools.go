@@ -196,6 +196,7 @@ type ticket struct {
 		FirstResponseDueAt *time.Time `json:"first_response_due_at"`
 		ResolutionDueAt    *time.Time `json:"resolution_due_at"`
 		Breached           bool       `json:"breached"`
+		PausedAt           *time.Time `json:"paused_at"`
 	} `json:"sla"`
 	FirstRespondedAt *time.Time     `json:"first_responded_at"`
 	LastMessageAt    time.Time      `json:"last_message_at"`
@@ -216,10 +217,14 @@ func (t ticket) ref() Ref {
 	return Ref{Kind: "ticket", ID: t.ID, Number: t.Number, Label: t.Subject}
 }
 
-// nextDue is the earliest open SLA target, and whether it has passed.
+// nextDue is the earliest open SLA target, and whether it has passed. A paused clock has
+// none until it runs again; a breach recorded before the pause stays.
 func (t ticket) nextDue() (*time.Time, bool) {
 	if t.SLA == nil {
 		return nil, false
+	}
+	if t.SLA.PausedAt != nil {
+		return nil, t.SLA.Breached
 	}
 	var due *time.Time
 	if t.FirstRespondedAt == nil && t.SLA.FirstResponseDueAt != nil {

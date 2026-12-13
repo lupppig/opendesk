@@ -157,9 +157,55 @@ const maxScanDays = 3660
 // the schedule's ranges in loc and skipping holidays. With business hours off or no
 // open time it adds wall-clock minutes.
 func (b BusinessHours) AddBusinessMinutes(start time.Time, mins int, loc *time.Location) time.Time {
-	if !b.Enabled || !b.open() || mins <= 0 {
-		return start.Add(time.Duration(mins) * time.Minute)
+	return b.AddBusiness(start, time.Duration(mins)*time.Minute, loc)
+}
+
+// AddBusiness returns the time d of open time after start, as AddBusinessMinutes counts it.
+func (b BusinessHours) AddBusiness(start time.Time, d time.Duration, loc *time.Location) time.Time {
+	if !b.Enabled || !b.open() || d <= 0 {
+		return start.Add(d)
 	}
+	left, out := d, time.Time{}
+	b.spans(start, loc, func(ws, we time.Time) bool {
+		if span := we.Sub(ws); span >= left {
+			out = ws.Add(left).UTC()
+			return false
+		}
+		left -= we.Sub(ws)
+		return true
+	})
+	if out.IsZero() {
+		return start.Add(d)
+	}
+	return out
+}
+
+// BusinessDuration is the open time between from and to, as AddBusiness counts it: with
+// business hours off or no open time, the wall-clock time between them.
+func (b BusinessHours) BusinessDuration(from, to time.Time, loc *time.Location) time.Duration {
+	if !to.After(from) {
+		return 0
+	}
+	if !b.Enabled || !b.open() {
+		return to.Sub(from)
+	}
+	var total time.Duration
+	b.spans(from, loc, func(ws, we time.Time) bool {
+		if !ws.Before(to) {
+			return false
+		}
+		if we.After(to) {
+			we = to
+		}
+		total += we.Sub(ws)
+		return true
+	})
+	return total
+}
+
+// spans calls fn with each open range from start on, in order, the first one clipped to
+// start, for at most maxScanDays days, until fn returns false.
+func (b BusinessHours) spans(start time.Time, loc *time.Location, fn func(ws, we time.Time) bool) {
 	if loc == nil {
 		loc = time.UTC
 	}
@@ -167,7 +213,6 @@ func (b BusinessHours) AddBusinessMinutes(start time.Time, mins int, loc *time.L
 	for _, h := range b.Holidays {
 		holidays[h.Date] = true
 	}
-	left := time.Duration(mins) * time.Minute
 	cur := start.In(loc)
 	y, m, d := cur.Date()
 	for i := 0; i < maxScanDays; i++ {
@@ -187,14 +232,11 @@ func (b BusinessHours) AddBusinessMinutes(start time.Time, mins int, loc *time.L
 			if ws.Before(cur) {
 				ws = cur
 			}
-			if span := we.Sub(ws); span >= left {
-				return ws.Add(left).UTC()
-			} else {
-				left -= span
+			if !fn(ws, we) {
+				return
 			}
 		}
 	}
-	return start.Add(time.Duration(mins) * time.Minute)
 }
 
 // OpenAt reports whether the business hours are open at now. A schedule with no open

@@ -33,6 +33,7 @@ type SlaPolicy struct {
 	FirstResponseMinutes int       `json:"first_response_minutes"`
 	ResolutionMinutes    int       `json:"resolution_minutes"`
 	BusinessHours        bool      `json:"business_hours" doc:"Count only open business hours: the team's own, else the workspace's"`
+	PauseWhileWaiting    bool      `json:"pause_while_waiting" doc:"Stop the clock while a ticket is pending or on hold, and move its open due dates later by the paused time"`
 	Enabled              bool      `json:"enabled"`
 	Position             int       `json:"position"`
 	// TeamID limits the policy to the tickets of one team; nil applies to any team.
@@ -45,6 +46,7 @@ type slaPolicyWriteBody struct {
 	FirstResponseMinutes *int             `json:"first_response_minutes,omitempty" minimum:"1" maximum:"525600"`
 	ResolutionMinutes    *int             `json:"resolution_minutes,omitempty" minimum:"1" maximum:"525600"`
 	BusinessHours        *bool            `json:"business_hours,omitempty"`
+	PauseWhileWaiting    *bool            `json:"pause_while_waiting,omitempty"`
 	Enabled              *bool            `json:"enabled,omitempty"`
 	Position             *int             `json:"position,omitempty" minimum:"0" maximum:"100000"`
 	TeamID               Nullable[string] `json:"team_id,omitempty" doc:"A team id, or null for any team"`
@@ -98,6 +100,9 @@ func (b *slaPolicyWriteBody) apply(ctx context.Context, q db.Querier, wid uuid.U
 	if b.BusinessHours != nil {
 		s.BusinessHours = *b.BusinessHours
 	}
+	if b.PauseWhileWaiting != nil {
+		s.PauseWhileWaiting = *b.PauseWhileWaiting
+	}
 	if b.Enabled != nil {
 		s.Enabled = *b.Enabled
 	}
@@ -107,11 +112,11 @@ func (b *slaPolicyWriteBody) apply(ctx context.Context, q db.Querier, wid uuid.U
 	return nil
 }
 
-const slaSelect = `SELECT id, name, priority, first_response_minutes, resolution_minutes, business_hours, enabled, position, team_id FROM sla_policies`
+const slaSelect = `SELECT id, name, priority, first_response_minutes, resolution_minutes, business_hours, pause_while_waiting, enabled, position, team_id FROM sla_policies`
 
 func scanSLA(r pgx.Row) (SlaPolicy, error) {
 	var s SlaPolicy
-	err := r.Scan(&s.ID, &s.Name, &s.Priority, &s.FirstResponseMinutes, &s.ResolutionMinutes, &s.BusinessHours, &s.Enabled, &s.Position, &s.TeamID)
+	err := r.Scan(&s.ID, &s.Name, &s.Priority, &s.FirstResponseMinutes, &s.ResolutionMinutes, &s.BusinessHours, &s.PauseWhileWaiting, &s.Enabled, &s.Position, &s.TeamID)
 	return s, err
 }
 
@@ -256,8 +261,8 @@ func registerSLA(d *deps.Deps, api huma.API) {
 					}
 				}
 				if _, err := tx.Exec(ctx, `INSERT INTO sla_policies (id, workspace_id, name, priority, first_response_minutes,
-					resolution_minutes, enabled, position, business_hours, team_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, s.ID, p.WorkspaceID, s.Name, s.Priority,
-					s.FirstResponseMinutes, s.ResolutionMinutes, s.Enabled, s.Position, s.BusinessHours, s.TeamID); err != nil {
+					resolution_minutes, enabled, position, business_hours, team_id, pause_while_waiting) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, s.ID, p.WorkspaceID, s.Name, s.Priority,
+					s.FirstResponseMinutes, s.ResolutionMinutes, s.Enabled, s.Position, s.BusinessHours, s.TeamID, s.PauseWhileWaiting); err != nil {
 					return err
 				}
 				return settingsChanged(ctx, tx, p, "sla_policy", "created", s.ID, map[string]any{"sla_policy": s}, slaAudit(s))
@@ -315,9 +320,9 @@ func registerSLA(d *deps.Deps, api huma.API) {
 					return err
 				}
 				if _, err := tx.Exec(ctx, `UPDATE sla_policies SET name = $3, priority = $4, first_response_minutes = $5,
-					resolution_minutes = $6, enabled = $7, position = $8, business_hours = $9, team_id = $10, updated_at = now()
+					resolution_minutes = $6, enabled = $7, position = $8, business_hours = $9, team_id = $10, pause_while_waiting = $11, updated_at = now()
 					WHERE workspace_id = $1 AND id = $2`,
-					p.WorkspaceID, id, s.Name, s.Priority, s.FirstResponseMinutes, s.ResolutionMinutes, s.Enabled, s.Position, s.BusinessHours, s.TeamID); err != nil {
+					p.WorkspaceID, id, s.Name, s.Priority, s.FirstResponseMinutes, s.ResolutionMinutes, s.Enabled, s.Position, s.BusinessHours, s.TeamID, s.PauseWhileWaiting); err != nil {
 					return err
 				}
 				return settingsChanged(ctx, tx, p, "sla_policy", "updated", s.ID, map[string]any{"sla_policy": s}, slaAudit(s))
@@ -336,7 +341,7 @@ func registerSLA(d *deps.Deps, api huma.API) {
 
 func slaAudit(s SlaPolicy) map[string]any {
 	return map[string]any{"name": s.Name, "priority": s.Priority, "first_response_minutes": s.FirstResponseMinutes,
-		"resolution_minutes": s.ResolutionMinutes, "enabled": s.Enabled, "team_id": s.TeamID}
+		"resolution_minutes": s.ResolutionMinutes, "enabled": s.Enabled, "team_id": s.TeamID, "pause_while_waiting": s.PauseWhileWaiting}
 }
 
 // settingsChanged publishes <kind>.<verb> and writes the audit entry in tx.

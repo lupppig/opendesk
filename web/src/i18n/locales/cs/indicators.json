@@ -45,13 +45,16 @@
     "firstResponse": {
       "on_track": "Čeká se na první odpověď",
       "due_soon": "Blíží se termín první odpovědi",
-      "breached": "Termín první odpovědi překročen"
+      "breached": "Termín první odpovědi překročen",
+      "paused": "První odpověď pozastavena při čekání na zákazníka"
     },
     "resolution": {
       "on_track": "Čeká se na vyřešení",
       "due_soon": "Blíží se termín vyřešení",
-      "breached": "Termín vyřešení překročen"
-    }
+      "breached": "Termín vyřešení překročen",
+      "paused": "Vyřešení pozastaveno při čekání na zákazníka"
+    },
+    "paused": "Pozastaveno"
   },
   "reports": {
     "created": "Vytvořené",

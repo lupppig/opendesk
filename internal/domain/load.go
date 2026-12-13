@@ -79,7 +79,7 @@ func VerifyAttachmentSig(id uuid.UUID, exp, sig string, deleted bool) bool {
 
 // TicketSelect is the column list ScanTicket reads. Append WHERE/ORDER clauses using alias t.
 var TicketSelect = `SELECT t.id, t.number, t.alias, t.subject, t.status, t.priority, t.severity, t.channel, t.mailbox_id, t.team_id,
-	t.sla_policy_id, t.first_response_due_at, t.resolution_due_at, t.first_responded_at, t.solved_at, t.snoozed_until,
+	t.sla_policy_id, t.first_response_due_at, t.resolution_due_at, t.sla_paused_at, t.sla_paused_seconds, t.first_responded_at, t.solved_at, t.snoozed_until,
 	t.last_message_at, t.last_customer_message_at, t.waiting_since, t.unanswered_count, t.last_message_preview, t.message_count, t.spam,
 	t.csat_score, t.csat_comment, t.custom, t.fields, t.created_at, t.updated_at,
 	t.brand_id, t.widget_id, t.origin_mailbox_id, t.received_at, t.page_url, t.routed, t.visitor_read_at,
@@ -144,7 +144,8 @@ func scanLastNote(raw []byte) (*LastNote, error) {
 func ScanTicket(row pgx.Row) (Ticket, error) {
 	var t Ticket
 	var slaID *uuid.UUID
-	var frDue, resDue *time.Time
+	var frDue, resDue, pausedAt *time.Time
+	var pausedSeconds int
 	var csatScore *int16
 	var csatComment string
 	var cID *uuid.UUID
@@ -153,7 +154,7 @@ func ScanTicket(row pgx.Row) (Ticket, error) {
 	var uName, uEmail, uAvatar *string
 	var tags, skills, lastNote []byte
 	err := row.Scan(&t.ID, &t.Number, &t.Alias, &t.Subject, &t.Status, &t.Priority, &t.Severity, &t.Channel, &t.MailboxID, &t.TeamID,
-		&slaID, &frDue, &resDue, &t.FirstRespondedAt, &t.SolvedAt, &t.SnoozedUntil,
+		&slaID, &frDue, &resDue, &pausedAt, &pausedSeconds, &t.FirstRespondedAt, &t.SolvedAt, &t.SnoozedUntil,
 		&t.LastMessageAt, &t.LastCustomerMessageAt, &t.WaitingSince, &t.UnansweredCount, &t.LastMessagePreview, &t.MessageCount, &t.Spam,
 		&csatScore, &csatComment, &t.Custom, &t.Fields, &t.CreatedAt, &t.UpdatedAt,
 		&t.BrandID, &t.WidgetID, &t.OriginMailboxID, &t.ReceivedAt, &t.PageURL, &t.Routed, &t.VisitorReadAt,
@@ -171,11 +172,16 @@ func ScanTicket(row pgx.Row) (Ticket, error) {
 		t.Assignee = &UserRef{ID: *uID, Name: deref(uName), Email: deref(uEmail), AvatarURL: Avatar(deref(uAvatar))}
 	}
 	if slaID != nil {
+		// A paused clock stands at the moment its pause began.
 		now := time.Now()
+		if pausedAt != nil {
+			now = *pausedAt
+		}
 		open := t.Status != StatusSolved && t.Status != StatusClosed
 		breached := open && ((resDue != nil && now.After(*resDue)) ||
 			(t.FirstRespondedAt == nil && frDue != nil && now.After(*frDue)))
-		t.SLA = &TicketSLA{PolicyID: *slaID, FirstResponseDueAt: frDue, ResolutionDueAt: resDue, Breached: breached}
+		t.SLA = &TicketSLA{PolicyID: *slaID, FirstResponseDueAt: frDue, ResolutionDueAt: resDue, Breached: breached,
+			PausedAt: pausedAt, PausedSeconds: pausedSeconds}
 	}
 	if csatScore != nil {
 		t.CSAT = &CSAT{Score: int(*csatScore), Comment: csatComment}

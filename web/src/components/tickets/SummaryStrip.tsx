@@ -26,9 +26,11 @@ export function loadedCounts(tickets: Ticket[], now = Date.now()): Omit<StripCou
     if (t.priority === "urgent") urgent++;
     const due = t.status === "solved" || t.status === "closed" ? null : t.sla ? (!t.first_responded_at ? t.sla.first_response_due_at : t.sla.resolution_due_at) : null;
     if (due) {
-      const left = Date.parse(due) - now;
+      // A paused clock stands at the moment its pause began, and is never due soon.
+      const paused = t.sla?.paused_at ? Date.parse(t.sla.paused_at) : null;
+      const left = Date.parse(due) - (paused ?? now);
       if (t.sla?.breached || left < 0) overdue++;
-      else if (left < 3_600_000) dueSoon++;
+      else if (paused === null && left < 3_600_000) dueSoon++;
     }
   }
   return { total: tickets.length, awaiting, urgent, overdue, dueSoon };

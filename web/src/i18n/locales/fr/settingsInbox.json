@@ -289,7 +289,10 @@
     "businessHoursHint": "Le décompte s’arrête en dehors des heures ouvrées et les jours de fermeture.",
     "businessHoursOff": "Les heures ouvrées sont désactivées. Chaque minute compte jusqu’à leur activation.",
     "businessHoursLink": "Définir les heures ouvrées",
-    "businessHoursBadge": "Heures ouvrées"
+    "businessHoursBadge": "Heures ouvrées",
+    "pauseWhileWaiting": "Mettre en pause pendant l’attente du client",
+    "pauseWhileWaitingHint": "Le décompte s’arrête tant qu’un ticket est en attente ou en pause. Quand il reprend, les échéances sont repoussées du temps d’attente.",
+    "pausesBadge": "En pause pendant l’attente"
   },
   "automations": {
     "reorderAria": "Réorganiser {{name}}. Maintenez Alt et appuyez sur les touches fléchées pour déplacer cet élément.",

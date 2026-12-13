@@ -22,6 +22,7 @@ export {
   severityHint,
   severityLabel,
   severityOrder,
+  slaAtRisk,
   slaState,
   statusLabel,
   statusOrder,

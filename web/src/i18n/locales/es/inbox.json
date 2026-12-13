@@ -495,7 +495,9 @@
     "met": "Cumplido",
     "missed": "Incumplido",
     "over": "{{time}} de más",
-    "left": "{{time}} restante"
+    "left": "{{time}} restante",
+    "paused": "En pausa",
+    "pausedHint": "En pausa mientras el ticket espera al cliente. El reloj vuelve a correr cuando el ticket deja de estar pendiente o en espera."
   },
   "snooze": {
     "title": "Posponer",

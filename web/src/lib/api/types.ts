@@ -482,6 +482,10 @@ export type TicketSla = {
   first_response_due_at: string | null;
   resolution_due_at: string | null;
   breached: boolean;
+  /** Set while the clock is paused: the policy pauses while waiting and the ticket is pending or on hold. */
+  paused_at?: string | null;
+  /** Seconds the clock was paused before the current pause; the due dates already moved by them. */
+  paused_seconds?: number;
 };
 export type Ticket = {
   id: string;
@@ -771,6 +775,8 @@ export type SlaPolicy = {
   resolution_minutes: number;
   /** Count only the workspace's open business hours. */
   business_hours: boolean;
+  /** Stop the clock while a ticket is pending or on hold; the open due dates move later by the paused time. */
+  pause_while_waiting?: boolean;
   enabled: boolean;
   position: number;
   /** Only this team's tickets; null is any. */

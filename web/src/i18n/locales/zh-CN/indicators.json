@@ -45,13 +45,16 @@
     "firstResponse": {
       "on_track": "首次回复期限",
       "due_soon": "首次回复即将到期",
-      "breached": "首次回复已超时"
+      "breached": "首次回复已超时",
+      "paused": "等待客户期间首次回复已暂停"
     },
     "resolution": {
       "on_track": "解决期限",
       "due_soon": "解决即将到期",
-      "breached": "解决已超时"
-    }
+      "breached": "解决已超时",
+      "paused": "等待客户期间解决已暂停"
+    },
+    "paused": "已暂停"
   },
   "reports": {
     "created": "已创建",

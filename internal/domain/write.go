@@ -445,6 +445,9 @@ func AddMessage(ctx context.Context, tx pgx.Tx, jc Jobs, nm NewMessage) (Message
 		}
 		if newStatus != status {
 			changes = append(changes, "status")
+			if err := syncSLAPause(ctx, tx, nm.WorkspaceID, nm.TicketID, &changes); err != nil {
+				return Message{}, err
+			}
 			if _, err := LogActivity(ctx, tx, nm.WorkspaceID, nm.TicketID, "contact", nil, "status_changed",
 				map[string]any{"from": status, "to": newStatus}); err != nil {
 				return Message{}, err
@@ -479,6 +482,9 @@ func AddMessage(ctx context.Context, tx pgx.Tx, jc Jobs, nm NewMessage) (Message
 					return Message{}, err
 				}
 				changes = append(changes, "status")
+				if err := syncSLAPause(ctx, tx, nm.WorkspaceID, nm.TicketID, &changes); err != nil {
+					return Message{}, err
+				}
 				if _, err := LogActivity(ctx, tx, nm.WorkspaceID, nm.TicketID, "system", nil, "status_changed",
 					map[string]any{"from": status, "to": StatusOpen, "reason": "thread_replied", "message_id": id.String()}); err != nil {
 					return Message{}, err

@@ -270,7 +270,10 @@
     "businessHoursHint": "Die Uhr pausiert außerhalb der Geschäftszeiten und an Feiertagen.",
     "businessHoursOff": "Geschäftszeiten sind aus, daher zählt jede Minute, bis du sie einschaltest.",
     "businessHoursLink": "Geschäftszeiten festlegen",
-    "businessHoursBadge": "Geschäftszeiten"
+    "businessHoursBadge": "Geschäftszeiten",
+    "pauseWhileWaiting": "Pausieren, solange auf den Kunden gewartet wird",
+    "pauseWhileWaitingHint": "Die Uhr steht, solange ein Ticket wartend oder angehalten ist. Läuft sie wieder, verschieben sich die Fälligkeiten um die Wartezeit.",
+    "pausesBadge": "Pausiert beim Warten"
   },
   "automations": {
     "reorderAria": "{{name}} neu anordnen. Halte Alt gedrückt und bewege es mit den Pfeiltasten.",

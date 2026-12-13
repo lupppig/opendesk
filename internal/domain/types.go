@@ -91,6 +91,10 @@ type TicketSLA struct {
 	FirstResponseDueAt *time.Time `json:"first_response_due_at"`
 	ResolutionDueAt    *time.Time `json:"resolution_due_at"`
 	Breached           bool       `json:"breached"`
+	// PausedAt is set while the clock is paused: the policy pauses while waiting and the
+	// ticket is pending or on hold. The due dates move later by the paused time when it resumes.
+	PausedAt      *time.Time `json:"paused_at" doc:"Set while the SLA clock is paused, waiting on the customer"`
+	PausedSeconds int        `json:"paused_seconds" doc:"Time the clock has been paused before the current pause, which moved the due dates later"`
 }
 
 type CSAT struct {

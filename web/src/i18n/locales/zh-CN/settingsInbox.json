@@ -283,7 +283,10 @@
     "businessHoursHint": "在工作时间之外和节假日，计时会暂停。",
     "businessHoursOff": "工作时间尚未启用，因此在启用前每一分钟都计时。",
     "businessHoursLink": "设置工作时间",
-    "businessHoursBadge": "工作时间"
+    "businessHoursBadge": "工作时间",
+    "pauseWhileWaiting": "等待客户时暂停",
+    "pauseWhileWaitingHint": "工单处于等待中或挂起时，计时停止。重新计时后，到期时间会按等待的时长顺延。",
+    "pausesBadge": "等待时暂停"
   },
   "automations": {
     "reorderAria": "重新排序 {{name}}。按住 Alt 再按方向键移动。",

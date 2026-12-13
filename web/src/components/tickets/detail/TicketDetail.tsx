@@ -29,7 +29,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useConfirm } from "@/components/ui/confirm";
 import { toast } from "@/components/ui/toast";
 import { copyText } from "@/components/ui/copy-button";
-import { ChannelIcon, channelLabel, PriorityPill, SeverityChip, severityLabel, severityOrder, SlaPill, slaState, StatusPill, TicketNumber } from "../bits";
+import { ChannelIcon, channelLabel, PriorityPill, SeverityChip, severityLabel, severityOrder, SlaPill, slaAtRisk, slaState, StatusPill, TicketNumber } from "../bits";
 import { useOllieNote } from "../ollie";
 import { aiDecisions } from "@/lib/decisions";
 import type { Message, Thread, Ticket, TicketStatus } from "@/lib/api/types";
@@ -604,8 +604,7 @@ export function HeaderPills({ t, bar }: { t: Ticket; bar: boolean }) {
   const { t: tr } = useTranslation("inbox");
   const display = useDisplay();
   const teamsCtx = useTeamsCtx();
-  const sla = slaState(t);
-  const late = !!sla && sla.state !== "on_track";
+  const late = slaAtRisk(slaState(t));
   if (bar && !late && !t.spam) return null;
   return (
     <span className="hidden shrink-0 items-center gap-1.5 md:flex" data-header-pills>

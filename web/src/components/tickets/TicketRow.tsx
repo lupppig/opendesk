@@ -8,7 +8,7 @@ import { relLong, relShort, fullDate } from "@/lib/format";
 import { ease } from "@/lib/motion";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip } from "@/components/ui/tooltip";
-import { ChannelIcon, channelLabel, PriorityIcon, SeverityChip, severityLabel, SlaPill, slaState, StatusIcon } from "./bits";
+import { ChannelIcon, channelLabel, PriorityIcon, SeverityChip, severityLabel, SlaPill, slaAtRisk, slaState, StatusIcon } from "./bits";
 import { useDisplay } from "./fields";
 import { SetByOllie, useOllieNote } from "./ollie";
 import { aiDecisions } from "@/lib/decisions";
@@ -55,8 +55,7 @@ export function awaitingReply(t: Ticket) {
 
 /** SLA only when it matters: due soon or breached. On track says nothing. */
 function SlaIfAtRisk({ ticket }: { ticket: Ticket }) {
-  const s = slaState(ticket);
-  if (!s || s.state === "on_track") return null;
+  if (!slaAtRisk(slaState(ticket))) return null;
   return <SlaPill ticket={ticket} />;
 }
 

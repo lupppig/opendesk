@@ -557,6 +557,15 @@ func applyPatch(ctx context.Context, tx pgx.Tx, d *deps.Deps, wid, tid uuid.UUID
 		}
 		return nil, fmt.Errorf("update ticket: %w", err)
 	}
+	if slices.Contains(changes, "status") {
+		changed, err := domain.SyncSLAPause(ctx, tx, wid, tid)
+		if err != nil {
+			return nil, err
+		}
+		if changed {
+			changes = append(changes, "sla")
+		}
+	}
 	for _, a := range acts {
 		for k, v := range actor.Meta {
 			a.data[k] = v

@@ -191,18 +191,22 @@ struct SLAState: Equatable, Sendable {
     var kind: Kind
     var due: Date
     var isFirstResponse: Bool
+    /// The clock is paused while the ticket waits on the customer; a paused clock is never due soon.
+    var paused = false
 
     static func of(_ ticket: Ticket, now: Date = AppClock.now) -> SLAState? {
         guard let sla = ticket.sla, !ticket.status.isDone else { return nil }
         let firstResponse = ticket.firstRespondedAt == nil && sla.firstResponseDueAt != nil
         guard let due = firstResponse ? sla.firstResponseDueAt : sla.resolutionDueAt else { return nil }
-        let left = due.timeIntervalSince(now)
-        let kind: Kind = sla.breached || left < 0 ? .breached : (left < 3600 ? .dueSoon : .onTrack)
-        return SLAState(kind: kind, due: due, isFirstResponse: firstResponse)
+        // A paused clock stands at the moment its pause began.
+        let left = due.timeIntervalSince(sla.pausedAt ?? now)
+        let kind: Kind = sla.breached || left < 0 ? .breached : (sla.pausedAt == nil && left < 3600 ? .dueSoon : .onTrack)
+        return SLAState(kind: kind, due: due, isFirstResponse: firstResponse, paused: sla.pausedAt != nil)
     }
 
     func label(now: Date = AppClock.now) -> String {
         let left = due.timeIntervalSince(now) / 60
+        if paused && kind != .breached { return "Paused" }
         switch kind {
         case .breached: return left < 0 ? "Overdue \(Format.minutes(left))" : "Breached"
         case .dueSoon, .onTrack: return "Due in \(Format.minutes(left))"

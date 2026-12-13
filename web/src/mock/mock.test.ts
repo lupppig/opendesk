@@ -133,6 +133,25 @@ describe("mock backend", () => {
     expect((await call("PATCH", `/v1/kb/articles/${art.id}`, { brand_id: "nope" })).status).toBe(422);
   });
 
+  it("pauses an SLA while the ticket waits on the customer, when the policy says so", async () => {
+    const tickets = (await call("GET", "/v1/tickets?status=open&limit=100")).body.data as { id: string; sla: { policy_id: string } | null }[];
+    const t = tickets.find((x) => x.sla)!;
+    const policy = t.sla!.policy_id;
+    // Off by default: pending changes nothing.
+    let got = (await call("PATCH", `/v1/tickets/${t.id}`, { status: "pending" })).body;
+    expect(got.sla.paused_at).toBeNull();
+    // Turned on, the waiting ticket pauses; open again, it resumes with its due dates moved.
+    await call("PATCH", `/v1/sla-policies/${policy}`, { pause_while_waiting: true });
+    got = (await call("GET", `/v1/tickets/${t.id}`)).body;
+    expect(got.sla.paused_at).toEqual(expect.any(String));
+    got = (await call("PATCH", `/v1/tickets/${t.id}`, { status: "open" })).body;
+    expect(got.sla.paused_at).toBeNull();
+    got = (await call("PATCH", `/v1/tickets/${t.id}`, { status: "on_hold" })).body;
+    expect(got.sla.paused_at).toEqual(expect.any(String));
+    await call("PATCH", `/v1/sla-policies/${policy}`, { pause_while_waiting: false });
+    expect((await call("GET", `/v1/tickets/${t.id}`)).body.sla.paused_at).toBeNull();
+  });
+
   it("breaks each sidebar row's tickets down into awaiting, urgent and overdue", async () => {
     const c = (await call("GET", "/v1/tickets/counts")).body;
     const keys = ["ticket_folder:unassigned", "ticket_folder:mine", "ticket_folder:open", "ticket_folder:pending", "team:mine",

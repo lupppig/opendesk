@@ -47,6 +47,8 @@ type SlaPolicy = {
   priority: Priority | null;
   first_response_minutes: number;
   resolution_minutes: number;
+  business_hours: boolean; // count only open business hours
+  pause_while_waiting: boolean; // stop the clock while a ticket is pending or on hold
   enabled: boolean;
   position: number;
 };
@@ -84,7 +86,7 @@ curl https://api.opendesk.sh/v1/sla-policies \
   -d '{ "name": "Urgent", "priority": "urgent", "first_response_minutes": 30, "resolution_minutes": 240, "enabled": true }'
 ```
 
-`priority: null` applies the policy to any priority.
+`priority: null` applies the policy to any priority. `pause_while_waiting: true` stops a ticket's clock while it is pending or on hold; when it leaves them, the due dates still running move later by the paused time. A paused ticket's `sla.paused_at` is set (see [Tickets](/api/resources/tickets/)).
 
 ## Events
 

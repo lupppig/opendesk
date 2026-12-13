@@ -43,7 +43,14 @@ type Ticket = {
   assignee: UserRef | null;
   team_id: string | null;
   tags: { id: string; name: string; color: LabelColor; group_id: string | null }[];
-  sla: { policy_id: string; first_response_due_at: string | null; resolution_due_at: string | null; breached: boolean } | null;
+  sla: {
+    policy_id: string;
+    first_response_due_at: string | null;
+    resolution_due_at: string | null;
+    breached: boolean;
+    paused_at: string | null; // set while the clock is paused, waiting on the customer
+    paused_seconds: number; // time paused before the current pause; the due dates already moved by it
+  } | null;
   first_responded_at: string | null;
   solved_at: string | null;
   snoozed_until: string | null;

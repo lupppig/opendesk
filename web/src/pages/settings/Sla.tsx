@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Clock, ListOrdered, MoreHorizontal, Pencil, Plus, Timer, Trash2 } from "lucide-react";
+import { Clock, ListOrdered, MoreHorizontal, Pause, Pencil, Plus, Timer, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "@tanstack/react-router";
@@ -191,6 +191,12 @@ export default function Sla() {
                             {t("sla.businessHoursBadge")}
                           </span>
                         )}
+                        {p.pause_while_waiting && (
+                          <span className="inline-flex h-5 items-center gap-1 rounded-sm bg-hover px-1.5 text-[11px] font-medium text-fg-2">
+                            <Pause className="size-3 text-fg-3" />
+                            {t("sla.pausesBadge")}
+                          </span>
+                        )}
                       </div>
                     </div>
                     <Switch
@@ -308,6 +314,7 @@ function PolicyDialog({ policy, nextPosition, onClose }: { policy: SlaPolicy | n
   const [first, setFirst] = useState(policy?.first_response_minutes ?? 60);
   const [resolution, setResolution] = useState(policy?.resolution_minutes ?? 1440);
   const [businessHours, setBusinessHours] = useState(policy?.business_hours ?? false);
+  const [pauseWhileWaiting, setPauseWhileWaiting] = useState(policy?.pause_while_waiting ?? false);
   const [teamId, setTeamId] = useState<string | null>(policy?.team_id ?? null);
   const { teams } = useTeams();
   const { t: tt } = useTranslation("settingsTeams");
@@ -325,6 +332,7 @@ function PolicyDialog({ policy, nextPosition, onClose }: { policy: SlaPolicy | n
         first_response_minutes: first,
         resolution_minutes: resolution,
         business_hours: businessHours,
+        pause_while_waiting: pauseWhileWaiting,
         team_id: teamId,
         enabled: policy?.enabled ?? true,
         position: policy?.position ?? nextPosition,
@@ -412,6 +420,13 @@ function PolicyDialog({ policy, nextPosition, onClose }: { policy: SlaPolicy | n
             </p>
           </div>
           <Switch checked={businessHours} onCheckedChange={setBusinessHours} aria-label={t("sla.businessHours")} className="mt-0.5" />
+        </div>
+        <div className="flex items-start justify-between gap-4 rounded-md border border-line-soft bg-sunken/60 px-3 py-2.5">
+          <div className="min-w-0">
+            <div className="text-[12.5px] font-medium">{t("sla.pauseWhileWaiting")}</div>
+            <p className="mt-0.5 text-[12px] leading-[17px] text-fg-3">{t("sla.pauseWhileWaitingHint")}</p>
+          </div>
+          <Switch checked={pauseWhileWaiting} onCheckedChange={setPauseWhileWaiting} aria-label={t("sla.pauseWhileWaiting")} className="mt-0.5" />
         </div>
         <button type="submit" className="hidden" />
       </form>

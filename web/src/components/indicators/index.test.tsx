@@ -6,7 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { channelItems, priorityItems, severityItems, statusItems } from "@/components/settings2/pickers";
 import { presets, rangeLabel } from "@/components/reports/RangePicker";
 import { VolumeLegend, VolumeTable } from "@/components/reports/VolumeChart";
-import { ChannelIcon, PriorityIcon, PriorityPill, SentimentIcon, SeverityChip, SeverityPill, SlaPill, SpamIcon, StatusIcon, StatusPill, slaState } from ".";
+import { ChannelIcon, PriorityIcon, PriorityPill, SentimentIcon, SeverityChip, SeverityPill, SlaPill, SpamIcon, StatusIcon, StatusPill, slaAtRisk, slaState } from ".";
 
 // The agent app loads its French catalogs before rendering (the root route's loader).
 beforeAll(() => loadAgentCatalogs("fr"));
@@ -65,6 +65,25 @@ describe("indicator localization", () => {
     expect(slaState(ticket)).toEqual(state);
     await act(async () => { await i18n.changeLanguage("en"); });
     expect(container.querySelector('[aria-label="On hold"]')).not.toBeNull();
+  });
+
+  it("shows a paused SLA clock as paused, with what was left when the pause began", async () => {
+    const now = Date.now();
+    const iso = (min: number) => new Date(now + min * 60_000).toISOString();
+    const waiting = { status: "pending" as const, first_responded_at: iso(-120), sla: { first_response_due_at: iso(-60), resolution_due_at: iso(-30), breached: false, paused_at: iso(-90) } };
+    expect(slaState(waiting, now)).toMatchObject({ state: "paused", left: 60, kind: "Resolution", tone: "muted" });
+    expect(slaAtRisk(slaState(waiting, now))).toBe(false);
+    // A due time that passed before the pause stays breached.
+    const late = { ...waiting, sla: { ...waiting.sla, resolution_due_at: iso(-100), breached: true } };
+    expect(slaState(late, now)).toMatchObject({ state: "breached" });
+    await act(async () => {
+      root.render(
+        <TooltipProvider>
+          <SlaPill ticket={waiting} />
+        </TooltipProvider>,
+      );
+    });
+    expect(container.textContent).toBe("Paused");
   });
 
   it("builds localized picker labels without changing enum values", async () => {

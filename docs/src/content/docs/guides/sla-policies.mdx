@@ -1,6 +1,6 @@
 ---
 title: SLA policies
-description: Set first response and resolution targets per priority and per team, count them in business hours, and see breaches before they happen.
+description: Set first response and resolution targets per priority and per team, count them in business hours, pause them while you wait on the customer, and see breaches before they happen.
 ---
 
 import Screenshot from '../../../components/Screenshot.astro';
@@ -10,7 +10,7 @@ import Callout from '../../../components/Callout.astro';
 import Legend from '../../../components/Legend.astro';
 import Fold from '../../../components/Fold.astro';
 
-An **SLA policy** sets how quickly your team should first respond to a ticket and how quickly it should be solved. opendesk picks a policy for every new ticket, shows the time left on the ticket and in the list, and tells the assignee when a target is missed. Policies can be limited to a priority, to a [team](/guides/teams-and-roles/), or both, and can count only your business hours.
+An **SLA policy** sets how quickly your team should first respond to a ticket and how quickly it should be solved. opendesk picks a policy for every new ticket, shows the time left on the ticket and in the list, and tells the assignee when a target is missed. Policies can be limited to a priority, to a [team](/guides/teams-and-roles/), or both, can count only your business hours, and can pause while a ticket waits on the customer.
 
 <Screenshot src="/guides/sla/policies" alt="The SLA policies settings page: the New policy button ringed as 1, the position numbers 1 to 5 ringed as 2, the Urgent priority chip ringed as 3, the Legal team chip with a lock ringed as 4, the Business hours chip ringed as 5, and a policy's on and off switch ringed as 6" />
 
@@ -47,7 +47,7 @@ Pick a priority under **Applies to**, or leave **Any priority**. Pick a **Team**
 </Step>
 <Step title="Decide whether nights and weekends count">
 
-Turn on **Count business hours only** to pause the clock outside your hours and on holidays. Then click **Create policy**, and drag it to the right place in the list.
+Turn on **Count business hours only** to pause the clock outside your hours and on holidays. Turn on **Pause while waiting on the customer** to stop it while a ticket is pending or on hold (see [Pause while waiting](#pause-while-waiting)). Then click **Create policy**, and drag it to the right place in the list.
 
 </Step>
 </Steps>
@@ -93,6 +93,22 @@ Hours are 9:00 to 17:00, Monday to Friday. A ticket arrives at 16:00 on a Friday
 
 </Callout>
 
+## Pause while waiting
+
+When you ask the customer something and set the ticket to **Pending**, or put it **On hold**, the time they take to answer is not your team's. A policy with **Pause while waiting on the customer** turned on stops the clock for as long as the ticket is pending or on hold. It is off by default.
+
+- While paused, the ticket's SLA timer shows **Paused**. The ticket does not breach, does not count as overdue or due soon, and shows no pill in the list.
+- When the ticket leaves pending or on hold (an agent opens it, the customer replies, an automation changes it), the clock runs again and the due times still running move later by the time it waited. With **Count business hours only**, only the open hours in the wait count.
+- A target that was already missed before the pause stays missed.
+- The ticket can pause several times: each wait moves the due times again. Reports count breaches against the moved due times.
+- Turning the setting on or off applies from then on, within a minute: a ticket already pending pauses from that moment, not from when it became pending.
+
+<Callout type="note" title="An example">
+
+A ticket's resolution is due in 6 hours. An agent replies, asks for a screenshot and sets it to **Pending**. The customer answers the next day, 20 hours later, which reopens the ticket: it still has 6 hours to be solved, due 20 hours later than before.
+
+</Callout>
+
 ## Watch what is due
 
 <Steps>
@@ -112,7 +128,7 @@ A ticket shows a pill only when it needs attention: amber when a target is due w
 </Step>
 <Step title="Open a ticket for the details">
 
-The **SLA** section at the foot of the details panel names the policy and shows each target: the time left, how far over it is, **Met** or **Missed**.
+The **SLA** section at the foot of the details panel names the policy and shows each target: the time left, how far over it is, **Met**, **Missed**, or **Paused** while the ticket waits on the customer.
 
 <Screenshot src="/guides/sla/ticket-sla" alt="The SLA section of a ticket's details panel under the Standard policy, with First response 5d 4h over and Resolution 2d 12h over" />
 

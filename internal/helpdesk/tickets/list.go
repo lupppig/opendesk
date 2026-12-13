@@ -680,13 +680,14 @@ type TicketStats struct {
 
 // statCols are the three TicketStats counts over the tickets matching cond, for columns of
 // alias a ("t." or ""): awaiting (the customer wrote last, as the inbox list shows it),
-// urgent, and overdue (the due time that applies has passed, or an SLA breach is recorded).
+// urgent, and overdue (the due time that applies has passed, or an SLA breach is recorded). A
+// paused SLA clock stands at the moment its pause began.
 func statCols(a, cond string) string {
 	return fmt.Sprintf(`count(*) FILTER (WHERE (%[2]s) AND %[1]sstatus IN ('open','pending')
 			AND %[1]slast_customer_message_at >= %[1]slast_message_at - interval '1 second'),
 		count(*) FILTER (WHERE (%[2]s) AND %[1]spriority = 'urgent'),
 		count(*) FILTER (WHERE (%[2]s) AND %[1]sstatus NOT IN ('solved','closed') AND (
-			CASE WHEN %[1]sfirst_responded_at IS NULL THEN %[1]sfirst_response_due_at ELSE %[1]sresolution_due_at END < now()
+			CASE WHEN %[1]sfirst_responded_at IS NULL THEN %[1]sfirst_response_due_at ELSE %[1]sresolution_due_at END < COALESCE(%[1]ssla_paused_at, now())
 			OR %[1]ssla_first_response_breached_at IS NOT NULL OR %[1]ssla_resolution_breached_at IS NOT NULL))`, a, cond)
 }
 
@@ -892,11 +893,11 @@ type TicketListSummary struct {
 
 // summaryCols are the columns statCols and summaryDueSoon read.
 const summaryCols = `t.status, t.priority, t.last_message_at, t.last_customer_message_at, t.first_responded_at,
-	t.first_response_due_at, t.resolution_due_at, t.sla_first_response_breached_at, t.sla_resolution_breached_at`
+	t.first_response_due_at, t.resolution_due_at, t.sla_first_response_breached_at, t.sla_resolution_breached_at, t.sla_paused_at`
 
 // summaryDueSoon is the due time that applies (as in statCols) falling within the next hour,
-// with no breach recorded: never an overdue ticket.
-const summaryDueSoon = `t.status NOT IN ('solved','closed')
+// with no breach recorded and the clock running: never an overdue or paused ticket.
+const summaryDueSoon = `t.status NOT IN ('solved','closed') AND t.sla_paused_at IS NULL
 	AND t.sla_first_response_breached_at IS NULL AND t.sla_resolution_breached_at IS NULL
 	AND CASE WHEN t.first_responded_at IS NULL THEN t.first_response_due_at ELSE t.resolution_due_at END >= now()
 	AND CASE WHEN t.first_responded_at IS NULL THEN t.first_response_due_at ELSE t.resolution_due_at END < now() + interval '1 hour'`

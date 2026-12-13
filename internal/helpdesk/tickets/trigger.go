@@ -139,14 +139,16 @@ func runTrigger(ctx context.Context, d *deps.Deps, a jobs.TicketTriggerArgs, key
 }
 
 // applySLA picks the first enabled policy, by position, for the ticket's priority (or any
-// priority) and its team (or any team), and sets the due dates from the ticket's creation.
-// Business hours are the team's own, else the workspace's.
+// priority) and its team (or any team), and sets the due dates from the ticket's creation,
+// later by the time its clock has been paused. Business hours are the team's own, else the
+// workspace's.
 func applySLA(ctx context.Context, tx pgx.Tx, wid, tid uuid.UUID, created bool) error {
 	var priority string
 	var createdAt time.Time
 	var current, team *uuid.UUID
-	if err := tx.QueryRow(ctx, `SELECT priority, created_at, sla_policy_id, team_id FROM tickets WHERE workspace_id = $1 AND id = $2 FOR UPDATE`,
-		wid, tid).Scan(&priority, &createdAt, &current, &team); err != nil {
+	var pausedSeconds int
+	if err := tx.QueryRow(ctx, `SELECT priority, created_at, sla_policy_id, team_id, sla_paused_seconds FROM tickets WHERE workspace_id = $1 AND id = $2 FOR UPDATE`,
+		wid, tid).Scan(&priority, &createdAt, &current, &team, &pausedSeconds); err != nil {
 		return err
 	}
 	var policyID *uuid.UUID
@@ -163,17 +165,19 @@ func applySLA(ctx context.Context, tx pgx.Tx, wid, tid uuid.UUID, created bool) 
 	}
 	if policyID == nil {
 		_, err = tx.Exec(ctx, `UPDATE tickets SET sla_policy_id = NULL, first_response_due_at = NULL, resolution_due_at = NULL,
-			sla_first_response_breached_at = NULL, sla_resolution_breached_at = NULL, updated_at = now()
-			WHERE workspace_id = $1 AND id = $2`, wid, tid)
+			sla_first_response_breached_at = NULL, sla_resolution_breached_at = NULL, sla_paused_at = NULL, sla_paused_seconds = 0,
+			updated_at = now() WHERE workspace_id = $1 AND id = $2`, wid, tid)
 	} else {
-		fr := createdAt.Add(time.Duration(frMin) * time.Minute)
-		res := createdAt.Add(time.Duration(resMin) * time.Minute)
+		paused := time.Duration(pausedSeconds) * time.Second
+		fr := createdAt.Add(time.Duration(frMin)*time.Minute + paused)
+		res := createdAt.Add(time.Duration(resMin)*time.Minute + paused)
 		if inHours {
 			bh, loc, err := hd.HoursFor(ctx, tx, wid, team)
 			if err != nil {
 				return err
 			}
-			fr, res = bh.AddBusinessMinutes(createdAt, frMin, loc), bh.AddBusinessMinutes(createdAt, resMin, loc)
+			fr = bh.AddBusiness(createdAt, time.Duration(frMin)*time.Minute+paused, loc)
+			res = bh.AddBusiness(createdAt, time.Duration(resMin)*time.Minute+paused, loc)
 		}
 		_, err = tx.Exec(ctx, `UPDATE tickets SET sla_policy_id = $3, first_response_due_at = $4, resolution_due_at = $5,
 			sla_first_response_breached_at = CASE WHEN $4 > now() THEN NULL ELSE sla_first_response_breached_at END,
@@ -181,6 +185,10 @@ func applySLA(ctx context.Context, tx pgx.Tx, wid, tid uuid.UUID, created bool) 
 			updated_at = now() WHERE workspace_id = $1 AND id = $2`, wid, tid, *policyID, fr, res)
 	}
 	if err != nil {
+		return err
+	}
+	// The new policy may pause while waiting where the old one did not, or the other way.
+	if _, err := domain.SyncSLAPause(ctx, tx, wid, tid); err != nil {
 		return err
 	}
 	return domain.PublishTicketUpdated(ctx, tx, wid, tid, []string{"sla"})

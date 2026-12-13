@@ -142,10 +142,11 @@ struct SLAPill: View {
 
     var body: some View {
         let left = state.due.timeIntervalSince(now) / 60
-        let label = left < 0 ? "\(Format.minutes(-left)) over" : Format.minutes(left)
+        let paused = state.paused && state.kind != .breached
+        let label = paused ? "Paused" : left < 0 ? "\(Format.minutes(-left)) over" : Format.minutes(left)
         let tone: Tone? = state.kind == .breached ? .red : state.kind == .dueSoon ? .amber : nil
         HStack(spacing: 4) {
-            Circle().fill(tone?.solid ?? Tone.green.solid).frame(width: 6, height: 6)
+            Circle().fill(paused ? Theme.fg4 : tone?.solid ?? Tone.green.solid).frame(width: 6, height: 6)
             Text(label).font(ODFont.mono(10.5)).monospacedDigit()
         }
         .foregroundStyle(tone?.text ?? Theme.fg3)

@@ -286,7 +286,10 @@
     "businessHoursHint": "The clock pauses outside business hours and on holidays.",
     "businessHoursOff": "Business hours are off, so every minute counts until you turn them on.",
     "businessHoursLink": "Set business hours",
-    "businessHoursBadge": "Business hours"
+    "businessHoursBadge": "Business hours",
+    "pauseWhileWaiting": "Pause while waiting on the customer",
+    "pauseWhileWaitingHint": "The clock stops while a ticket is pending or on hold. When it starts again, the due dates move later by the time it waited.",
+    "pausesBadge": "Pauses while waiting"
   },
   "automations": {
     "reorderAria": "Reorder {{name}}. Hold Alt and press the arrow keys to move it.",

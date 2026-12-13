@@ -45,13 +45,16 @@
     "firstResponse": {
       "on_track": "First response due",
       "due_soon": "First response due soon",
-      "breached": "First response overdue"
+      "breached": "First response overdue",
+      "paused": "First response paused while waiting on the customer"
     },
     "resolution": {
       "on_track": "Resolution due",
       "due_soon": "Resolution due soon",
-      "breached": "Resolution overdue"
-    }
+      "breached": "Resolution overdue",
+      "paused": "Resolution paused while waiting on the customer"
+    },
+    "paused": "Paused"
   },
   "reports": {
     "created": "Created",

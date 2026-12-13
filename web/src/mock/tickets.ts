@@ -125,10 +125,13 @@ export function policyFor(ws: WsData, priority: Priority, teamId: string | null 
 export function computeSla(ws: WsData, t: Ticket, keepPolicy = true): Ticket["sla"] {
   const policy = keepPolicy && t.sla ? ws.sla.find((p) => p.id === t.sla!.policy_id) ?? policyFor(ws, t.priority, t.team_id) : policyFor(ws, t.priority, t.team_id);
   if (!policy) return null;
-  const created = Date.parse(t.created_at);
+  // The time the clock stood still moves the due dates later; a paused clock stands at its pause.
+  const pausedSeconds = t.sla?.paused_seconds ?? 0;
+  const pausedAt = t.sla?.paused_at ?? null;
+  const created = Date.parse(t.created_at) + pausedSeconds * 1000;
   const fr = created + policy.first_response_minutes * MIN;
   const res = created + policy.resolution_minutes * MIN;
-  const now = Date.now();
+  const now = pausedAt ? Date.parse(pausedAt) : Date.now();
   const open = OPENISH.includes(t.status);
   const frBreached = t.first_responded_at ? Date.parse(t.first_responded_at) > fr : open && now > fr;
   const resBreached = t.solved_at ? Date.parse(t.solved_at) > res : open && now > res;
@@ -137,7 +140,37 @@ export function computeSla(ws: WsData, t: Ticket, keepPolicy = true): Ticket["sl
     first_response_due_at: new Date(fr).toISOString(),
     resolution_due_at: new Date(res).toISOString(),
     breached: frBreached || resBreached,
+    paused_at: pausedAt,
+    paused_seconds: pausedSeconds,
   };
+}
+
+/**
+ * Keeps a ticket's SLA pause in step with its status, as the API does after every status change
+ * (contracts/api.md "SLA"): a policy that pauses while waiting stops the clock on pending or on
+ * hold, and on leaving them the due dates still running move later by the paused time.
+ */
+export function syncSlaPause(ws: WsData, t: Ticket, now = Date.now()): boolean {
+  if (!t.sla) return false;
+  const policy = ws.sla.find((p) => p.id === t.sla!.policy_id);
+  const waiting = !!policy?.pause_while_waiting && (t.status === "pending" || t.status === "on_hold");
+  if (waiting && !t.sla.paused_at) {
+    t.sla = { ...t.sla, paused_at: new Date(now).toISOString() };
+    return true;
+  }
+  if (waiting || !t.sla.paused_at) return false;
+  const from = Date.parse(t.sla.paused_at);
+  const paused = Math.max(0, Math.floor((now - from) / 1000));
+  const shift = (due: string | null, running: boolean) =>
+    due && running && Date.parse(due) > from ? new Date(Date.parse(due) + paused * 1000).toISOString() : due;
+  t.sla = {
+    ...t.sla,
+    first_response_due_at: shift(t.sla.first_response_due_at, !t.first_responded_at),
+    resolution_due_at: shift(t.sla.resolution_due_at, true),
+    paused_at: null,
+    paused_seconds: (t.sla.paused_seconds ?? 0) + paused,
+  };
+  return true;
 }
 
 export type ListFilters = TicketFilters & { contact_id?: string; spam?: boolean; merged?: boolean; view_id?: string; fieldFilters?: FieldFilterIn[]; team_members?: boolean };
@@ -239,7 +272,8 @@ export function ticketStats(list: Ticket[], now = Date.now()): TicketStats {
     if (t.priority === "urgent") urgent++;
     if (t.status !== "solved" && t.status !== "closed" && t.sla) {
       const due = t.first_responded_at ? t.sla.resolution_due_at : t.sla.first_response_due_at;
-      if (t.sla.breached || (due && Date.parse(due) < now)) overdue++;
+      const clock = t.sla.paused_at ? Date.parse(t.sla.paused_at) : now;
+      if (t.sla.breached || (due && Date.parse(due) < clock)) overdue++;
     }
   }
   return { awaiting, urgent, overdue };
@@ -250,7 +284,7 @@ export function ticketSummary(list: Ticket[], f: ListFilters, now = Date.now()):
   if (f.q?.trim()) return { complete: false, total: 0, awaiting: 0, urgent: 0, overdue: 0, due_soon: 0 };
   let dueSoon = 0;
   for (const t of list) {
-    if (t.status === "solved" || t.status === "closed" || !t.sla || t.sla.breached) continue;
+    if (t.status === "solved" || t.status === "closed" || !t.sla || t.sla.breached || t.sla.paused_at) continue;
     const due = t.first_responded_at ? t.sla.resolution_due_at : t.sla.first_response_due_at;
     const left = due ? Date.parse(due) - now : -1;
     if (left >= 0 && left < 3_600_000) dueSoon++;
@@ -428,6 +462,7 @@ export function applyPatch(ws: WsData, t: Ticket, patch: TicketPatch, actor: Use
     else t.solved_at = null;
     if (patch.status !== "pending" && patch.status !== "on_hold") t.snoozed_until = null;
     changes.push("status");
+    if (syncSlaPause(ws, t)) changes.push("sla");
     act("status_changed", { from, to: patch.status });
   }
   if (patch.priority && patch.priority !== t.priority) {
@@ -494,6 +529,7 @@ export function applyPatch(ws: WsData, t: Ticket, patch: TicketPatch, actor: Use
     if (t.snoozed_until && t.status === "open") {
       t.status = "pending";
       changes.push("status");
+      if (syncSlaPause(ws, t)) changes.push("sla");
       act("status_changed", { from: "open", to: "pending" });
     }
   }
@@ -698,6 +734,7 @@ export function addMessage(ws: WsData, t: Ticket, m: NewMessage, opts: { publish
         t.status = "open";
         t.solved_at = null;
         changes.push("status");
+        syncSlaPause(ws, t);
         if (doPublish) addActivity(ws, t, "status_changed", { from, to: "open" }, null);
         else addActivity(ws, t, "status_changed", { from, to: "open" }, null, msg.created_at, false);
       }

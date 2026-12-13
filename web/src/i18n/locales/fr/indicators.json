@@ -45,13 +45,16 @@
     "firstResponse": {
       "on_track": "Première réponse attendue",
       "due_soon": "Première réponse attendue bientôt",
-      "breached": "Première réponse en retard"
+      "breached": "Première réponse en retard",
+      "paused": "Première réponse en pause pendant l’attente du client"
     },
     "resolution": {
       "on_track": "Résolution attendue",
       "due_soon": "Résolution attendue bientôt",
-      "breached": "Résolution en retard"
-    }
+      "breached": "Résolution en retard",
+      "paused": "Résolution en pause pendant l’attente du client"
+    },
+    "paused": "En pause"
   },
   "reports": {
     "created": "Créés",

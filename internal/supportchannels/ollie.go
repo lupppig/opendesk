@@ -582,7 +582,7 @@ func (s *Service) warnSLAs(ctx context.Context) error {
 			CASE WHEN k.first_responded_at IS NULL AND k.first_response_due_at IS NOT NULL THEN 'first_response' ELSE 'resolution' END AS kind,
 			CASE WHEN k.first_responded_at IS NULL AND k.first_response_due_at IS NOT NULL THEN k.first_response_due_at ELSE k.resolution_due_at END AS due) w
 		WHERE t.external_thread_id IS NOT NULL AND t.external_channel_id IS NOT NULL
-			AND k.deleted_at IS NULL AND k.channel='email' AND k.sla_policy_id IS NOT NULL AND k.status NOT IN ('solved','closed')
+			AND k.deleted_at IS NULL AND k.channel='email' AND k.sla_policy_id IS NOT NULL AND k.sla_paused_at IS NULL AND k.status NOT IN ('solved','closed')
  AND (d.team_id IS NULL OR d.team_id=k.team_id)
 			AND NOT COALESCE(tm.private,false) AND w.due IS NOT NULL AND w.due<now()+make_interval(secs=>$1)
 	) x WHERE warning<>sla_warning ORDER BY due LIMIT 200`, slaWarningLead.Seconds())

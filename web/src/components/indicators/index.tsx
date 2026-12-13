@@ -188,32 +188,47 @@ export function SeverityPill({ severity, className }: { severity: Severity; clas
   );
 }
 
-// SLA: on track, due soon or breached, with the time left.
+// SLA: on track, due soon, breached or paused, with the time left.
 
 export type SlaInput = {
-  sla: { first_response_due_at: string | null; resolution_due_at: string | null; breached: boolean } | null;
+  sla: { first_response_due_at: string | null; resolution_due_at: string | null; breached: boolean; paused_at?: string | null } | null;
   first_responded_at?: string | null;
   status: TicketStatus;
 };
 
-export type SlaState = { due: string; left: number; kind: string; state: "on_track" | "due_soon" | "breached"; tone: "danger" | "warn" | "muted" };
+export type SlaState = {
+  due: string;
+  left: number;
+  kind: string;
+  state: "on_track" | "due_soon" | "breached" | "paused";
+  tone: "danger" | "warn" | "muted";
+};
 
-/** Which SLA clock matters now, and how long is left in minutes (negative = overdue). */
+/**
+ * Which SLA clock matters now, and how long is left in minutes (negative = overdue). A paused
+ * clock stands at the moment its pause began: what was left then stays left, and only a due
+ * time that passed before the pause is breached.
+ */
 export function slaState(t: SlaInput, now = Date.now()): SlaState | null {
   if (!t.sla || t.status === "solved" || t.status === "closed") return null;
   const firstPending = !t.first_responded_at && t.sla.first_response_due_at;
   const due = firstPending ? t.sla.first_response_due_at : t.sla.resolution_due_at;
   if (!due) return null;
-  const left = Math.round((Date.parse(due) - now) / 60000);
+  const paused = t.sla.paused_at ? Date.parse(t.sla.paused_at) : null;
+  const left = Math.round((Date.parse(due) - (paused ?? now)) / 60000);
   const kind = firstPending ? "First response" : "Resolution";
-  const state = t.sla.breached || left < 0 ? "breached" : left < 60 ? "due_soon" : "on_track";
+  const state = t.sla.breached || left < 0 ? "breached" : paused !== null ? "paused" : left < 60 ? "due_soon" : "on_track";
   return { due, left, kind, state, tone: state === "breached" ? "danger" : state === "due_soon" ? "warn" : "muted" };
 }
+
+/** An SLA worth flagging where only trouble shows: due soon or breached. */
+export const slaAtRisk = (s: SlaState | null) => s?.state === "due_soon" || s?.state === "breached";
 
 const slaLook = {
   on_track: { chip: "text-fg-3", dot: tone.green.solid },
   due_soon: { chip: tone.amber.chip, dot: tone.amber.solid },
   breached: { chip: tone.red.chip, dot: tone.red.solid },
+  paused: { chip: "text-fg-3", dot: "bg-fg-4" },
 } as const;
 
 export function SlaPill({ ticket, className }: { ticket: SlaInput; className?: string }) {
@@ -221,7 +236,8 @@ export function SlaPill({ ticket, className }: { ticket: SlaInput; className?: s
   const s = slaState(ticket);
   if (!s) return null;
   const look = slaLook[s.state];
-  const label = s.left < 0 ? i18n.t("indicators:sla.over", { duration: minutes(-s.left) }) : minutes(s.left);
+  const label =
+    s.state === "paused" ? i18n.t("indicators:sla.paused") : s.left < 0 ? i18n.t("indicators:sla.over", { duration: minutes(-s.left) }) : minutes(s.left);
   return (
     <Tooltip content={i18n.t(`indicators:sla.${s.kind === "First response" ? "firstResponse" : "resolution"}.${s.state}`)}>
       <span

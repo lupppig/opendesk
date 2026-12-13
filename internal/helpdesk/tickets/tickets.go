@@ -1232,6 +1232,11 @@ func merge(ctx context.Context, tx pgx.Tx, d *deps.Deps, wid, src, dst uuid.UUID
 			return err
 		}
 		srcChanged = append(srcChanged, "status")
+		if changed, err := domain.SyncSLAPause(ctx, tx, wid, src); err != nil {
+			return err
+		} else if changed {
+			srcChanged = append(srcChanged, "sla")
+		}
 	} else {
 		closed := domain.StatusClosed
 		if _, err := applyPatch(ctx, tx, d, wid, src, actor, Patch{Status: &closed, Snooze: Opt[time.Time]{Set: true, Null: true}}, applyOpts{}); err != nil {
