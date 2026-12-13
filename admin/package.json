@@ -27,7 +27,7 @@
     "i18next": "^27.2.11",
     "input-otp": "^1.5.0",
     "lucide-react": "^1.89.0",
-    "motion": "^14.14.0",
+    "motion": "^15.0.2",
     "radix-ui": "^1.8.4",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
