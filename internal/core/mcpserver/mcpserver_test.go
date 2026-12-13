@@ -237,7 +237,7 @@ func TestOrigin(t *testing.T) {
 		t.Fatalf("allowed origin: %v", err)
 	}
 	defer s.Close()
-	if n := toolNames(t, s); len(n) != 6 {
+	if n := toolNames(t, s); len(n) != 7 {
 		t.Fatalf("tools: %v", n)
 	}
 }
@@ -252,7 +252,7 @@ func TestInstructionsLead(t *testing.T) {
 func TestToolsFollowScopes(t *testing.T) {
 	e := newEnv(t)
 	got := toolNames(t, e.session(e.APIKey(e.WS, auth.ScopeTicketsRead)))
-	if !slices.Equal(got, []string{"api_read", "describe_api", "find_api", "get_ticket", "list_custom_fields", "search_tickets"}) {
+	if !slices.Equal(got, []string{"api_read", "describe_api", "find_api", "get_attachment", "get_ticket", "list_custom_fields", "search_tickets"}) {
 		t.Fatalf("tickets:read tools: %v", got)
 	}
 	got = toolNames(t, e.session(e.APIKey(e.WS, auth.ScopeKBRead, auth.ScopeContactsRead)))
@@ -285,7 +285,7 @@ func TestToolsFollowScopes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"search_tickets", "get_ticket", "list_custom_fields", "reply_to_ticket", "draft_reply", "add_note", "link_ticket", "update_ticket", "create_ticket",
+	want := []string{"search_tickets", "get_ticket", "get_attachment", "list_custom_fields", "reply_to_ticket", "draft_reply", "add_note", "link_ticket", "update_ticket", "create_ticket",
 		"upload_attachment", "search_contacts", "get_contact", "create_contact", "update_contact",
 		"search_companies", "get_company", "create_company", "update_company", "search_knowledge", "create_kb_draft",
 		"find_api", "describe_api", "api_read", "api_write",

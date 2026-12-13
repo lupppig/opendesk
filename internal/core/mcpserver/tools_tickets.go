@@ -67,9 +67,16 @@ func ticketTools() []*tool {
 			Name: "get_ticket", Title: "Get a ticket", Scopes: []string{auth.ScopeTicketsRead}, ReadOnly: true, Idempotent: true,
 			Description: "Read one ticket: its fields, team, brand, the address the customer wrote to (received_at) and the one replies go out from " +
 				"(reply_from), SLA, labels and its thread as plain text, customer messages, team replies and internal notes " +
-				"(kind note) in order. Long threads keep the latest 50 messages.",
+				"(kind note) in order, each message with its attachments (id, filename, content_type, size_bytes; read one with get_attachment). " +
+				"Long threads keep the latest 50 messages.",
 			Schema: obj(map[string]any{"ticket": str(ticketArg)}, "ticket"),
 			Run:    getTicket,
+		},
+		{
+			Name: "get_attachment", Title: "Read a ticket attachment", Scopes: []string{auth.ScopeTicketsRead}, ReadOnly: true, Idempotent: true,
+			Description: getAttachmentDescription,
+			Schema:      obj(map[string]any{"attachment": str("The attachment's id, from the attachments of a message in get_ticket.")}, "attachment"),
+			Run:         getAttachment,
 		},
 		{
 			Name: "list_custom_fields", Title: "List custom fields", Scopes: []string{auth.ScopeTicketsRead}, ReadOnly: true, Idempotent: true,
@@ -356,19 +363,15 @@ type apiMessage struct {
 			Name string `json:"name"`
 		} `json:"bot"`
 	} `json:"author"`
-	BodyText    string   `json:"body_text"`
-	FromEmail   string   `json:"from_email"`
-	FromName    string   `json:"from_name"`
-	To          []string `json:"to"`
-	Cc          []string `json:"cc"`
-	Attachments []struct {
-		Filename    string `json:"filename"`
-		ContentType string `json:"content_type"`
-		SizeBytes   int64  `json:"size_bytes"`
-	} `json:"attachments"`
-	DeliveryStatus string    `json:"delivery_status"`
-	AI             bool      `json:"ai"`
-	CreatedAt      time.Time `json:"created_at"`
+	BodyText       string          `json:"body_text"`
+	FromEmail      string          `json:"from_email"`
+	FromName       string          `json:"from_name"`
+	To             []string        `json:"to"`
+	Cc             []string        `json:"cc"`
+	Attachments    []apiAttachment `json:"attachments"`
+	DeliveryStatus string          `json:"delivery_status"`
+	AI             bool            `json:"ai"`
+	CreatedAt      time.Time       `json:"created_at"`
 	// A deleted message, or a note sent as a reply: a marker the model never reads.
 	DeletedAt     *time.Time `json:"deleted_at"`
 	SentAsReplyID *string    `json:"sent_as_reply_id"`
@@ -383,7 +386,7 @@ type outMessage struct {
 	Text        string    `json:"text"`
 	To          []string  `json:"to,omitempty"`
 	Cc          []string  `json:"cc,omitempty"`
-	Attachments []string  `json:"attachments,omitempty"`
+	Attachments []outFile `json:"attachments,omitempty"`
 	Delivery    string    `json:"delivery_status,omitempty"`
 	Truncated   bool      `json:"truncated,omitempty"`
 }
@@ -526,7 +529,7 @@ func getTicket(ctx context.Context, c *caller, raw json.RawMessage) (any, error)
 			}
 		}
 		for _, at := range m.Attachments {
-			om.Attachments = append(om.Attachments, at.Filename)
+			om.Attachments = append(om.Attachments, fileOut(at))
 		}
 		n := min(messageChars, budget)
 		text := strings.TrimSpace(m.BodyText)

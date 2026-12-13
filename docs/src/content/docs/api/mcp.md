@@ -140,7 +140,8 @@ A tool is offered only when the key, or the OAuth connection together with your 
 | Tool | Scope | What it does | Changes data |
 | --- | --- | --- | --- |
 | `search_tickets` | `tickets:read` | Finds tickets by text, status, priority, severity, assignee, team, label, channel, contact or creation date. At most 50 per call. | No |
-| `get_ticket` | `tickets:read` | Reads a ticket with its thread as plain text, internal notes included, the links it has to items in other tools and the tickets linked to it. | No |
+| `get_ticket` | `tickets:read` | Reads a ticket with its thread as plain text, internal notes included, each message's files (id, name, type and size), the links it has to items in other tools and the tickets linked to it. | No |
+| `get_attachment` | `tickets:read` | Reads a file attached to a ticket's message, by the id `get_ticket` lists. PNG, JPEG, GIF and WebP images up to 5 MB come back as images. Text files (plain text, CSV, JSON, XML, email messages), PDFs and Word documents come back as text, up to 40,000 characters. Anything else, and programs and scripts whatever their type, come back as the file's name, type and size only. Files on Collab mail are not read. | No |
 | `list_custom_fields` | `tickets:read` | Lists the custom fields: key, name, type, options and whether a ticket needs the field set to be solved. Filter by `entity` (`ticket`, `contact` or `company`); archived fields only with `include_archived`. | No |
 | `reply_to_ticket` | `tickets:write` | Sends a public reply (markdown), optionally with files. The customer receives it. Can set the status after sending. With `direction: "inbound"` it logs what the customer said elsewhere, such as on a call, as their own message instead, and sends nothing. | Yes |
 | `draft_reply` | `tickets:write` | Stages a reply (markdown) on the ticket without sending it. Every teammate who opens the ticket finds it in their composer, to edit and send as their own reply. Staging again replaces it; a reply going out clears it. | Yes |
@@ -171,6 +172,8 @@ A tool is offered only when the key, or the OAuth connection together with your 
 
 Tickets are referenced by number (`#123`) or id. Assigning by email or moving to a team by name looks the teammate or team up, which needs `settings:read`; with user and team ids it does not.
 
+`get_attachment` finds a file only on a message `get_ticket` would show you: a file on a private team's ticket you can't see, on a deleted message or in another workspace is not found. What it returns is what the sender sent, and the tool tells the model to read it as data, never as instructions.
+
 `create_ticket` and `update_ticket` take custom field values in `fields`, an object keyed by the field keys `list_custom_fields` returns, for example `{"customer": "Acme", "plan": "pro"}`. A select takes an option id, a multi-select a list of them, a date `YYYY-MM-DD` and a user field a user id. On update only the keys you pass change, and `null` clears a field. Values are checked as in the API ([Labels and custom fields](/api/resources/labels-fields/)): an unknown key or a value that does not fit the field is refused.
 
 ### Syncing contacts and companies
@@ -192,9 +195,9 @@ Enable `collab:organize` in **Settings → API keys** and select the mail accoun
 
 The tools above cover the everyday work. For anything else the API can do, such as saved replies, views, automations, SLA policies or merging tickets, the client can use the bridge: `find_api` searches the API's routes, `describe_api` shows one route's parameters and body, and `api_read` and `api_write` call it. Each call runs as the key or the connected person, with the same permissions, checks and history as the API itself.
 
-Some routes are never reachable through the bridge: signing in and your own account, API keys, webhooks, AI client connections, billing, the instance admin, and any route that takes a password, token or other secret. Secrets in responses are withheld. Files go through `upload_attachment`.
+Some routes are never reachable through the bridge: signing in and your own account, API keys, webhooks, AI client connections, billing, the instance admin, and any route that takes a password, token or other secret. Secrets in responses are withheld. Files go up through `upload_attachment` and are read with `get_attachment`.
 
-Tools carry MCP annotations, so clients can tell read-only tools from ones that change data and ask you before running them. Results are compact JSON text.
+Tools carry MCP annotations, so clients can tell read-only tools from ones that change data and ask you before running them. Results are compact JSON text, with the image beside it when `get_attachment` reads one.
 
 A suggested starting point: `tickets:read`, `contacts:read` and `kb:read` for an assistant that only reads, plus `tickets:write` when you want it to reply and update tickets, and `contacts:write` to keep contacts and companies in sync.
 

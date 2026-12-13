@@ -87,6 +87,7 @@ export function scopesForRole(role: Role): string[] {
 const TOOLS: AIClientTool[] = [
   { name: "search_tickets", title: "Search tickets", description: "Find tickets by text, status, priority, severity, assignee, team, label, channel, contact or creation date.", scopes: ["tickets:read"], read_only: true, destructive: false },
   { name: "get_ticket", title: "Get a ticket", description: "Read one ticket: its fields, SLA, labels and its thread as plain text.", scopes: ["tickets:read"], read_only: true, destructive: false },
+  { name: "get_attachment", title: "Read a ticket attachment", description: "Read a file attached to a ticket's message: images as images, text, PDF and Word files as text, anything else as its name, type and size.", scopes: ["tickets:read"], read_only: true, destructive: false },
   { name: "list_custom_fields", title: "List custom fields", description: "List the workspace's custom fields: each one's key, name, type, options and whether a ticket needs it to be solved.", scopes: ["tickets:read"], read_only: true, destructive: false },
   { name: "reply_to_ticket", title: "Reply to a ticket", description: "Send a public reply on a ticket. The customer receives it (by email for email tickets).", scopes: ["tickets:write"], read_only: false, destructive: false },
   { name: "draft_reply", title: "Draft a reply for the team", description: "Stage a reply on a ticket without sending it. A teammate reviews, edits and sends it from the ticket.", scopes: ["tickets:write"], read_only: false, destructive: false },

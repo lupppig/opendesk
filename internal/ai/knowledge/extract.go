@@ -9,6 +9,8 @@ import (
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
+
+	"github.com/useopendesk/opendesk/internal/doctext"
 )
 
 // page is the readable content of one HTML document.
@@ -374,16 +376,8 @@ func itoa(i int) string {
 	return itoa(i/10) + string(rune('0'+i%10))
 }
 
-var manyBreaks = regexp.MustCompile(`\n{3,}`)
-
 // tidy trims trailing spaces on lines and keeps at most one blank line.
-func tidy(s string) string {
-	lines := strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
-	for i, l := range lines {
-		lines[i] = strings.TrimRightFunc(l, unicode.IsSpace)
-	}
-	return strings.TrimSpace(manyBreaks.ReplaceAllString(strings.Join(lines, "\n"), "\n\n"))
-}
+func tidy(s string) string { return doctext.Tidy(s) }
 
 // nodeText is the collapsed text of a node.
 func nodeText(n *html.Node) string {
