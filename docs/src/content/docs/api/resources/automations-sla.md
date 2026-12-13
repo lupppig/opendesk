@@ -18,10 +18,11 @@ Both are settings: they need an `admin` user, or an API key with `settings:read`
 type Automation = {
   id: string;
   name: string;
-  trigger: "ticket_created" | "customer_replied" | "agent_replied" | "ticket_updated";
+  trigger: "ticket_created" | "customer_replied" | "agent_replied" | "ticket_updated" | "time";
   conditions: { field: "subject" | "body" | "from_email" | "channel" | "mailbox_id" | "priority" | "severity" | "status" | "tag"
-                     | "sentiment" | "ai_decide" | `field.${string}` | `contact.field.${string}`;
-                op: "contains" | "not_contains" | "equals" | "not_equals" | "any" | "none" | FieldOp;
+                     | "sentiment" | "ai_decide" | `field.${string}` | `contact.field.${string}`
+                     | "hours_since_update" | "hours_since_status" | "hours_since_customer_reply" | "hours_since_agent_reply" /* time only */;
+                op: "contains" | "not_contains" | "equals" | "not_equals" | "any" | "none" | "gt" | "lt" | FieldOp;
                 value: string /* up to 500 characters; any / none: phrases, one per line */;
                 question?: string /* ai_decide only: 3..300 characters of plain text */ }[];
   actions: { type: "set_status" | "set_priority" | "set_severity" | "assign_user" | "assign_replier" | "assign_team" | "add_tag" | "remove_tag"
@@ -40,6 +41,7 @@ type Automation = {
 // severity: equals / not_equals with sev1..sev4 or "none". set_severity: sev1..sev4, or "" to clear.
 // assign_replier (value ""): assigns the agent who wrote the reply the run is about, as on agent_replied;
 // skipped when no agent wrote it (a customer's message, an automation, API or AI reply, or no message).
+// assign_user: a member id, or "none" to take the assignee off.
 // ai_decide: gt / lt with value a probability 0.01..0.99; at most 3 per automation; all of one
 // trigger run are asked in one call (charged once to the AI balance). It does not hold when no decision engine answers.
 
@@ -59,6 +61,25 @@ type SlaPolicy = {
 Conditions on `field.<key>` (the ticket's custom field) and `contact.field.<key>` (its contact's) take the [operators of the field's type](/api/resources/labels-fields/#filter-and-sort); `equals` and `not_equals` mean `eq` and `ne`. `set_field` writes `value` as a string: `"12.5"`, `"true"`, `"2026-10-11"`, comma separated option ids, or `""` to clear. It is checked when the automation is saved, and skipped at run time if the field was archived or deleted since. `add_tag` respects exclusive label groups.
 
 `merge_into_open_ticket` runs on `ticket_created` only (another trigger is `422`). Its `value` is a window in days, `"1"` to `"30"` (`""` stores `"7"`), and `same_subject` (stored, `true` by default) requires the same subject once reply prefixes and ticket tags are dropped. It merges the new ticket into the contact's most recent earlier open, pending or on hold ticket as [`POST /v1/tickets/{id}/merge`](/api/resources/tickets/) does, by actor `automation`; see [Merge follow-ups](/guides/automations/#merge-follow-ups) for which tickets qualify.
+
+The `time` trigger runs every 5 minutes on tickets that are not closed, spam or deleted, once per ticket until the ticket changes again. Its conditions take durations in whole hours, `"1"` to `"8760"`, with `gt` (more than) or `lt` (less than): `hours_since_update`, `hours_since_status`, `hours_since_customer_reply` and `hours_since_agent_reply`. A time automation needs one with `gt` and takes no `ai_decide`; durations on another trigger are `422`. For example, to reopen a pending ticket nobody answered for 3 days:
+
+```json
+{
+  "name": "Reopen quiet pending tickets",
+  "trigger": "time",
+  "conditions": [
+    { "field": "status", "op": "equals", "value": "pending" },
+    { "field": "hours_since_update", "op": "gt", "value": "72" }
+  ],
+  "actions": [
+    { "type": "set_status", "value": "open" },
+    { "type": "assign_user", "value": "none" }
+  ]
+}
+```
+
+See [Act on quiet tickets](/guides/automations/#act-on-quiet-tickets).
 
 `send_webhook` takes a webhook id of the workspace as `value` (another id is `422`) and runs on every trigger. Each run sends one `automation.webhook` delivery to that webhook alone, whatever its events; see [Sent by an automation](/api/webhooks/#sent-by-an-automation).
 

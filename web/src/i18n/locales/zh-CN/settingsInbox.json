@@ -386,7 +386,10 @@
       "phrases": "短语列表需要 1 到 100 条短语，每行一条，每条最多 500 个字符。",
       "mergeTrigger": "“合并到联系人的待处理工单”只在创建工单时运行。",
       "procedureTrigger": "工单更新时 Ollie 无法运行流程。请选择其他触发条件。",
-      "callTrigger": "通话条件需要配合触发条件“通话结束时”。"
+      "callTrigger": "通话条件需要配合触发条件“通话结束时”。",
+      "durationTrigger": "时间条件需要触发器“经过一段时间”。",
+      "timeWait": "定时自动化需要一个“超过”条件，例如 距上次更新 超过 3 天。",
+      "timeDecide": "向 Ollie 提问的是非问题不在“经过一段时间”触发器上运行。"
     },
     "chooseSeverity": "选择严重程度",
     "noSeverity": "无严重程度",
@@ -403,21 +406,30 @@
     "webhookOff": "已关闭",
     "webhookUnverified": "未验证",
     "manageWebhooks": "管理 Webhook",
-    "newWebhook": "新建 Webhook"
+    "newWebhook": "新建 Webhook",
+    "timeHint": "每隔几分钟检查一次。每个工单只运行一次，直到工单再次变化。",
+    "assignNobody": "无人（取消分配）",
+    "durationUnit": {
+      "hours_other": "小时",
+      "days_other": "天"
+    },
+    "durationUnitLabel": "单位"
   },
   "triggers": {
     "ticket_created": "工单创建时",
     "customer_replied": "客户回复时",
     "agent_replied": "客服回复时",
     "ticket_updated": "工单更新时",
-    "call_ended": "通话结束时"
+    "call_ended": "通话结束时",
+    "time": "经过一段时间"
   },
   "triggersShort": {
     "ticket_created": "工单已创建",
     "customer_replied": "客户已回复",
     "agent_replied": "客服已回复",
     "ticket_updated": "工单已更新",
-    "call_ended": "通话已结束"
+    "call_ended": "通话已结束",
+    "time": "时间已到"
   },
   "fields": {
     "subject": "主题",
@@ -440,7 +452,11 @@
     "call_missed_reason": "未接来电原因",
     "call_line": "通话线路",
     "call_tag": "通话标签",
-    "time": "工作时间"
+    "time": "工作时间",
+    "hours_since_update": "距上次更新",
+    "hours_since_status": "处于当前状态",
+    "hours_since_customer_reply": "距客户回复",
+    "hours_since_agent_reply": "距客服回复"
   },
   "ops": {
     "contains": "包含",
@@ -452,6 +468,10 @@
     "lt": "低于",
     "any": "包含以下任一项",
     "none": "不包含以下任何一项"
+  },
+  "durationOps": {
+    "gt": "超过",
+    "lt": "少于"
   },
   "actionTypes": {
     "set_status": "把状态设为",

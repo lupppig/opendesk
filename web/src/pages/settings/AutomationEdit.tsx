@@ -37,11 +37,14 @@ import {
   actionNeedsValue,
   aiActions,
   callFields,
+  durationFields,
+  hasWaitCondition,
   isPhraseOp,
   mergeWindows,
   newAction,
   offered,
   phrases,
+  timeStarter,
   validMergeWindow,
   validPhrases,
 } from "@/components/settings2/automation";
@@ -65,8 +68,13 @@ import { RuleHint, hintLink } from "@/components/settings2/bits";
 import { tone, type Tone } from "@/lib/tones";
 import { sameJSON } from "@/lib/sameJSON";
 
-/** Built-in fields an automation offers: call fields only on call_ended, and never a destination's time. */
-const automationFields = (trigger: AutomationTrigger, severity: boolean) => (f: ConditionField) => f !== "time" && (trigger === "call_ended" || !callFields.has(f)) && (severity || f !== "severity");
+/** Built-in fields an automation offers: call fields only on call_ended, durations only on time (never Ollie's
+ *  questions there), and never a destination's time. */
+const automationFields = (trigger: AutomationTrigger, severity: boolean) => (f: ConditionField) =>
+  f !== "time" &&
+  (trigger === "call_ended" || !callFields.has(f)) &&
+  (trigger === "time" ? f !== "ai_decide" : !durationFields.has(f)) &&
+  (severity || f !== "severity");
 
 type Draft = {
   name: string;
@@ -165,6 +173,8 @@ export default function AutomationEdit() {
     mutationFn: (d: Draft) => {
       const body = {
         ...d,
+        // A time automation's scan needs every condition (contracts/api.md "Time automations").
+        match: d.trigger === "time" ? "all" : d.match,
         // The API type narrows ops to the built-in set; field rules carry their own (contracts/api.md).
         conditions: d.conditions as Condition[],
         name: d.name.trim(),
@@ -259,6 +269,9 @@ export default function AutomationEdit() {
   if (draft.actions.some((a) => offTrigger(a) && a.type !== "run_procedure")) problems.push(t("edit.problems.mergeTrigger"));
   if (draft.actions.some((a) => offTrigger(a) && a.type === "run_procedure")) problems.push(t("edit.problems.procedureTrigger"));
   if (draft.trigger !== "call_ended" && draft.conditions.some((c) => callFields.has(c.field as ConditionField))) problems.push(t("edit.problems.callTrigger"));
+  if (draft.trigger !== "time" && draft.conditions.some((c) => durationFields.has(c.field as ConditionField))) problems.push(t("edit.problems.durationTrigger"));
+  if (draft.trigger === "time" && !hasWaitCondition(draft.conditions)) problems.push(t("edit.problems.timeWait"));
+  if (draft.trigger === "time" && draft.conditions.some((c) => c.field === "ai_decide")) problems.push(t("edit.problems.timeDecide"));
 
   const rowMotion = {
     layout: reduce ? false : ("position" as const),
@@ -367,18 +380,23 @@ export default function AutomationEdit() {
             <Select
               size="sm"
               value={draft.trigger}
-              onChange={(trigger) =>
-                // A new automation's blank first condition becomes a call one when it is about calls.
+              onChange={(trigger) => {
+                // A new automation's blank first condition becomes a call one when it is about calls, and
+                // "pending for more than 3 days" when it runs on time.
+                const blankFirst = draft.conditions.length === 1 && !isFieldRule(draft.conditions[0]) && draft.conditions[0].field === "subject" && !draft.conditions[0].value;
                 set(
-                  trigger === "call_ended" && draft.conditions.length === 1 && !isFieldRule(draft.conditions[0]) && draft.conditions[0].field === "subject" && !draft.conditions[0].value
+                  blankFirst && trigger === "call_ended"
                     ? { trigger, conditions: [{ field: "call_outcome", op: "equals", value: "missed" }] }
-                    : { trigger },
-                )
-              }
+                    : blankFirst && trigger === "time"
+                      ? { trigger, conditions: timeStarter.map((c) => ({ ...c })) }
+                      : { trigger },
+                );
+              }}
               options={triggerItems().filter((x) => x.value !== "call_ended" || hasPhone || draft.trigger === "call_ended")}
               className="w-[240px]"
               aria-label={t("edit.trigger")}
             />
+            {draft.trigger === "time" && <span className="text-[12px] text-fg-3">{t("edit.timeHint")}</span>}
           </div>
         </Step>
 
@@ -389,9 +407,12 @@ export default function AutomationEdit() {
             draft.conditions.length ? (
               <span className="flex items-center gap-1.5">
                 {t("edit.matchBefore")}
-                <Select
-                  size="sm"
-                  value={draft.match}
+                {draft.trigger === "time" ? (
+                  <span className="font-semibold">{t("edit.matchAll")}</span>
+                ) : (
+                  <Select
+                    size="sm"
+                    value={draft.match}
                   onChange={(match) => set({ match })}
                   options={[
                     { value: "all", label: t("edit.matchAll") },
@@ -400,6 +421,7 @@ export default function AutomationEdit() {
                   className="w-auto font-semibold"
                   aria-label={t("edit.matchLabel")}
                 />
+                )}
                 {t("edit.matchAfter")}
               </span>
             ) : (
@@ -414,7 +436,7 @@ export default function AutomationEdit() {
                 <ConditionRow
                   c={c}
                   first={i === 0}
-                  any={draft.match === "any"}
+                  any={draft.match === "any" && draft.trigger !== "time"}
                   allow={automationFields(draft.trigger, display.severity)}
                   invalid={showErrors && condInvalid(c)}
                   onChange={(nc) =>
@@ -550,7 +572,7 @@ function ActionRow({
       break;
     case "assign_user":
       control = (
-        <SinglePick items={members} value={a.value} onChange={set} placeholder={ts("edit.chooseTeammate")} invalid={invalid} width={280} className="w-full" />
+        <SinglePick items={[{ value: "none", label: ts("edit.assignNobody") }, ...members]} value={a.value} onChange={set} placeholder={ts("edit.chooseTeammate")} invalid={invalid} width={280} className="w-full" />
       );
       break;
     case "assign_replier":

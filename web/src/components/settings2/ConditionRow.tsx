@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TextInput, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -23,6 +24,10 @@ import {
   callOutcomes,
   callReasons,
   callTimes,
+  durationFields,
+  durationHours,
+  durationOpLabel,
+  durationParts,
   fieldLabel,
   isPhraseOp,
   offered,
@@ -30,9 +35,11 @@ import {
   opsFor,
   phrases,
   teamFields,
+  validDuration,
   validPhrases,
   validProbability,
   validQuestion,
+  type DurationUnit,
 } from "@/components/settings2/automation";
 import { brandItems, teamItems, useBrands, useTeams } from "@/components/settings2/teams";
 import {
@@ -66,7 +73,9 @@ export const conditionInvalid = (c: Rule) =>
     ? !fieldConditionComplete(c)
     : c.field === "ai_decide"
       ? !validProbability(c.value) || !validQuestion(c.question)
-      : isPhraseOp(c.op)
+      : durationFields.has(c.field)
+        ? !validDuration(c.value)
+        : isPhraseOp(c.op)
         ? !validPhrases(c.value)
         : !c.value.trim();
 
@@ -146,6 +155,7 @@ export function ConditionRow({
       const nextOps = opsFor(field);
       const cur = isFieldRule(c) ? undefined : c.op;
       if (field === "ai_decide") onChange({ field, op: "gt", value: "0.7", question: "" });
+      else if (durationFields.has(field)) onChange({ field, op: cur === "lt" ? "lt" : "gt", value: durationFields.has(c.field as ConditionField) ? c.value : "24" });
       else onChange({ field, op: cur && nextOps.includes(cur) ? cur : nextOps[0], value: "" });
     }
   };
@@ -161,7 +171,7 @@ export function ConditionRow({
         onChange={pickField}
         placeholder={t("edit.field")}
         width={260}
-        className="w-[160px]"
+        className={durationFields.has(c.field as ConditionField) ? "w-[216px]" : "w-[160px]"}
         renderValue={
           custom
             ? () => (
@@ -188,7 +198,7 @@ export function ConditionRow({
           value={c.op}
           // Leaving a phrase list keeps its first phrase as the single value.
           onChange={(op) => onChange({ ...c, op, value: isPhraseOp(c.op) && !isPhraseOp(op) ? (phrases(c.value)[0] ?? "") : c.value })}
-          options={builtInOps.map((o) => ({ value: o, label: opLabel[o] }))}
+          options={builtInOps.map((o) => ({ value: o, label: durationFields.has(c.field) && (o === "gt" || o === "lt") ? durationOpLabel[o] : opLabel[o] }))}
           className="w-[150px]"
           aria-label={t("edit.operator")}
         />
@@ -340,6 +350,11 @@ function ConditionValue({ c, invalid, onChange }: { c: Condition; invalid: boole
       );
     case "tag":
       return <TagPick value={c.value} onChange={onChange} placeholder={ts("edit.chooseTag")} invalid={invalid} onCreate={onChange} className="w-full" />;
+    case "hours_since_update":
+    case "hours_since_status":
+    case "hours_since_customer_reply":
+    case "hours_since_agent_reply":
+      return <DurationValue key={c.field} value={c.value} invalid={invalid} label={fieldLabel[c.field]} onChange={onChange} />;
     case "call_outcome":
     case "call_direction":
     case "call_time":
@@ -389,6 +404,45 @@ function ConditionValue({ c, invalid, onChange }: { c: Condition; invalid: boole
         />
       );
   }
+}
+
+/** A duration: a whole number of hours or days, stored in hours (contracts/api.md "Time automations"). */
+function DurationValue({ value, invalid, label, onChange }: { value: string; invalid: boolean; label: string; onChange: (v: string) => void }) {
+  const { t } = useTranslation("settingsInbox");
+  const [text, setText] = useState(() => durationParts(value).n);
+  const [unit, setUnit] = useState<DurationUnit>(() => durationParts(value).unit);
+  return (
+    <div className="flex items-center gap-2">
+      <TextInput
+        inputSize="sm"
+        inputMode="numeric"
+        value={text}
+        invalid={invalid && !validDuration(value)}
+        aria-label={label}
+        placeholder="3"
+        onChange={(e) => {
+          const v = e.target.value.replace(/\D/g, "").slice(0, 4);
+          setText(v);
+          onChange(durationHours(v, unit));
+        }}
+        className="mono w-[72px]"
+      />
+      <Select<DurationUnit>
+        size="sm"
+        value={unit}
+        onChange={(u) => {
+          setUnit(u);
+          onChange(durationHours(text, u));
+        }}
+        options={[
+          { value: "days", label: t("edit.durationUnit.days", { count: Number(text) || 2 }) },
+          { value: "hours", label: t("edit.durationUnit.hours", { count: Number(text) || 2 }) },
+        ]}
+        className="w-[96px]"
+        aria-label={t("edit.durationUnitLabel")}
+      />
+    </div>
+  );
 }
 
 /** call_line equals: a provider number, kept by its id and shown by its name (an id no longer listed shows as is). */

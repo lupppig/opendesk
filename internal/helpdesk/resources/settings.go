@@ -124,7 +124,7 @@ func scanSLA(r pgx.Row) (SlaPolicy, error) {
 type Automation struct {
 	ID         uuid.UUID      `json:"id"`
 	Name       string         `json:"name"`
-	Trigger    string         `json:"trigger" enum:"ticket_created,customer_replied,agent_replied,ticket_updated,call_ended"`
+	Trigger    string         `json:"trigger" enum:"ticket_created,customer_replied,agent_replied,ticket_updated,call_ended,time"`
 	Match      string         `json:"match" enum:"all,any" doc:"all: every condition must hold; any: one is enough"`
 	Conditions []hd.Condition `json:"conditions"`
 	Actions    []hd.Action    `json:"actions"`
@@ -135,7 +135,7 @@ type Automation struct {
 
 type automationWriteBody struct {
 	Name       *string         `json:"name,omitempty" maxLength:"200"`
-	Trigger    *string         `json:"trigger,omitempty" enum:"ticket_created,customer_replied,agent_replied,ticket_updated,call_ended"`
+	Trigger    *string         `json:"trigger,omitempty" enum:"ticket_created,customer_replied,agent_replied,ticket_updated,call_ended,time"`
 	Match      *string         `json:"match,omitempty" enum:"all,any" doc:"all (default): every condition must hold; any: one is enough"`
 	Conditions *[]hd.Condition `json:"conditions,omitempty"`
 	Actions    *[]hd.Action    `json:"actions,omitempty"`
@@ -166,6 +166,9 @@ func (b *automationWriteBody) apply(ctx context.Context, q db.Querier, wid uuid.
 	if !slices.Contains(hd.AutomationMatches, a.Match) {
 		return httpx.Validation("match must be all or any")
 	}
+	if a.Trigger == jobs.TriggerTime && a.Match != hd.MatchAll {
+		return httpx.Validation("a time automation needs every condition to hold: match must be all")
+	}
 	var err error
 	if b.Conditions != nil {
 		if a.Conditions, err = hd.ValidateConditions(ctx, q, wid, *b.Conditions); err != nil {
@@ -186,6 +189,9 @@ func (b *automationWriteBody) apply(ctx context.Context, q db.Querier, wid uuid.
 	}
 	if a.Trigger != jobs.TriggerCallEnded && hd.UsesCallFields(a.Conditions) {
 		return httpx.Validation("call conditions need the call_ended trigger")
+	}
+	if err := hd.ValidateTimeTrigger(a.Trigger, a.Conditions); err != nil {
+		return err
 	}
 	if b.Enabled != nil {
 		a.Enabled = *b.Enabled

@@ -225,6 +225,8 @@ type triggerRun struct {
 	gone bool
 	// key names this run: the trigger job, so its retries share it (send_webhook).
 	key string
+	// timed is set on a time automation's run: facts then read the ticket's durations.
+	timed bool
 }
 
 // automations evaluates the enabled automations for trigger in position order.
@@ -237,19 +239,32 @@ func (r *triggerRun) automations(ctx context.Context, trigger string, messageID 
 	if err != nil {
 		return err
 	}
-	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (automation, error) {
-		var a automation
-		var conds, acts []byte
-		if err := row.Scan(&a.ID, &a.Name, &a.Match, &conds, &acts); err != nil {
-			return a, err
-		}
-		_ = json.Unmarshal(conds, &a.Conditions)
-		_ = json.Unmarshal(acts, &a.Actions)
-		return a, nil
-	})
+	list, err := pgx.CollectRows(rows, scanAutomation)
 	if err != nil || len(list) == 0 {
 		return err
 	}
+	return r.run(ctx, list, trigger, messageID, depth)
+}
+
+func scanAutomation(row pgx.CollectableRow) (automation, error) {
+	var a automation
+	var conds, acts []byte
+	if err := row.Scan(&a.ID, &a.Name, &a.Match, &conds, &acts); err != nil {
+		return a, err
+	}
+	a.decode(conds, acts)
+	return a, nil
+}
+
+// decode reads the stored conditions and actions.
+func (a *automation) decode(conds, acts []byte) {
+	_ = json.Unmarshal(conds, &a.Conditions)
+	_ = json.Unmarshal(acts, &a.Actions)
+}
+
+// run evaluates list in order and applies the actions of each that matches, then runs the
+// ticket_updated automations for what they changed.
+func (r *triggerRun) run(ctx context.Context, list []automation, trigger string, messageID *uuid.UUID, depth int) error {
 	if err := r.decide(ctx, list); err != nil {
 		return err
 	}
@@ -318,6 +333,9 @@ type facts struct {
 	defs                                                           map[string]domain.FieldDefs // by entity
 	// call is the call of a call_ended run; nil otherwise, and then call conditions fail.
 	call *callFacts
+	// hours holds the duration fields of a time run that have a moment to count from;
+	// a missing one (no reply yet, another trigger) holds no duration condition.
+	hours map[string]float64
 }
 
 // callFacts are what call conditions read (contracts/phone.md "Automations").
@@ -371,6 +389,11 @@ func (r *triggerRun) facts(ctx context.Context, messageID *uuid.UUID) (facts, er
 	f.body, f.fromEmail = body, from
 	if f.fromEmail == "" && f.contactEmail != nil {
 		f.fromEmail = *f.contactEmail
+	}
+	if r.timed {
+		if f.hours, err = ticketHours(ctx, r.tx, r.wid, r.tid); err != nil {
+			return f, err
+		}
 	}
 	if r.callID != nil && r.call != nil {
 		f.call = r.call
@@ -455,6 +478,16 @@ func match(c hd.Condition, f facts) bool {
 	}
 	if c.Field == "tag" {
 		return matchTags(c, f.tags)
+	}
+	if slices.Contains(hd.DurationFields, c.Field) {
+		h, ok := f.hours[c.Field]
+		if !ok {
+			return false
+		}
+		if c.Op == "lt" {
+			return h < float64(c.DurationHours())
+		}
+		return h > float64(c.DurationHours())
 	}
 	var v string
 	switch c.Field {
@@ -592,6 +625,10 @@ func (r *triggerRun) apply(ctx context.Context, a automation, f facts, trigger s
 		case "set_severity":
 			patch.Severity = Opt[string]{Set: true, Value: act.Value, Null: act.Value == ""}
 		case "assign_user":
+			if act.Value == "none" {
+				patch.Assignee = Opt[uuid.UUID]{Set: true, Null: true}
+				continue
+			}
 			id, err := uuid.Parse(act.Value)
 			if err != nil {
 				continue

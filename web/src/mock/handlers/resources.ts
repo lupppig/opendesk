@@ -606,12 +606,14 @@ export function registerResources() {
       const trigger = (s(ctx, "trigger") as Automation["trigger"] | undefined) ?? "ticket_created";
       const acts = actions(ctx.body.actions, true);
       checkActionTrigger(ctx.ws, trigger, acts);
+      const conds = conditions(ctx.body.conditions);
+      checkTimeTrigger(trigger, conds);
       return {
         id,
         name: required(ctx, "name").slice(0, 80),
         trigger,
-        match: automationMatch(ctx.body.match) ?? "all",
-        conditions: conditions(ctx.body.conditions),
+        match: trigger === "time" ? "all" : (automationMatch(ctx.body.match) ?? "all"),
+        conditions: conds,
         actions: acts,
         enabled: ctx.body.enabled !== false,
         position: ctx.ws.automations.length,
@@ -620,10 +622,13 @@ export function registerResources() {
     },
     update: (ctx, row) => {
       const acts = "actions" in ctx.body ? actions(ctx.body.actions, true) : row.actions;
-      checkActionTrigger(ctx.ws, (s(ctx, "trigger") as Automation["trigger"] | undefined) ?? row.trigger, acts);
+      const trigger = (s(ctx, "trigger") as Automation["trigger"] | undefined) ?? row.trigger;
+      checkActionTrigger(ctx.ws, trigger, acts);
+      const conds = "conditions" in ctx.body ? conditions(ctx.body.conditions) : row.conditions;
+      checkTimeTrigger(trigger, conds);
       assign(row, ctx.body, ["name", "trigger", "enabled", "position"]);
-      row.match = automationMatch(ctx.body.match) ?? row.match ?? "all";
-      if ("conditions" in ctx.body) row.conditions = conditions(ctx.body.conditions);
+      row.match = trigger === "time" ? "all" : (automationMatch(ctx.body.match) ?? row.match ?? "all");
+      row.conditions = conds;
       row.actions = acts;
     },
   });
@@ -1014,6 +1019,13 @@ function conditions(v: unknown): Condition[] {
   if (!Array.isArray(v)) return [];
   return v.filter(isRecord).map((c) => {
     if (typeof c.field !== "string" || typeof c.op !== "string" || typeof c.value !== "string") throw invalid("Each condition needs a field, operator and value");
+    if (DURATION_FIELDS.includes(c.field)) {
+      // Whole hours, 1 to a year, more or less than (contracts/api.md "Time automations").
+      const v = c.value.trim();
+      if (c.op !== "gt" && c.op !== "lt") throw invalid(`${c.field} conditions use gt or lt`);
+      if (!/^\d+$/.test(v) || Number(v) < 1 || Number(v) > 8760) throw invalid(`${c.field} value must be a whole number of hours from 1 to 8760`);
+      return { field: c.field, op: c.op, value: String(Number(v)) } as Condition;
+    }
     if ((c.op === "any" || c.op === "none") && !c.field.includes("field.")) {
       // A phrase list, one per line, as the API keeps it (contracts/api.md).
       if (!PHRASE_FIELDS.includes(c.field)) throw invalid(`any and none conditions take ${PHRASE_FIELDS.join(", ")}`);
@@ -1042,6 +1054,19 @@ function mergeAction(value: string, sameSubject: unknown): Action {
   const v = value.trim() || "7";
   if (!/^\d+$/.test(v) || Number(v) < 1 || Number(v) > 30) throw invalid("merge_into_open_ticket value must be a number of days from 1 to 30");
   return { type: "merge_into_open_ticket", value: String(Number(v)), same_subject: sameSubject !== false };
+}
+
+const DURATION_FIELDS = ["hours_since_update", "hours_since_status", "hours_since_customer_reply", "hours_since_agent_reply"];
+
+/** Durations go on the time trigger alone; a time automation needs one with gt and never asks Ollie. */
+function checkTimeTrigger(trigger: Automation["trigger"], conds: Condition[]) {
+  const isDuration = (c: Condition) => DURATION_FIELDS.includes(c.field);
+  if (trigger !== "time") {
+    if (conds.some(isDuration)) throw invalid("duration conditions need the time trigger");
+    return;
+  }
+  if (!conds.some((c) => isDuration(c) && c.op === "gt")) throw invalid("a time automation needs a duration condition with gt, such as hours_since_update gt 72");
+  if (conds.some((c) => c.field === "ai_decide")) throw invalid("ai_decide conditions do not run on the time trigger");
 }
 
 /** forward_email: 1 to 20 valid addresses, lower case and once each, an optional note, and its files unless include_attachments is false. */

@@ -1,6 +1,6 @@
 ---
 title: Automations
-description: Rules that act on tickets when they are created, updated or replied to, with conditions on team, brand, widget and the address written to.
+description: Rules that act on tickets when they are created, updated or replied to, or after time passes, with conditions on team, brand, widget and the address written to.
 ---
 
 import Screenshot from '../../../components/Screenshot.astro';
@@ -46,6 +46,7 @@ Under **When**, pick the trigger.
 | **An agent replies** | An agent sends a reply. |
 | **A ticket is updated** | A ticket's fields change, such as its status, priority or team. |
 | **A call ends** | A phone call on the ticket ended, with conditions on the call's outcome, direction, time, line and labels. See [Phone calls with Aircall](/guides/aircall/#missed-calls-an-automation) and [with Voys](/guides/voys/#missed-calls). |
+| **Time passes** | A ticket has been quiet for a while, such as pending for 3 days with no answer. Checked every few minutes, once per ticket until it changes. See [Act on quiet tickets](#act-on-quiet-tickets). |
 
 </Step>
 <Step title="Add conditions">
@@ -110,7 +111,7 @@ Conditions join one way for the whole rule: there are no groups of conditions.
 | Action | What it does |
 | --- | --- |
 | **Set status to**, **Set priority to**, **Set severity to** | Changes the value. Severity can be cleared. |
-| **Assign to** | Assigns a member. |
+| **Assign to** | Assigns a member, or **Nobody** to take the assignee off. |
 | **Assign to the agent who replied** | Assigns the agent whose reply started the run, on **An agent replies**. With the condition Assignee is Unassigned, whoever answers a ticket first takes it. Skipped when no agent wrote the message: a customer's message, an automation's, the API's or the AI agent's reply. |
 | **Assign to team** | Moves the ticket to a team, recorded as routed by an automation. An unassigned ticket is then assigned within that team. |
 | **Set reply address** | Picks the address replies go out from. It must be an address of the ticket's brand; otherwise, or when the address was removed, the action is skipped. |
@@ -125,6 +126,44 @@ Conditions join one way for the whole rule: there are no groups of conditions.
 | **Merge into the contact's open ticket** | On **A ticket is created** only. Merges the new ticket into the same contact's latest open, pending or on hold ticket, within a number of days and, as an option, with the same subject. See [Merge follow-ups](#merge-follow-ups). |
 | **Run AI triage** | Runs [triage](/guides/triage-and-assignment/#triage-by-ollie) on the ticket: one AI call, charged to the AI balance on Cloud. |
 | **Ollie runs a procedure** | Ollie works the ticket by one of your [procedures](/guides/procedures/), a moment later: internal notes, labels, a higher priority or severity, and [connected tools](/guides/integrations/) set to run without asking. It never replies to the customer. Not on **A ticket is updated**. See [Have Ollie create a Linear issue](/guides/linear-issues-from-tickets/). |
+
+## Act on quiet tickets
+
+Rules on **Time passes** act on tickets where nothing happens, which no other trigger can catch: a customer who never answers is exactly the case where no event comes. They take time conditions, in hours or days:
+
+| Condition | Counts from |
+| --- | --- |
+| **Time since last update** | The last change of any kind: a message, a note, a field. |
+| **Time in current status** | The last status change, else when the ticket was created. |
+| **Time since customer replied** | The customer's last reply. A ticket the customer never replied to does not match. |
+| **Time since agent replied** | Your team's last reply to the customer: an agent's, the API's, Ollie's or an automation's. |
+
+Compare them with **is more than** or **is less than**. A rule on **Time passes** needs at least one **is more than**, and can add any other condition, such as status, label, team or priority.
+
+**Example: reopen a pending ticket after 3 days.** You replied, set the ticket to Pending, and the customer has not answered. To put it back in the queue for someone new to pick up:
+
+<Steps>
+<Step title="Choose Time passes">
+
+Click **New automation**, name it "Reopen quiet pending tickets", and under **When** pick **Time passes**. The conditions start as Status is Pending and Time since last update is more than 3 days.
+
+</Step>
+<Step title="Set the actions">
+
+Under **Then**, add **Set status to** Open and **Assign to** Nobody (unassign).
+
+</Step>
+<Step title="Save it">
+
+From the next check, every pending ticket that has not changed for 3 days opens again without its assignee. The ticket's timeline shows the change, made by the automation.
+
+</Step>
+</Steps>
+
+- A rule acts on each ticket once, and again only after the ticket changes: its own changes never make it run again. If an agent sets the ticket back to Pending and it stays quiet for 3 more days, it opens again.
+- Closed, deleted and spam tickets are left alone.
+- Time counts around the clock, not in [business hours](/guides/sla-policies/).
+- Each check takes up to 200 tickets per rule, oldest first. A large backlog is worked through over the next checks.
 
 <Fold>
 
@@ -198,6 +237,7 @@ Put it at the top of the list, so the automations above it do not act on a ticke
 - **First to reply takes it.** When an agent replies, if Assignee is Unassigned, assign to the agent who replied.
 - **Reopen on reply.** When the customer replies, if Status is Pending, set status to Open.
 - **Follow-ups.** When a ticket is created, merge into the contact's open ticket within 7 days, same subject only.
+- **Quiet pending tickets.** When time passes, if Status is Pending and Time since last update is more than 3 days, set status to Open and assign to Nobody.
 
 </Fold>
 

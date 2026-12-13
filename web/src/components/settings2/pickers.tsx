@@ -2,7 +2,7 @@
 
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Building2, ChevronDown, Inbox, Lock, MessageSquareReply, PencilLine, PhoneCall, Reply, SquarePlus, UserRound } from "lucide-react";
+import { Building2, ChevronDown, Hourglass, Inbox, Lock, MessageSquareReply, PencilLine, PhoneCall, Reply, SquarePlus, UserRound } from "lucide-react";
 import { forwardRef, useState, type ReactNode } from "react";
 import { CompanyGlyph } from "@/components/contacts/bits";
 import { useDebounced } from "@/components/contacts/hooks";
@@ -73,6 +73,7 @@ const triggerGlyph: Record<AutomationTrigger, ReactNode> = {
   agent_replied: <Reply />,
   ticket_updated: <PencilLine />,
   call_ended: <PhoneCall />,
+  time: <Hourglass />,
 };
 
 /** The trigger's glyph in its hue. */

@@ -393,7 +393,10 @@
       "phrases": "A phrase list takes 1 to 100 phrases, one per line, of up to 500 characters each.",
       "mergeTrigger": "Merge into the contact's open ticket runs only when a ticket is created.",
       "procedureTrigger": "Ollie can't run a procedure when a ticket is updated. Pick another trigger.",
-      "callTrigger": "Call conditions need the trigger A call ends."
+      "callTrigger": "Call conditions need the trigger A call ends.",
+      "durationTrigger": "Time conditions need the trigger Time passes.",
+      "timeWait": "A time automation needs a condition with is more than, such as Time since last update is more than 3 days.",
+      "timeDecide": "Ollie's yes/no questions don't run on the trigger Time passes."
     },
     "chooseSeverity": "Choose a severity",
     "noSeverity": "No severity",
@@ -410,21 +413,32 @@
     "webhookOff": "Off",
     "webhookUnverified": "Not verified",
     "manageWebhooks": "Manage webhooks",
-    "newWebhook": "New webhook"
+    "newWebhook": "New webhook",
+    "timeHint": "Checked every few minutes. Runs once per ticket until the ticket changes again.",
+    "assignNobody": "Nobody (unassign)",
+    "durationUnit": {
+      "hours_one": "hour",
+      "hours_other": "hours",
+      "days_one": "day",
+      "days_other": "days"
+    },
+    "durationUnitLabel": "Unit"
   },
   "triggers": {
     "ticket_created": "A ticket is created",
     "customer_replied": "The customer replies",
     "agent_replied": "An agent replies",
     "ticket_updated": "A ticket is updated",
-    "call_ended": "A call ends"
+    "call_ended": "A call ends",
+    "time": "Time passes"
   },
   "triggersShort": {
     "ticket_created": "Ticket created",
     "customer_replied": "Customer replied",
     "agent_replied": "Agent replied",
     "ticket_updated": "Ticket updated",
-    "call_ended": "Call ended"
+    "call_ended": "Call ended",
+    "time": "Time passed"
   },
   "fields": {
     "subject": "Subject",
@@ -447,7 +461,11 @@
     "call_missed_reason": "Missed call reason",
     "call_line": "Call line",
     "call_tag": "Call label",
-    "time": "Business hours"
+    "time": "Business hours",
+    "hours_since_update": "Time since last update",
+    "hours_since_status": "Time in current status",
+    "hours_since_customer_reply": "Time since customer replied",
+    "hours_since_agent_reply": "Time since agent replied"
   },
   "ops": {
     "contains": "contains",
@@ -459,6 +477,10 @@
     "lt": "is below",
     "any": "contains any of",
     "none": "contains none of"
+  },
+  "durationOps": {
+    "gt": "is more than",
+    "lt": "is less than"
   },
   "actionTypes": {
     "set_status": "Set status to",

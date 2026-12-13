@@ -22,10 +22,15 @@ import (
 
 // Automation enums (contracts/api.md).
 var (
-	AutomationTriggers = []string{jobs.TriggerTicketCreated, jobs.TriggerCustomerReplied, jobs.TriggerAgentReplied, jobs.TriggerTicketUpdated, jobs.TriggerCallEnded}
+	AutomationTriggers = []string{jobs.TriggerTicketCreated, jobs.TriggerCustomerReplied, jobs.TriggerAgentReplied, jobs.TriggerTicketUpdated, jobs.TriggerCallEnded, jobs.TriggerTime}
 	ConditionFields    = []string{"subject", "body", "from_email", "channel", "mailbox_id", "priority", "severity", "status", "tag", "sentiment", "ai_decide",
 		"assignee_id", "team_id", "brand_id", "widget_id", "received_at",
-		"call_outcome", "call_direction", "call_missed_reason", "call_time", "call_line", "call_tag"}
+		"call_outcome", "call_direction", "call_missed_reason", "call_time", "call_line", "call_tag",
+		"hours_since_update", "hours_since_status", "hours_since_customer_reply", "hours_since_agent_reply"}
+	// DurationFields are the hours since something happened on the ticket, which time
+	// automations compare with gt or lt (contracts/api.md "Time automations"); only that
+	// trigger takes them.
+	DurationFields = []string{"hours_since_update", "hours_since_status", "hours_since_customer_reply", "hours_since_agent_reply"}
 	// CallFields are the facts of the call a call_ended automation runs for
 	// (contracts/phone.md "Automations"); only that trigger takes them.
 	CallFields     = []string{"call_outcome", "call_direction", "call_missed_reason", "call_time", "call_line", "call_tag"}
@@ -61,12 +66,14 @@ const (
 	// merge_into_open_ticket action merges into must be (its value, in days).
 	DefaultMergeWindowDays = 7
 	MaxMergeWindowDays     = 30
+	// MaxDurationHours bounds a duration condition: a year.
+	MaxDurationHours = 8760
 )
 
 type Condition struct {
-	Field string `json:"field" maxLength:"60" doc:"subject, body, from_email, channel, mailbox_id, priority, severity, status, tag, sentiment, ai_decide, assignee_id, team_id, brand_id, widget_id, received_at, field.<key> (ticket custom field), contact.field.<key>, or on call_ended: call_outcome, call_direction, call_missed_reason, call_time, call_line, call_tag"`
+	Field string `json:"field" maxLength:"60" doc:"subject, body, from_email, channel, mailbox_id, priority, severity, status, tag, sentiment, ai_decide, assignee_id, team_id, brand_id, widget_id, received_at, field.<key> (ticket custom field), contact.field.<key>; on call_ended: call_outcome, call_direction, call_missed_reason, call_time, call_line, call_tag; on time: hours_since_update, hours_since_status, hours_since_customer_reply, hours_since_agent_reply"`
 	Op    string `json:"op" enum:"contains,not_contains,equals,not_equals,eq,ne,gt,gte,lt,lte,any,all,none,set,not_set" doc:"eq is an alias of equals, ne of not_equals; custom fields take the ops of their type"`
-	Value string `json:"value" maxLength:"5000" doc:"up to 500 characters; any and none on subject, body, from_email, received_at and tag: up to 100 phrases, one per line"`
+	Value string `json:"value" maxLength:"5000" doc:"up to 500 characters; any and none on subject, body, from_email, received_at and tag: up to 100 phrases, one per line; duration fields: whole hours, 1 to 8760"`
 	// Question is the yes/no question of an ai_decide condition (contracts/ai.md "Automations").
 	Question string `json:"question,omitempty" maxLength:"300" doc:"ai_decide only: a yes/no question about the ticket"`
 }
@@ -201,6 +208,14 @@ func ValidateConditions(ctx context.Context, q db.Querier, wid uuid.UUID, cs []C
 			out = append(out, c)
 			continue
 		}
+		if slices.Contains(DurationFields, c.Field) {
+			v, err := validDuration(c)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, v)
+			continue
+		}
 		switch c.Op {
 		case "eq":
 			c.Op = "equals"
@@ -326,6 +341,47 @@ var (
 	lineID = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,60}$`)
 )
 
+// validDuration checks a duration condition: gt (more than) or lt (less than) a whole
+// number of hours from 1 to MaxDurationHours.
+func validDuration(c Condition) (Condition, error) {
+	if c.Op != "gt" && c.Op != "lt" {
+		return c, httpx.Validation(c.Field + " conditions use gt or lt")
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(c.Value))
+	if err != nil || n < 1 || n > MaxDurationHours {
+		return c, httpx.Validation(fmt.Sprintf("%s value must be a whole number of hours from 1 to %d", c.Field, MaxDurationHours))
+	}
+	c.Value, c.Question = strconv.Itoa(n), ""
+	return c, nil
+}
+
+// DurationHours is a duration condition's number of hours.
+func (c Condition) DurationHours() int {
+	n, _ := strconv.Atoi(c.Value)
+	return n
+}
+
+// ValidateTimeTrigger checks conditions against the trigger: duration conditions need the
+// time trigger, and a time automation needs at least one "more than" duration, so it acts
+// only on tickets that have been quiet a while. It never asks Ollie (ai_decide), as a scan
+// would ask about every ticket it checks.
+func ValidateTimeTrigger(trigger string, cs []Condition) error {
+	isDuration := func(c Condition) bool { return slices.Contains(DurationFields, c.Field) }
+	if trigger != jobs.TriggerTime {
+		if slices.ContainsFunc(cs, isDuration) {
+			return httpx.Validation("duration conditions need the time trigger")
+		}
+		return nil
+	}
+	if !slices.ContainsFunc(cs, func(c Condition) bool { return isDuration(c) && c.Op == "gt" }) {
+		return httpx.Validation("a time automation needs a duration condition with gt, such as hours_since_update gt 72")
+	}
+	if slices.ContainsFunc(cs, func(c Condition) bool { return c.Field == "ai_decide" }) {
+		return httpx.Validation("ai_decide conditions do not run on the time trigger")
+	}
+	return nil
+}
+
 // UsesCallFields reports whether conditions read the facts of a call.
 func UsesCallFields(cs []Condition) bool {
 	return slices.ContainsFunc(cs, func(c Condition) bool { return slices.Contains(CallFields, c.Field) })
@@ -392,6 +448,10 @@ func ValidateActions(ctx context.Context, q db.Querier, wid uuid.UUID, as []Acti
 				return nil, httpx.Validation("set_severity value must be one of " + strings.Join(domain.Severities, ", ") + ", or empty to clear")
 			}
 		case "assign_user":
+			// "none" takes the assignee off.
+			if a.Value = strings.TrimSpace(a.Value); a.Value == "none" {
+				break
+			}
 			id, err := ParseRef(a.Value, "assign_user value")
 			if err != nil {
 				return nil, err

@@ -377,7 +377,10 @@
       "phrases": "Eine Liste enthält 1 bis 100 Begriffe, einen pro Zeile, mit je höchstens 500 Zeichen.",
       "mergeTrigger": "Das Zusammenführen mit dem offenen Ticket des Kontakts läuft nur, wenn ein Ticket erstellt wird.",
       "procedureTrigger": "Ollie kann keinen Ablauf ausführen, wenn ein Ticket aktualisiert wird. Wähle einen anderen Auslöser.",
-      "callTrigger": "Anrufbedingungen brauchen den Auslöser Ein Anruf endet."
+      "callTrigger": "Anrufbedingungen brauchen den Auslöser Ein Anruf endet.",
+      "durationTrigger": "Zeitbedingungen brauchen den Auslöser Zeit vergeht.",
+      "timeWait": "Eine zeitgesteuerte Automation braucht eine Bedingung mit ist mehr als, etwa Zeit seit letzter Änderung ist mehr als 3 Tage.",
+      "timeDecide": "Ja/Nein-Fragen an Ollie laufen nicht beim Auslöser Zeit vergeht."
     },
     "chooseSeverity": "Schweregrad wählen",
     "noSeverity": "Kein Schweregrad",
@@ -394,21 +397,32 @@
     "webhookOff": "Aus",
     "webhookUnverified": "Nicht bestätigt",
     "manageWebhooks": "Webhooks verwalten",
-    "newWebhook": "Neuer Webhook"
+    "newWebhook": "Neuer Webhook",
+    "timeHint": "Wird alle paar Minuten geprüft. Läuft pro Ticket einmal, bis sich das Ticket wieder ändert.",
+    "assignNobody": "Niemand (Zuweisung aufheben)",
+    "durationUnit": {
+      "hours_one": "Stunde",
+      "hours_other": "Stunden",
+      "days_one": "Tag",
+      "days_other": "Tage"
+    },
+    "durationUnitLabel": "Einheit"
   },
   "triggers": {
     "ticket_created": "Ein Ticket wird erstellt",
     "customer_replied": "Der Kunde antwortet",
     "agent_replied": "Ein Agent antwortet",
     "ticket_updated": "Ein Ticket wird aktualisiert",
-    "call_ended": "Ein Anruf endet"
+    "call_ended": "Ein Anruf endet",
+    "time": "Zeit vergeht"
   },
   "triggersShort": {
     "ticket_created": "Ticket erstellt",
     "customer_replied": "Kunde hat geantwortet",
     "agent_replied": "Agent hat geantwortet",
     "ticket_updated": "Ticket aktualisiert",
-    "call_ended": "Anruf beendet"
+    "call_ended": "Anruf beendet",
+    "time": "Zeit vergangen"
   },
   "fields": {
     "subject": "Betreff",
@@ -431,7 +445,11 @@
     "call_missed_reason": "Grund des verpassten Anrufs",
     "call_line": "Leitung des Anrufs",
     "call_tag": "Label des Anrufs",
-    "time": "Geschäftszeiten"
+    "time": "Geschäftszeiten",
+    "hours_since_update": "Zeit seit letzter Änderung",
+    "hours_since_status": "Zeit im aktuellen Status",
+    "hours_since_customer_reply": "Zeit seit Antwort des Kunden",
+    "hours_since_agent_reply": "Zeit seit Antwort eines Agenten"
   },
   "ops": {
     "contains": "enthält",
@@ -443,6 +461,10 @@
     "lt": "ist unter",
     "any": "enthält eines von",
     "none": "enthält keines von"
+  },
+  "durationOps": {
+    "gt": "ist mehr als",
+    "lt": "ist weniger als"
   },
   "actionTypes": {
     "set_status": "Status setzen auf",

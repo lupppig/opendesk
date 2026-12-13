@@ -106,9 +106,10 @@ func TestRegisterAll(t *testing.T) {
 
 	w := river.NewWorkers()
 	helpdesk.RegisterWorkers(e.D, w)
-	// Customer session cleanup, help-domain checks, import sweeps, the wiki's trash purge
-	// and its reminders run everywhere; the Cloudflare reconcile runs only with Cloudflare for SaaS.
-	if n := len(helpdesk.Periodic(e.D)); n != 10 {
+	// Customer session cleanup, help-domain checks, import sweeps, the wiki's trash purge,
+	// its reminders and the time automations run everywhere; the Cloudflare reconcile runs
+	// only with Cloudflare for SaaS.
+	if n := len(helpdesk.Periodic(e.D)); n != 11 {
 		t.Fatalf("periodic jobs %d", n)
 	}
 }

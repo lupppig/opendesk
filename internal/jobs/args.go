@@ -122,6 +122,9 @@ const (
 	TriggerTicketUpdated = "ticket_updated"
 	// TriggerCallEnded: a phone call reached its final state (contracts/phone.md).
 	TriggerCallEnded = "call_ended"
+	// TriggerTime: a scan every few minutes runs these automations on tickets whose
+	// durations match, once per ticket until it changes (contracts/api.md "Time automations").
+	TriggerTime = "time"
 )
 
 // TicketTriggerArgs runs SLA assignment, automations, auto-assignment and notifications

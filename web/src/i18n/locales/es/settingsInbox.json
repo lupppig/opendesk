@@ -400,7 +400,10 @@
       "phrases": "Una lista de frases lleva de 1 a 100 frases, una por línea, de hasta 500 caracteres cada una.",
       "mergeTrigger": "Fusionar con el ticket abierto del contacto solo se ejecuta cuando se crea un ticket.",
       "procedureTrigger": "Ollie no puede ejecutar un procedimiento cuando se actualiza un ticket. Elige otro disparador.",
-      "callTrigger": "Las condiciones de llamada necesitan el disparador Termina una llamada."
+      "callTrigger": "Las condiciones de llamada necesitan el disparador Termina una llamada.",
+      "durationTrigger": "Las condiciones de tiempo necesitan el disparador Pasa el tiempo.",
+      "timeWait": "Una automatización por tiempo necesita una condición con es más de, como Tiempo desde el último cambio es más de 3 días.",
+      "timeDecide": "Las preguntas de sí o no a Ollie no se ejecutan con el disparador Pasa el tiempo."
     },
     "chooseSeverity": "Elige una severidad",
     "noSeverity": "Sin severidad",
@@ -417,21 +420,34 @@
     "webhookOff": "Desactivado",
     "webhookUnverified": "Sin verificar",
     "manageWebhooks": "Gestionar webhooks",
-    "newWebhook": "Nuevo webhook"
+    "newWebhook": "Nuevo webhook",
+    "timeHint": "Se comprueba cada pocos minutos. Se ejecuta una vez por ticket hasta que el ticket vuelva a cambiar.",
+    "assignNobody": "Nadie (quitar asignación)",
+    "durationUnit": {
+      "hours_one": "hora",
+      "hours_many": "horas",
+      "hours_other": "horas",
+      "days_one": "día",
+      "days_many": "días",
+      "days_other": "días"
+    },
+    "durationUnitLabel": "Unidad"
   },
   "triggers": {
     "ticket_created": "Se crea un ticket",
     "customer_replied": "El cliente responde",
     "agent_replied": "Un agente responde",
     "ticket_updated": "Se actualiza un ticket",
-    "call_ended": "Termina una llamada"
+    "call_ended": "Termina una llamada",
+    "time": "Pasa el tiempo"
   },
   "triggersShort": {
     "ticket_created": "Ticket creado",
     "customer_replied": "El cliente respondió",
     "agent_replied": "El agente respondió",
     "ticket_updated": "Ticket actualizado",
-    "call_ended": "Llamada terminada"
+    "call_ended": "Llamada terminada",
+    "time": "Pasó el tiempo"
   },
   "fields": {
     "subject": "Asunto",
@@ -454,7 +470,11 @@
     "call_missed_reason": "Motivo de la llamada perdida",
     "call_line": "Línea de la llamada",
     "call_tag": "Etiqueta de la llamada",
-    "time": "Horas hábiles"
+    "time": "Horas hábiles",
+    "hours_since_update": "Tiempo desde el último cambio",
+    "hours_since_status": "Tiempo en el estado actual",
+    "hours_since_customer_reply": "Tiempo desde la respuesta del cliente",
+    "hours_since_agent_reply": "Tiempo desde la respuesta de un agente"
   },
   "ops": {
     "contains": "contiene",
@@ -466,6 +486,10 @@
     "lt": "es menor que",
     "any": "contiene alguno de",
     "none": "no contiene ninguno de"
+  },
+  "durationOps": {
+    "gt": "es más de",
+    "lt": "es menos de"
   },
   "actionTypes": {
     "set_status": "Definir el estado como",

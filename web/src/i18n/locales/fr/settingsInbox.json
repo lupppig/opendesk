@@ -400,7 +400,10 @@
       "phrases": "Une liste compte de 1 à 100 expressions, une par ligne, de 500 caractères au plus chacune.",
       "mergeTrigger": "La fusion dans le ticket ouvert du contact ne s’exécute qu’à la création d’un ticket.",
       "procedureTrigger": "Ollie ne peut pas exécuter de procédure quand un ticket est mis à jour. Choisissez un autre déclencheur.",
-      "callTrigger": "Les conditions d’appel demandent le déclencheur Un appel se termine."
+      "callTrigger": "Les conditions d’appel demandent le déclencheur Un appel se termine.",
+      "durationTrigger": "Les conditions de temps ont besoin du déclencheur Le temps passe.",
+      "timeWait": "Une automatisation temporelle a besoin d’une condition avec est supérieur à, par exemple Temps depuis la dernière modification est supérieur à 3 jours.",
+      "timeDecide": "Les questions oui/non à Ollie ne s’exécutent pas avec le déclencheur Le temps passe."
     },
     "chooseSeverity": "Choisir une gravité",
     "noSeverity": "Aucune gravité",
@@ -417,21 +420,34 @@
     "webhookOff": "Désactivé",
     "webhookUnverified": "Non vérifié",
     "manageWebhooks": "Gérer les webhooks",
-    "newWebhook": "Nouveau webhook"
+    "newWebhook": "Nouveau webhook",
+    "timeHint": "Vérifié toutes les quelques minutes. S’exécute une fois par ticket jusqu’à ce que le ticket change à nouveau.",
+    "assignNobody": "Personne (retirer l’attribution)",
+    "durationUnit": {
+      "hours_one": "heure",
+      "hours_many": "heures",
+      "hours_other": "heures",
+      "days_one": "jour",
+      "days_many": "jours",
+      "days_other": "jours"
+    },
+    "durationUnitLabel": "Unité"
   },
   "triggers": {
     "ticket_created": "Un ticket est créé",
     "customer_replied": "Le client répond",
     "agent_replied": "Un agent répond",
     "ticket_updated": "Un ticket est mis à jour",
-    "call_ended": "Un appel se termine"
+    "call_ended": "Un appel se termine",
+    "time": "Le temps passe"
   },
   "triggersShort": {
     "ticket_created": "Ticket créé",
     "customer_replied": "Réponse du client",
     "agent_replied": "Réponse d’un agent",
     "ticket_updated": "Ticket mis à jour",
-    "call_ended": "Appel terminé"
+    "call_ended": "Appel terminé",
+    "time": "Temps écoulé"
   },
   "fields": {
     "subject": "Objet",
@@ -454,7 +470,11 @@
     "call_line": "Ligne de l’appel",
     "call_tag": "Étiquette de l’appel",
     "assignee_id": "Responsable",
-    "time": "Heures d’ouverture"
+    "time": "Heures d’ouverture",
+    "hours_since_update": "Temps depuis la dernière modification",
+    "hours_since_status": "Temps dans le statut actuel",
+    "hours_since_customer_reply": "Temps depuis la réponse du client",
+    "hours_since_agent_reply": "Temps depuis la réponse d’un agent"
   },
   "ops": {
     "contains": "contient",
@@ -466,6 +486,10 @@
     "lt": "est inférieur à",
     "any": "contient l’un de",
     "none": "ne contient aucun de"
+  },
+  "durationOps": {
+    "gt": "est supérieur à",
+    "lt": "est inférieur à"
   },
   "actionTypes": {
     "set_status": "Définir le statut sur",

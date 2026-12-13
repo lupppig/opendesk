@@ -407,7 +407,10 @@
       "phrases": "Seznam musí obsahovat 1 až 100 frází, každou na samostatném řádku a nejvýše s 500 znaky.",
       "mergeTrigger": "Sloučení s otevřeným tiketem kontaktu funguje pouze při vytvoření tiketu.",
       "procedureTrigger": "Ollie nemůže spustit postup při aktualizaci tiketu. Vyberte jiný spouštěč.",
-      "callTrigger": "Podmínky hovorů vyžadují spouštěč „Hovor skončí“."
+      "callTrigger": "Podmínky hovorů vyžadují spouštěč „Hovor skončí“.",
+      "durationTrigger": "Časové podmínky potřebují spouštěč Uplyne čas.",
+      "timeWait": "Časová automatizace potřebuje podmínku s je více než, například Čas od poslední změny je více než 3 dny.",
+      "timeDecide": "Otázky ano/ne pro Ollieho se u spouštěče Uplyne čas nespouštějí."
     },
     "chooseSeverity": "Vyberte závažnost",
     "noSeverity": "Bez závažnosti",
@@ -424,21 +427,36 @@
     "webhookOff": "Vypnuto",
     "webhookUnverified": "Neověřeno",
     "manageWebhooks": "Spravovat webhooky",
-    "newWebhook": "Nový webhook"
+    "newWebhook": "Nový webhook",
+    "timeHint": "Kontroluje se každých pár minut. U každého tiketu proběhne jednou, dokud se tiket znovu nezmění.",
+    "assignNobody": "Nikdo (zrušit přiřazení)",
+    "durationUnit": {
+      "hours_one": "hodina",
+      "hours_few": "hodiny",
+      "hours_many": "hodin",
+      "hours_other": "hodin",
+      "days_one": "den",
+      "days_few": "dny",
+      "days_many": "dní",
+      "days_other": "dní"
+    },
+    "durationUnitLabel": "Jednotka"
   },
   "triggers": {
     "ticket_created": "Tiket je vytvořen",
     "customer_replied": "Zákazník odpoví",
     "agent_replied": "Agent odpoví",
     "ticket_updated": "Tiket je aktualizován",
-    "call_ended": "Hovor skončí"
+    "call_ended": "Hovor skončí",
+    "time": "Uplyne čas"
   },
   "triggersShort": {
     "ticket_created": "Tiket vytvořen",
     "customer_replied": "Odpověď zákazníka",
     "agent_replied": "Odpověď agenta",
     "ticket_updated": "Tiket aktualizován",
-    "call_ended": "Hovor skončil"
+    "call_ended": "Hovor skončil",
+    "time": "Uplynul čas"
   },
   "fields": {
     "subject": "Předmět",
@@ -461,7 +479,11 @@
     "call_missed_reason": "Důvod zmeškání hovoru",
     "call_line": "Linka hovoru",
     "call_tag": "Štítek hovoru",
-    "time": "Pracovní doba"
+    "time": "Pracovní doba",
+    "hours_since_update": "Čas od poslední změny",
+    "hours_since_status": "Čas v aktuálním stavu",
+    "hours_since_customer_reply": "Čas od odpovědi zákazníka",
+    "hours_since_agent_reply": "Čas od odpovědi agenta"
   },
   "ops": {
     "contains": "obsahuje",
@@ -473,6 +495,10 @@
     "lt": "je menší než",
     "any": "obsahuje některé z",
     "none": "neobsahuje žádné z"
+  },
+  "durationOps": {
+    "gt": "je více než",
+    "lt": "je méně než"
   },
   "actionTypes": {
     "set_status": "Nastavit stav na",

@@ -212,15 +212,16 @@ type OAuthRequest = { id: string; client: OAuthClientInfo; scopes: string[]; exp
   workspaces: { id: string; name: string; role: Role; scopes: string[] /* requested ∩ role */ }[] };
 type AIClientConnection = { id: string; client: OAuthClientInfo; user: UserRef; mine: boolean; scopes: string[];
   created_at: string; last_used_at: string | null };
-type Automation = { id: string; name: string; trigger: "ticket_created" | "customer_replied" | "agent_replied" | "ticket_updated" | "call_ended" /* contracts/phone.md "Automations" */; match: "all" | "any" /* how conditions join: all must hold (default, and what a write without it keeps), or one is enough; no groups; with no conditions the rule always runs */; conditions: Condition[]; actions: Action[]; enabled: boolean; position: number; run_count: number };
+type Automation = { id: string; name: string; trigger: "ticket_created" | "customer_replied" | "agent_replied" | "ticket_updated" | "call_ended" /* contracts/phone.md "Automations" */ | "time" /* "Time automations" below */; match: "all" | "any" /* how conditions join: all must hold (default, and what a write without it keeps), or one is enough; no groups; with no conditions the rule always runs; a time automation is always all */; conditions: Condition[]; actions: Action[]; enabled: boolean; position: number; run_count: number };
 type Condition = {
   field: "subject" | "body" | "from_email" | "channel" | "mailbox_id" | "priority" | "severity" | "status" | "tag" | "sentiment" | "ai_decide" | "assignee_id" | "team_id" | "brand_id" | "widget_id" | "received_at" | `field.${string}` | `contact.field.${string}`
-    | "call_outcome" | "call_direction" | "call_missed_reason" | "call_time" | "call_line" | "call_tag"; // call_ended only (contracts/phone.md)
+    | "call_outcome" | "call_direction" | "call_missed_reason" | "call_time" | "call_line" | "call_tag" // call_ended only (contracts/phone.md)
+    | "hours_since_update" | "hours_since_status" | "hours_since_customer_reply" | "hours_since_agent_reply"; // time only: gt/lt with a whole number of hours, "1".."8760" ("Time automations")
   op: "contains" | "not_contains" | "equals" | "not_equals" | "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "any" | "all" | "none" | "set" | "not_set";
   value: string; // up to 500 characters; any/none on a text field: a phrase list (below)
   question?: string; // ai_decide only: a yes/no question, 3..300 characters of plain text
 }; // subject, body, from_email, received_at, tag also take any ("contains any of") and none ("contains none of"): value holds phrases, one per line, each trimmed, empty lines dropped, stored that way; 1..100 phrases of up to 500 characters, 5000 characters in all; case-insensitive like contains; tag any holds when a label contains a phrase, tag none when no label does; other built-in fields refuse them. severity: equals/not_equals with a Severity or "none"; ai_decide: gt/lt with value a probability 0.01..0.99 (contracts/ai.md "Automations"); sentiment: equals/not_equals only; assignee_id, team_id, widget_id: equals/not_equals with an id of the workspace or "none"; brand_id: equals/not_equals with a brand id; received_at (the address the first email was written to): equals/not_equals/contains/any/none, case-insensitive; eq = equals, ne = not_equals. field.<key>: a ticket custom field, contact.field.<key>: the ticket contact's; ops per field type (below)
-type Action = { type: "set_status" | "set_priority" | "set_severity" /* value Severity, or "" to clear */ | "assign_user" | "assign_replier" /* the agent who wrote the run's reply (an agent's new ticket starts with theirs); skipped when there is none: customer messages, notes, automation, API and AI replies, a run about no message */ | "assign_team" | "add_tag" | "remove_tag" | "send_reply" | "add_note" | "mark_spam" | "delete_ticket" /* soft-deletes the ticket; the run's later steps, automations and notifications skip it */ | "merge_into_open_ticket" /* ticket_created only; value the window in days, "1".."30", "" stores "7"; below */ | "ai_triage" | "set_field" | "set_reply_address" /* value a mailbox id of the ticket's brand; skipped when removed or of another brand */ | "run_procedure" /* value a procedure id (contracts/agent.md "Procedures"); Ollie runs it on the ticket in a job; not on ticket_updated (contracts/ai.md "Automations") */ | "send_webhook" /* value a webhook id of the workspace (422 otherwise); one automation.webhook delivery to that webhook alone, whatever its events, on every trigger; contracts/events.md "Automation webhooks" */ | "forward_email" /* a side conversation forwarding the customer's email ("Automation forwards" below); value an optional note above it */; value: string; field?: string /* set_field: the ticket field key */; same_subject?: boolean /* merge_into_open_ticket only, stored; default true */; to?: string[] /* forward_email only: 1..20 addresses, lower case, none of the workspace's mailbox addresses or aliases (422) */; include_attachments?: boolean /* forward_email only, stored; default true */ };
+type Action = { type: "set_status" | "set_priority" | "set_severity" /* value Severity, or "" to clear */ | "assign_user" /* value a member id, or "none" to take the assignee off */ | "assign_replier" /* the agent who wrote the run's reply (an agent's new ticket starts with theirs); skipped when there is none: customer messages, notes, automation, API and AI replies, a run about no message */ | "assign_team" | "add_tag" | "remove_tag" | "send_reply" | "add_note" | "mark_spam" | "delete_ticket" /* soft-deletes the ticket; the run's later steps, automations and notifications skip it */ | "merge_into_open_ticket" /* ticket_created only; value the window in days, "1".."30", "" stores "7"; below */ | "ai_triage" | "set_field" | "set_reply_address" /* value a mailbox id of the ticket's brand; skipped when removed or of another brand */ | "run_procedure" /* value a procedure id (contracts/agent.md "Procedures"); Ollie runs it on the ticket in a job; not on ticket_updated (contracts/ai.md "Automations") */ | "send_webhook" /* value a webhook id of the workspace (422 otherwise); one automation.webhook delivery to that webhook alone, whatever its events, on every trigger; contracts/events.md "Automation webhooks" */ | "forward_email" /* a side conversation forwarding the customer's email ("Automation forwards" below); value an optional note above it */; value: string; field?: string /* set_field: the ticket field key */; same_subject?: boolean /* merge_into_open_ticket only, stored; default true */; to?: string[] /* forward_email only: 1..20 addresses, lower case, none of the workspace's mailbox addresses or aliases (422) */; include_attachments?: boolean /* forward_email only, stored; default true */ };
 // Automation forwards: a forward_email action starts a side conversation ("Threads") as POST /v1/tickets/{id}/threads with
 // forward_message_id does, by actor automation (thread_started carries automation_id and automation_name, created_by null),
 // from the ticket's reply address, with subject "Fwd: <the email's subject>" and the note filled as a thread's text
@@ -1110,6 +1111,32 @@ mail that failed sender checks, and a ticket solved, closed or marked spam earli
 hears of an unassigned ticket) gets a `customer_replied` notification. When it merges, the automation's other actions are skipped
 and nothing else runs on the merged ticket: no later automation, `ticket_updated` chain, auto-assignment or new ticket
 notification. With nothing to merge into, the other actions run as usual.
+
+#### Time automations
+
+An automation with trigger `time` runs on tickets that have been quiet a while, such as "a pending ticket the customer has not
+answered for 3 days opens again, without its assignee". Its conditions may hold durations, in whole hours from 1 to 8760,
+compared with `gt` (more than) or `lt` (less than):
+
+- `hours_since_update`: since the ticket last changed (`updated_at`: a message, a note, any field).
+- `hours_since_status`: since its status last changed (its newest `status_changed` activity that changed it), else since it was created.
+- `hours_since_customer_reply`: since the customer's last reply (`last_customer_message_at`).
+- `hours_since_agent_reply`: since the team's last reply to the customer: an agent's, the API's, Ollie's or an automation's.
+
+A ticket without a customer or team reply holds no condition on it. Duration conditions on another trigger are `422`, and so is a
+time automation without one that uses `gt`, or with an `ai_decide` condition. The other conditions and actions are those of any
+automation (`merge_into_open_ticket` stays `ticket_created` only). Durations count calendar time, not business hours.
+
+The job `helpdesk.time_automations` runs every 5 minutes. For each enabled time automation of a workspace that is not
+suspended and has tickets on, in the workspace's order, it reads up to 200 tickets, oldest change first, that are not closed,
+spam or deleted, match its durations and its status conditions, and it has not checked at their current version. Each ticket
+runs in its own transaction under the ticket trigger's lock, as a trigger does: the conditions are checked again, the actions
+run attributed to the automation (`actor` `automation` with `automation_id` and `automation_name`), `run_count` grows, and what
+they change runs the `ticket_updated` automations and, when the team changed, auto-assignment. Then the ticket is recorded
+(`automation_time_runs`: automation, ticket, the ticket's `updated_at` as the run left it), matched or not, so the automation
+checks it again only after the ticket changes. A quiet ticket is acted on once, an automation's own changes never make it run
+again, and a ticket an agent sets pending again runs it again once it has been quiet long enough. Private teams change nothing:
+automations act on every ticket of the workspace.
 
 #### Profile pictures and logos
 

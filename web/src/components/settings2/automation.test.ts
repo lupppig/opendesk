@@ -5,7 +5,12 @@ import {
   actionNeedsValue,
   aiActions,
   callFields,
+  durationFields,
+  durationHours,
+  durationOpLabel,
+  durationParts,
   fieldLabel,
+  hasWaitCondition,
   isPhraseOp,
   mergeWindows,
   newAction,
@@ -15,6 +20,7 @@ import {
   phrases,
   sentimentLabel,
   triggerLabel,
+  validDuration,
   validMergeWindow,
   validPhrases,
 } from "./automation";
@@ -27,6 +33,35 @@ describe("call conditions", () => {
     expect(callFields.has("subject")).toBe(false);
     expect(opsFor("call_outcome")).toEqual(["equals", "not_equals"]);
     expect(opsFor("call_line")).toEqual(["equals", "not_equals", "contains", "not_contains"]);
+  });
+});
+
+describe("time conditions", () => {
+  it("labels the time trigger and durations, compared with more or less than", () => {
+    expect(triggerLabel.time).toBe("Time passes");
+    expect(fieldLabel.hours_since_update).toBe("Time since last update");
+    expect(durationFields.has("hours_since_agent_reply")).toBe(true);
+    expect(durationFields.has("status")).toBe(false);
+    expect(opsFor("hours_since_status")).toEqual(["gt", "lt"]);
+    expect(durationOpLabel.gt).toBe("is more than");
+  });
+
+  it("stores whole hours from 1 to a year, shown in days when they are whole days", () => {
+    expect(validDuration("72")).toBe(true);
+    expect(validDuration("0")).toBe(false);
+    expect(validDuration("8761")).toBe(false);
+    expect(validDuration("1.5")).toBe(false);
+    expect(durationParts("72")).toEqual({ n: "3", unit: "days" });
+    expect(durationParts("36")).toEqual({ n: "36", unit: "hours" });
+    expect(durationHours("3", "days")).toBe("72");
+    expect(durationHours("5", "hours")).toBe("5");
+    expect(durationHours("", "days")).toBe("");
+  });
+
+  it("needs a more than duration on a time automation", () => {
+    expect(hasWaitCondition([{ field: "status", op: "equals" }, { field: "hours_since_update", op: "gt" }])).toBe(true);
+    expect(hasWaitCondition([{ field: "hours_since_update", op: "lt" }])).toBe(false);
+    expect(hasWaitCondition([])).toBe(false);
   });
 });
 

@@ -869,14 +869,17 @@ export type AIClientConnection = {
   last_used_at: string | null;
 };
 
-/** call_ended: a phone call reached its final state (contracts/phone.md). */
-export type AutomationTrigger = "ticket_created" | "customer_replied" | "agent_replied" | "ticket_updated" | "call_ended";
+/** call_ended: a phone call reached its final state (contracts/phone.md). time: a scan every few minutes runs it on
+ *  tickets whose durations match, once per ticket until it changes (contracts/api.md "Time automations"). */
+export type AutomationTrigger = "ticket_created" | "customer_replied" | "agent_replied" | "ticket_updated" | "call_ended" | "time";
 export type ConditionField =
   | "subject" | "body" | "from_email" | "channel" | "mailbox_id" | "priority" | "severity" | "status" | "tag" | "sentiment" | "ai_decide"
   /** contracts/teams.md: equals/not_equals with an id (team and widget also "none"); received_at also contains. */
   | "assignee_id" | "team_id" | "brand_id" | "widget_id" | "received_at"
   /** The call of a call_ended automation (contracts/phone.md "Automations"). */
   | "call_outcome" | "call_direction" | "call_missed_reason" | "call_time" | "call_line" | "call_tag"
+  /** A time automation's durations: gt or lt a whole number of hours, 1..8760 (contracts/api.md "Time automations"). */
+  | "hours_since_update" | "hours_since_status" | "hours_since_customer_reply" | "hours_since_agent_reply"
   /** A support channel destination's: business_hours or outside_business_hours when the event happens. */
   | "time"
   /** A ticket custom field, or the ticket contact's. */

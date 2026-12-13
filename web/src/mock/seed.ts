@@ -1311,6 +1311,17 @@ function seedMargin(): WsData {
       position: 3,
       run_count: 8,
     },
+    {
+      id: uuid(),
+      name: "Reopen pending tickets after 3 quiet days",
+      trigger: "time",
+      match: "all",
+      conditions: [{ field: "status", op: "equals", value: "pending" }, { field: "hours_since_update", op: "gt", value: "72" }],
+      actions: [{ type: "set_status", value: "open" }, { type: "assign_user", value: "none" }],
+      enabled: true,
+      position: 4,
+      run_count: 23,
+    },
   ];
   ws.automations = autos;
 
