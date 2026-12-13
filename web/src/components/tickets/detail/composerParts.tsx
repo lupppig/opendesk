@@ -3,7 +3,7 @@
 
 import { i18n } from "@/i18n";
 import { Loader2, MessageSquareText, Paperclip, Plus, X } from "lucide-react";
-import { useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import type { SavedReply } from "@/lib/api/types";
 import { api } from "@/lib/api/endpoints";
@@ -90,6 +90,57 @@ export function UploadChip({ u, onRemove }: { u: Upload; onRemove: () => void })
         </button>
       )}
     </span>
+  );
+}
+
+/** The files a message holds, each with its remove button. */
+export function UploadChips({ uploads, onRemove }: { uploads: Upload[]; onRemove: (key: string) => void }) {
+  if (!uploads.length) return null;
+  return (
+    <div className="flex flex-wrap gap-1.5 px-3 pb-2.5">
+      {uploads.map((u) => (
+        <UploadChip key={u.key} u={u} onRemove={() => onRemove(u.key)} />
+      ))}
+    </div>
+  );
+}
+
+/** A box that takes files dropped or pasted into it, with the drop hint over it while files are dragged in. */
+export function FileDrop({ onFiles, className, children }: { onFiles: (files: FileList | File[]) => void; className?: string; children: ReactNode }) {
+  const { t } = useTranslation("inbox");
+  const [dragging, setDragging] = useState(false);
+  return (
+    <div
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) {
+          e.preventDefault();
+          setDragging(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        if (e.dataTransfer.files.length) onFiles(e.dataTransfer.files);
+      }}
+      onPaste={(e) => {
+        const files = Array.from(e.clipboardData.files);
+        if (files.length) {
+          e.preventDefault();
+          onFiles(files);
+        }
+      }}
+      className={cn("relative", className)}
+    >
+      {children}
+      {dragging && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-[inherit] border-2 border-dashed border-fg-3 bg-surface/90 text-[13px] font-medium text-fg-2 animate-fade-in">
+          {t("composer.drop")}
+        </div>
+      )}
+    </div>
   );
 }
 

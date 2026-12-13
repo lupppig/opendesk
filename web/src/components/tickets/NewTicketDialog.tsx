@@ -18,6 +18,7 @@ import { sortTeams, TeamDot } from "./teams";
 import { useNewTicket } from "./useNewTicket";
 import { pageOnlyCount } from "./newTicket";
 import { NewTicketCopies, NewTicketFrom, NewTicketKind, NewTicketSignature, NewTicketTo } from "./NewTicketFields";
+import { AttachButton, FileDrop, UploadChips } from "./detail/composerParts";
 
 export default function NewTicketDialog() {
   const { t: tr } = useTranslation("inbox");
@@ -101,7 +102,10 @@ export default function NewTicketDialog() {
         <Field label={tr("newTicket.subject")}>
           {({ id }) => <TextInput id={id} value={draft.subject} onChange={(e) => set({ subject: e.target.value })} placeholder={s.chat ? tr("newTicket.subjectChat") : tr("newTicket.subjectPlaceholder")} />}
         </Field>
-        <div className="rounded-md border border-line transition-[border-color,box-shadow] duration-150 focus-within:border-fg-4 focus-within:shadow-[0_0_0_3px_var(--focus)]">
+        <FileDrop
+          onFiles={s.attach}
+          className="rounded-md border border-line transition-[border-color,box-shadow] duration-150 focus-within:border-fg-4 focus-within:shadow-[0_0_0_3px_var(--focus)]"
+        >
           <RichEditor
             value={draft.body}
             onChange={(body) => set({ body })}
@@ -109,8 +113,10 @@ export default function NewTicketDialog() {
             contentClassName="min-h-[160px]"
             onSubmit={() => s.submit()}
             afterContent={<NewTicketSignature s={s} />}
+            toolbarEnd={<AttachButton onFiles={s.attach} />}
           />
-        </div>
+          <UploadChips uploads={s.uploads} onRemove={s.removeUpload} />
+        </FileDrop>
         <div className="flex items-center gap-2">
           <Picker
             items={priorityOrder.map((p) => ({ value: p, label: priorityLabel(p), icon: <PriorityIcon priority={p} /> }))}

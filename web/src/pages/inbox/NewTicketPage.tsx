@@ -23,10 +23,9 @@ import { useNewTicket } from "@/components/tickets/useNewTicket";
 import { allTo, isDirty, isEmailed, newTicketDrafts, toAddress } from "@/components/tickets/newTicket";
 import { NewTicketFrom, NewTicketKind, NewTicketSignature, NewTicketTo } from "@/components/tickets/NewTicketFields";
 import { NewTicketProperties } from "@/components/tickets/NewTicketProperties";
-import { AttachButton, EmailChips, SavedReplyButton, UploadChip, uploadFiles } from "@/components/tickets/detail/composerParts";
+import { AttachButton, EmailChips, FileDrop, SavedReplyButton, UploadChips } from "@/components/tickets/detail/composerParts";
 import { mentionExtension, savedReplyExtension, SuggestionPopup } from "@/components/tickets/detail/suggestions";
 import { readPanel, savePanel } from "@/components/tickets/detail/panel";
-import type { Upload } from "@/components/tickets/detail/outbox";
 
 export default function NewTicketPage() {
   const { t: tr } = useTranslation("inbox");
@@ -37,8 +36,6 @@ export default function NewTicketPage() {
   const created = useRef(false);
   const s = useNewTicket({ onCreated: () => (created.current = true) });
   const { draft, set } = s;
-  const [uploads, setUploads] = useState<Upload[]>([]);
-  const [dragging, setDragging] = useState(false);
   const [panel, setPanel] = useState(readPanel);
   const editor = useRef<RichEditorHandle>(null);
   const note = draft.kind === "note";
@@ -47,22 +44,17 @@ export default function NewTicketPage() {
   useDocumentTitle(tr("newTicket.title"));
 
   // Leaving with nothing written drops the defaults picked here; a draft stays for its next opening.
-  const uploadsRef = useRef(uploads);
-  uploadsRef.current = uploads;
   useEffect(
     () => () => {
-      uploadsRef.current.forEach((u) => u.preview && URL.revokeObjectURL(u.preview));
       if (!isDirty(newTicketDrafts.get(s.key))) newTicketDrafts.clear(s.key);
     },
     [s.key],
   );
 
-  const dirty = s.dirty || uploads.length > 0;
-  // A reload keeps what is written (newTicket.ts); only files picked here would be lost.
-  const blocker = useBlocker({ shouldBlockFn: () => dirty && !created.current, enableBeforeUnload: () => uploads.length > 0 && !created.current, withResolver: true });
+  // A reload keeps what is written (newTicket.ts); only the files would be lost.
+  const blocker = useBlocker({ shouldBlockFn: () => s.dirty && !created.current, enableBeforeUnload: () => s.uploads.length > 0 && !created.current, withResolver: true });
   const discard = () => {
     s.discard();
-    setUploads([]);
     blocker.proceed?.();
   };
   const close = () => (canGoBack ? router.history.back() : void navigate({ to: "/inbox/$folder/{-$ticketId}", params: { folder: "unassigned", ticketId: undefined } }));
@@ -118,13 +110,6 @@ export default function NewTicketPage() {
     if (!catalog.loading) refreshTags(editor.current?.editor);
   }, [catalog.loading, catalog.known]);
 
-  const upload = (files: FileList | File[]) => uploadFiles(files, setUploads);
-  const busyUploads = uploads.some((u) => u.status === "uploading");
-  const submit = () => {
-    if (busyUploads) return s.setError(tr("composer.waitUploads"));
-    s.submit(uploads.flatMap((u) => (u.attachment ? [u.attachment.id] : [])));
-  };
-
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-3">
@@ -135,7 +120,7 @@ export default function NewTicketPage() {
         <h1 className="min-w-0 flex-1 truncate text-[14px] font-semibold tracking-[-0.01em]" data-ph-mask>
           {draft.subject.trim() || tr("newTicket.title")}
         </h1>
-        <Button variant="primary" size="sm" loading={s.create.isPending} onClick={submit}>
+        <Button variant="primary" size="sm" loading={s.create.isPending} onClick={() => s.submit()}>
           {draft.kind === "reply" && !s.log ? tr("newTicket.createSend") : tr("newTicket.create")}
         </Button>
         <Tooltip content={panel ? tr("detail.hideDetails") : tr("detail.showDetails")} shortcut="]">
@@ -164,30 +149,10 @@ export default function NewTicketPage() {
             <Field label={tr("newTicket.subject")}>
               {({ id }) => <TextInput id={id} value={draft.subject} maxLength={500} onChange={(e) => set({ subject: e.target.value })} placeholder={s.chat ? tr("newTicket.subjectChat") : tr("newTicket.subjectPlaceholder")} />}
             </Field>
-            <div
-              onDragOver={(e) => {
-                if (e.dataTransfer.types.includes("Files")) {
-                  e.preventDefault();
-                  setDragging(true);
-                }
-              }}
-              onDragLeave={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false);
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragging(false);
-                if (e.dataTransfer.files.length) upload(e.dataTransfer.files);
-              }}
-              onPaste={(e) => {
-                const files = Array.from(e.clipboardData.files);
-                if (files.length) {
-                  e.preventDefault();
-                  upload(files);
-                }
-              }}
+            <FileDrop
+              onFiles={s.attach}
               className={cn(
-                "relative rounded-lg border shadow-xs transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-fg-4 focus-within:shadow-[0_0_0_3px_var(--focus)]",
+                "rounded-lg border shadow-xs transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-fg-4 focus-within:shadow-[0_0_0_3px_var(--focus)]",
                 note ? "border-dashed border-note-line bg-note" : "border-line bg-surface",
               )}
             >
@@ -224,30 +189,19 @@ export default function NewTicketPage() {
                 onChange={(body) => set({ body })}
                 placeholder={note ? tr("newTicket.bodyNote") : s.chat ? tr("newTicket.bodyChat") : s.log ? tr("newTicket.bodyLog") : tr("newTicket.bodyReply")}
                 extensions={extensions}
-                onSubmit={submit}
+                onSubmit={s.submit}
                 afterContent={<NewTicketSignature s={s} />}
                 contentClassName="min-h-[240px]"
                 ariaLabel={note ? tr("composer.note") : tr("composer.reply")}
                 toolbarEnd={
                   <>
-                    <AttachButton onFiles={upload} />
+                    <AttachButton onFiles={s.attach} />
                     <SavedReplyButton replies={replies} onPick={(r) => editor.current?.insertHtml(r.body_html)} />
                   </>
                 }
               />
-              {uploads.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 px-3 pb-2.5">
-                  {uploads.map((u) => (
-                    <UploadChip key={u.key} u={u} onRemove={() => setUploads((x) => x.filter((y) => y.key !== u.key))} />
-                  ))}
-                </div>
-              )}
-              {dragging && (
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-lg border-2 border-dashed border-fg-3 bg-surface/90 text-[13px] font-medium text-fg-2 animate-fade-in">
-                  {tr("composer.drop")}
-                </div>
-              )}
-            </div>
+              <UploadChips uploads={s.uploads} onRemove={s.removeUpload} />
+            </FileDrop>
             {s.error && (
               <p role="alert" className="text-xs text-danger-fg animate-fade-in">
                 {s.error}

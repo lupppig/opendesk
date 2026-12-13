@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { create as createStore } from "zustand";
 import { useTranslation } from "react-i18next";
 import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api/endpoints";
@@ -11,12 +12,29 @@ import { beforeSignOut, useSession } from "@/lib/session";
 import type { Contact } from "@/lib/api/types";
 import { shell } from "@/app/shellStore";
 import { useTeamsCtx } from "./teams";
+import { uploadFiles } from "./detail/composerParts";
+import type { Upload } from "./detail/outbox";
 import { createTicketBody, draftKey, isChat, isDirty, isLog, newTicketDrafts, newTicketProblem, useNewTicketDraft, type NewTicketDraft } from "./newTicket";
+
+// The files picked for a draft, by its key. Kept in memory only (a file does not survive a
+// reload), so the full page carries on with what the dialog picked.
+const noUploads: Upload[] = [];
+const useUploads = createStore<Record<string, Upload[]>>(() => ({}));
+const setUploadsOf =
+  (key: string): Dispatch<SetStateAction<Upload[]>> =>
+  (next) =>
+    useUploads.setState((s) => ({ [key]: typeof next === "function" ? next(s[key] ?? noUploads) : next }));
+function dropUploads(key: string) {
+  useUploads.getState()[key]?.forEach((u) => u.preview && URL.revokeObjectURL(u.preview));
+  useUploads.setState({ [key]: noUploads });
+}
 
 // A person signing out takes their unsent new tickets out of this browser.
 beforeSignOut(async () => {
   const uid = useSession.getState().user?.id;
-  if (uid) newTicketDrafts.forget(uid);
+  if (!uid) return;
+  newTicketDrafts.forget(uid);
+  for (const key of Object.keys(useUploads.getState())) if (key.startsWith(`${uid}:`)) dropUploads(key);
 });
 
 /**
@@ -36,6 +54,9 @@ export function useNewTicket({ onCreated }: { onCreated?: () => void } = {}) {
   const { data: mailboxes } = useQuery(q.mailboxes());
   const teams = useTeamsCtx();
   const [error, setError] = useState<string | null>(null);
+  const uploads = useUploads((s) => s[key] ?? noUploads);
+  const setUploads = useMemo(() => setUploadsOf(key), [key]);
+  const busyUploads = uploads.some((u) => u.status === "uploading");
 
   // The brand's addresses the caller may send from; the default brand first.
   const defaultBrand = teams.brands.find((b) => b.is_default)?.id;
@@ -59,23 +80,25 @@ export function useNewTicket({ onCreated }: { onCreated?: () => void } = {}) {
   const assignee = draft.assignee === undefined ? me : draft.assignee;
 
   const create = useMutation({
-    mutationFn: (attachmentIds?: string[]) => api.tickets.create(createTicketBody(draft, { me, teamId, hasTeams: teams.hasTeams, attachmentIds })),
+    mutationFn: (attachmentIds: string[]) => api.tickets.create(createTicketBody(draft, { me, teamId, hasTeams: teams.hasTeams, attachmentIds })),
     onSuccess: (t) => {
       patchTicketEverywhere(qc, t, me);
       void qc.invalidateQueries({ queryKey: qk.counts });
       toast.success(tr("newTicket.created", { number: t.number }));
       newTicketDrafts.clear(key);
+      dropUploads(key);
       onCreated?.();
       void navigate({ to: "/inbox/$folder/{-$ticketId}", params: { folder: t.assignee?.id === me ? "mine" : "open", ticketId: t.id } });
     },
     onError: (e) => setError(errorMessage(e)),
   });
 
-  const submit = (attachmentIds?: string[]) => {
+  const submit = () => {
     setError(null);
+    if (busyUploads) return setError(tr("composer.waitUploads"));
     const problem = newTicketProblem(draft, noSender);
     if (problem) return setError(tr(`newTicket.${problem}`));
-    create.mutate(attachmentIds);
+    create.mutate(uploads.flatMap((u) => (u.attachment ? [u.attachment.id] : [])));
   };
 
   return {
@@ -85,8 +108,19 @@ export function useNewTicket({ onCreated }: { onCreated?: () => void } = {}) {
     chat,
     log,
     set,
-    discard: () => newTicketDrafts.clear(key),
-    dirty: isDirty(draft),
+    discard: () => {
+      newTicketDrafts.clear(key);
+      dropUploads(key);
+    },
+    dirty: isDirty(draft) || uploads.length > 0,
+    /** The files it goes with, uploaded as they are added (POST /v1/attachments). */
+    uploads,
+    attach: (files: FileList | File[]) => uploadFiles(files, setUploads),
+    removeUpload: (k: string) => {
+      const preview = uploads.find((u) => u.key === k)?.preview;
+      if (preview) URL.revokeObjectURL(preview);
+      setUploads((list) => list.filter((u) => u.key !== k));
+    },
     teams,
     brand,
     brandRow,
