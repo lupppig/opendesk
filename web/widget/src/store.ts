@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { LiveState } from "./live";
 import type { AIActionStatus, Conversation, Message, Rating, UiMessage, WidgetConfig, WidgetSession } from "./types";
 
@@ -113,8 +113,20 @@ export class Store {
   }
 }
 
+/**
+ * The store's state, re-rendering on every change. It subscribes as the render commits, and
+ * a change made between rendering and subscribing renders again, so none is ever missed.
+ */
 export function useStore(store: Store): State {
+  const state = store.get();
+  const rendered = useRef(state);
+  rendered.current = state;
   const [, force] = useState(0);
-  useEffect(() => store.subscribe(() => force((n) => n + 1)), [store]);
-  return store.get();
+  useLayoutEffect(() => {
+    const update = () => force((n) => n + 1);
+    const off = store.subscribe(update);
+    if (store.get() !== rendered.current) update();
+    return off;
+  }, [store]);
+  return state;
 }
