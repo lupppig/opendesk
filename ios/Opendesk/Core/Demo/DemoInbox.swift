@@ -161,7 +161,8 @@ extension DemoBackend {
     }
 
     /// `GET /v1/collab/sidebar`: what was saved, else the defaults; Billing starts as a section of
-    /// its own, My tickets is a favorite and a section of the member's own holds two rows.
+    /// its own, My tickets is a favorite and a section of the member's own holds two rows. Like the
+    /// API, the wiki's row starts hidden while Pages is on, so Pages is the one home for pages.
     private func inboxSidebar(_ ws: DemoWorkspace) -> [String: JSONValue] {
         if let saved = ws.inboxExtras.sidebar { return saved }
         let billing = inboxMailboxes(ws).contains { $0["id"]?.string == DemoSeed.billingMailbox }
@@ -175,8 +176,9 @@ extension DemoBackend {
                 .object(["kind": .string("page"), "id": .string("knowledge")]),
             ]),
         ])
+        let pages = ws.workspace.settings?.pagesEnabled ?? true
         return [
-            "order": .array(order), "collapsed": .array([]), "hidden": .array([]),
+            "order": .array(order), "collapsed": .array([]), "hidden": .array(pages ? [.string("page:wiki")] : []),
             "pinned": .array([.object(["kind": .string("ticket_folder"), "id": .string("mine")])]),
             "expanded_accounts": .array([]), "unified_inbox": .bool(true),
             "names": .object([:]), "icons": .object([:]), "sections": .array([followups]), "row_order": .object([:]),

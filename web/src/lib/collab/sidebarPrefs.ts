@@ -13,10 +13,19 @@ export const MAX_BADGES = 300;
 /** The folder bar of someone who never arranged it. */
 export const DEFAULT_MAIL_TABS: readonly string[] = ["inbox", "starred", "sent", "drafts", "archive"];
 
-export function defaultSidebarPrefs(): SidebarPrefs {
+/**
+ * What a sidebar never arranged hides: while the workspace has Pages on, the wiki home's row
+ * in More, so Pages is the one home for pages (contracts/collab.md "Pages and the wiki").
+ */
+export function starterHidden(pages: boolean): string[] {
+  return pages ? [hid.page("wiki")] : [];
+}
+
+/** The sidebar of a member who never arranged it, in a workspace with Pages on or off. */
+export function defaultSidebarPrefs(pages = true): SidebarPrefs {
   return {
     order: [...SECTION_IDS],
-    hidden: [],
+    hidden: starterHidden(pages),
     pinned: [],
     expanded_accounts: [],
     mark_read_on_open: true,
@@ -56,7 +65,7 @@ export function normalizePrefs(p: Partial<SidebarPrefs> | null | undefined): Sid
   if (!p) return d;
   return {
     order: Array.isArray(p.order) ? p.order : d.order,
-    hidden: Array.isArray(p.hidden) ? p.hidden : d.hidden,
+    hidden: Array.isArray(p.hidden) ? p.hidden : [],
     pinned: Array.isArray(p.pinned) ? p.pinned.filter((x) => x && typeof x.id === "string" && typeof x.kind === "string") : d.pinned,
     expanded_accounts: Array.isArray(p.expanded_accounts) ? p.expanded_accounts : d.expanded_accounts,
     mark_read_on_open: typeof p.mark_read_on_open === "boolean" ? p.mark_read_on_open : d.mark_read_on_open,

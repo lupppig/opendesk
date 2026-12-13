@@ -1251,7 +1251,8 @@ interface SidebarPrefs {
   hidden: string[]             // "section:<id>", "box:<box>", "account:<id>", "folder:<id>", "folder:<inbox|starred|...>", "view:<id>", "team:<id>", "ticket_folder:<id>",
                                // "mailbox:<id>:<folder>" for a folder of a ticket inbox shown as a section of its own,
                                // and in Pages "pages:<workspace|teamspaces|private|today|templates|trash>", "wiki_page:<id>", "wiki_space:<team id>" (contracts/wiki.md "In the main sidebar"),
-                               // and in Workspace "page:<contacts|knowledge|wiki|reports>"
+                               // and in More (section id "workspace") "page:<contacts|knowledge|wiki|reports>";
+                               // a sidebar never saved starts with "page:wiki" while Pages is on ("Pages and the wiki")
   pinned: { kind: "box" | "folder" | "account" | "view" | "team" | "ticket_folder" | "view_section"; id: string }[]  // shown under Favorites, in order, at most 30
   expanded_accounts: string[]  // account ids whose folders show in the sidebar; folded by default (the mail page has every folder)
   mark_read_on_open: boolean   // default true
@@ -1372,6 +1373,15 @@ saved before it included) doesn't see it. The web app lists it as a hidden row o
 dimmed with its eye, and Customize sidebar has its switch. Its row key stays `row:waiting_chats` in `names`,
 `icons` and `row_order`; in `hidden` it is not used. A client that leaves `show_waiting_chats` out keeps the
 saved value. The ticket lists' own notice of waiting visitors is not this row and stays.
+
+**Pages and the wiki.** Pages is the sidebar's one home for pages. The wiki's home (`page:wiki`, the
+Wiki row under More) is a row a member adds: while the workspace has Pages on, `GET /v1/collab/sidebar`
+for a member who never saved their sidebar answers `hidden: ["page:wiki"]`, and Reset in the web app's edit
+mode hides it again. With Pages off, the wiki is the home for pages and its row starts shown. A
+saved sidebar keeps the row as it was, so members who arranged theirs see it as before. The member shows
+it from Customize sidebar, edit mode or the row's place in a section of their own; a Space (and the
+workspace's starter Space, contracts/spaces.md) can hold it too (`{kind: "page", id: "wiki"}`). Pages'
+home links to the wiki, and `/wiki` and every wiki route stay where they are.
 
 **Ticket details.** The details column of an open ticket folds section by section, for the member on
 every browser and device: `ticket_details.folded` lists the folded sections, `properties`, `fields`,

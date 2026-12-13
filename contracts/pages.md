@@ -51,7 +51,9 @@ procedures read both areas while Pages is on.
   body, a notification or a search keeps working. While Pages is off, `/pages` goes to the
   workspace's home.
 - **The sidebar.** The main sidebar's Pages section (contracts/wiki.md "In the main sidebar") is
-  Pages' tree; the wiki keeps its own column at `/wiki`. On a page of Pages the page list beside it is
+  Pages' tree and the sidebar's one home for pages; the wiki keeps its own column at `/wiki`, and its
+  Wiki row under More is one a member adds (contracts/collab.md "Pages and the wiki"). Pages' home
+  links to the wiki. On a page of Pages the page list beside it is
   hidden while the section shows, unless the member shows it.
 - **Home.** Ways to start (a page, a database, a canvas, an import), the member's favorites of Pages,
   the pages edited lately and the databases with their row counts; the shared empty state with the

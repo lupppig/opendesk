@@ -377,6 +377,10 @@ What shows is the member's (`SidebarPrefs.hidden`): `section:pages` (the whole s
 `wiki_page:<id>` for a top-level page and `wiki_space:<team id>` for a teamspace. The collapsed rail
 shows one Pages row to `/pages`. Folded rows are kept per member in the browser.
 
+While Pages is on, the wiki's home is not listed beside the Pages section unless the member adds its
+row (`page:wiki`, contracts/collab.md "Pages and the wiki"); with Pages off, the Wiki row under More
+starts shown. `/wiki` and its routes are the same either way, and `g w` opens it.
+
 The member's favorite pages (`/v1/wiki/favorites`, one list) are also rows of the main Favorites, after
 its pins, with the page's live title and icon.
 

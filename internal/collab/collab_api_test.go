@@ -1309,6 +1309,32 @@ func TestAPISidebarPinsAllInboxes(t *testing.T) {
 	}
 }
 
+// TestAPISidebarStarter: a member who never arranged their sidebar starts without the wiki
+// home's row while the workspace has Pages on, and with it while Pages is off; a saved sidebar
+// keeps the row as it was.
+func TestAPISidebarStarter(t *testing.T) {
+	w := newWorld(t)
+	srv := w.api(w.agent)
+	var prefs SidebarPrefs
+	if st := doJSON(t, "GET", srv.URL+"/v1/collab/sidebar", nil, &prefs); st != 200 || !slices.Equal(prefs.Hidden, []string{"page:wiki"}) {
+		t.Fatalf("starter with Pages: %d %v", st, prefs.Hidden)
+	}
+	// A saved sidebar that shows the wiki row keeps it.
+	saved := defaultSidebar()
+	saved.Hidden = []string{"section:views"}
+	if st := doJSON(t, "PUT", srv.URL+"/v1/collab/sidebar", saved, nil); st != 200 {
+		t.Fatalf("put: %d", st)
+	}
+	if st := doJSON(t, "GET", srv.URL+"/v1/collab/sidebar", nil, &prefs); st != 200 || !slices.Equal(prefs.Hidden, []string{"section:views"}) {
+		t.Fatalf("saved: %d %v", st, prefs.Hidden)
+	}
+	// With Pages off the wiki is the home for pages, so its row starts shown.
+	mustExec(t, w.d, `UPDATE workspaces SET settings = settings || '{"pages_enabled": false}' WHERE id = $1`, w.wid)
+	if st := doJSON(t, "GET", w.api(w.agent2).URL+"/v1/collab/sidebar", nil, &prefs); st != 200 || len(prefs.Hidden) != 0 {
+		t.Fatalf("starter without Pages: %d %v", st, prefs.Hidden)
+	}
+}
+
 // TestAPISidebarSections: a member's own sections hold rows of anything the workspace
 // offers, sit in the order as custom:<id>, and stay when a client leaves them out.
 func TestAPISidebarSections(t *testing.T) {

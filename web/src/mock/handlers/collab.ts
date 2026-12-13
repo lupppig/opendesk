@@ -2436,7 +2436,8 @@ export function registerCollab() {
 
   // Every member's, with or without Collab (contracts/collab.md SidebarPrefs).
   get("/v1/collab/sidebar", (ctx) => {
-    const p = state(ctx.ws).prefs[db.meId] ?? defaultSidebarPrefs();
+    // Like the API: a sidebar never arranged starts without the wiki row while Pages is on.
+    const p = state(ctx.ws).prefs[db.meId] ?? defaultSidebarPrefs(ctx.ws.workspace.settings.pages_enabled !== false);
     // Like the API: with Collab, All inboxes is pinned once, when the member first sees two accounts.
     if (p.auto_pins.includes("box:inbox") || !status(ctx.ws).enabled || visibleAccounts(ctx.ws).length < 2) return p;
     const pinned = p.pinned.some((x) => x.kind === "box" && x.id === "inbox");
@@ -2452,7 +2453,7 @@ export function registerCollab() {
     const own = JSON.stringify(body.sections ?? []).length;
     if (JSON.stringify(ctx.body).length - own > 16 * 1024) throw invalid("Sidebar preferences are limited to 16 KB");
     if (own > 32 * 1024) throw invalid("Your sections are too large.");
-    const saved = state(ctx.ws).prefs[db.meId] ?? defaultSidebarPrefs();
+    const saved = state(ctx.ws).prefs[db.meId] ?? defaultSidebarPrefs(ctx.ws.workspace.settings.pages_enabled !== false);
     // Like the API: a client that leaves out the numbers, the tabs, the pins added by themselves, its own sections, names, icons, the waiting chats row, the mail list's place or the ticket details column keeps them as saved.
     const p = normalizePrefs({ ...body, badges: body.badges ?? saved.badges, mail_tabs: body.mail_tabs ?? saved.mail_tabs, auto_pins: body.auto_pins ?? saved.auto_pins, sections: body.sections ?? saved.sections, row_order: body.row_order ?? saved.row_order, names: body.names ?? saved.names, icons: body.icons ?? saved.icons, show_waiting_chats: body.show_waiting_chats ?? saved.show_waiting_chats, mail_list: body.mail_list ?? saved.mail_list, ticket_details: body.ticket_details ?? saved.ticket_details });
     const emoji = (v: string | undefined) => !v || isEmoji(v.trim());

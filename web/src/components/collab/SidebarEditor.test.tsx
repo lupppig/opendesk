@@ -123,6 +123,16 @@ describe("the sidebar's edit mode", () => {
     expect(rowKeys("inbox").indexOf("ticket_folder:pending")).toBe(i - 1);
   });
 
+  it("lists the Wiki row under More as hidden at first, and shows it from its eye", async () => {
+    const row = () => el.querySelector<HTMLElement>('[data-edit-section="workspace"] [data-edit-row="page:wiki"]');
+    for (let i = 0; i < 50 && !row(); i++) await settle();
+    const eye = row()!.querySelector<HTMLButtonElement>('button[aria-label="Show Wiki"]')!;
+    expect(eye.getAttribute("aria-pressed")).toBe("false");
+    await act(async () => eye.click());
+    for (let i = 0; i < 50 && (await api.collab.sidebar.get()).hidden.includes("page:wiki"); i++) await settle();
+    expect((await api.collab.sidebar.get()).hidden).not.toContain("page:wiki");
+  });
+
   it("finishes on Escape and on Done", async () => {
     await act(async () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));

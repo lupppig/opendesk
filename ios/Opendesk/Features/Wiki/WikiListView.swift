@@ -177,6 +177,10 @@ struct WikiListView: View {
             }
         }
         placeRow("Trash", symbol: "trash", picked: env.router.picked == .wikiTrash(area)) { env.router.pick(.wikiTrash(area)) }
+        // Pages is the sidebar's one home for pages; the wiki's own row there is optional (contracts/collab.md "Pages and the wiki").
+        if area == .pages {
+            placeRow(AppArea.wiki.title, symbol: AppArea.wiki.symbol, picked: false) { env.router.show(.wiki, []) }
+        }
     }
 
     /// One of the area's own views under its tree: today's note, templates, the trash.

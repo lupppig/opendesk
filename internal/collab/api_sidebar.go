@@ -68,6 +68,25 @@ func defaultSidebar() SidebarPrefs {
 		RowOrder: map[string][]string{}, Names: map[string]string{}, Icons: map[string]string{}, ShowWaitingChats: new(bool), MailList: new(MailListBeside)}
 }
 
+// wikiRow is the wiki home's row in the More section (row key as in SidebarPrefs.Hidden).
+const wikiRow = "page:wiki"
+
+// starterSidebar is the sidebar of a member who never arranged it in workspace wid: the
+// defaults, and while the workspace has Pages on, without the wiki home's row, so Pages is the
+// one home for pages; the member adds the row back from Customize (contracts/collab.md "Pages and the wiki").
+func (s *service) starterSidebar(ctx context.Context, wid uuid.UUID) (SidebarPrefs, error) {
+	p := defaultSidebar()
+	err := products.RequirePages(ctx, s.d.DB.Pool, wid)
+	var disabled *products.DisabledError
+	switch {
+	case err == nil:
+		p.Hidden = []string{wikiRow}
+	case !errors.As(err, &disabled):
+		return SidebarPrefs{}, err
+	}
+	return p, nil
+}
+
 // normalized fills missing lists so the shape always has arrays.
 func (p SidebarPrefs) normalized() SidebarPrefs {
 	if p.Order == nil {
@@ -177,20 +196,20 @@ func validateSidebar(p SidebarPrefs) error {
 	return nil
 }
 
-// loadSidebar reads the member's saved preferences, or the defaults.
+// loadSidebar reads the member's saved preferences, or the starting sidebar.
 func (s *service) loadSidebar(ctx context.Context, wid, uid uuid.UUID) (SidebarPrefs, error) {
 	var raw []byte
 	err := s.d.DB.Pool.QueryRow(ctx, `SELECT prefs FROM collab_sidebar_prefs WHERE workspace_id = $1 AND user_id = $2`,
 		wid, uid).Scan(&raw)
 	if db.IsNotFound(err) {
-		return defaultSidebar(), nil
+		return s.starterSidebar(ctx, wid)
 	}
 	if err != nil {
 		return SidebarPrefs{}, err
 	}
 	var stored SidebarPrefs
 	if json.Unmarshal(raw, &stored) != nil {
-		return defaultSidebar(), nil
+		return s.starterSidebar(ctx, wid)
 	}
 	return stored.normalized(), nil
 }

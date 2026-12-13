@@ -145,7 +145,7 @@ export function useSidebarItems() {
         return [
           { key: "contacts", label: tShell("nav.contacts"), icon: <Users />, hideId: hid.page("contacts"), row: { kind: "page", id: "contacts" } },
           { key: "knowledge", label: tShell("nav.kb"), icon: <BookOpen />, hideId: hid.page("knowledge"), row: { kind: "page", id: "knowledge" } },
-          { key: "wiki", label: tShell("nav.wiki"), icon: <NotebookText />, hideId: hid.page("wiki"), row: { kind: "page", id: "wiki" } },
+          { key: "wiki", label: tShell("nav.wiki"), icon: <NotebookText />, hideId: hid.page("wiki"), row: { kind: "page", id: "wiki" }, note: t("customize.wikiNote") },
           { key: "reports", label: tShell("nav.reports"), icon: <BarChart3 />, hideId: hid.page("reports"), row: { kind: "page", id: "reports" } },
         ];
     }

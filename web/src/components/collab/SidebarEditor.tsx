@@ -760,7 +760,7 @@ function WorkspaceEditor() {
       t("edit.resetConfirm"),
       () => {
         const before = prefs;
-        change(resetPrefs(prefs));
+        change(resetPrefs(prefs, products.pages));
         toast.undo(t("edit.resetDone"), () => change(before), t("edit.undo"));
       },
       { confirmLabel: t("edit.resetAction") },

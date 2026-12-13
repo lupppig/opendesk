@@ -3,7 +3,7 @@
 // A workspace without pages yet gets the shared empty state with the same ways in.
 
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronRight, FileText, FileUp, Hash, LayoutDashboard, MoreHorizontal, Network, Plus, Shuffle, Table2 } from "lucide-react";
+import { ChevronRight, FileText, FileUp, Hash, LayoutDashboard, MoreHorizontal, Network, NotebookText, Plus, Shuffle, Table2 } from "lucide-react";
 import { type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDocumentTitle } from "@/app/RootLayout";
@@ -48,6 +48,13 @@ export default function PagesHome() {
       <PagesButton />
       <h1 className="text-[13.5px] font-semibold tracking-[-0.01em] text-fg">{t("pages.title")}</h1>
       <div className="ml-auto flex items-center gap-0.5">
+        {/* The wiki's way in from Pages, the sidebar's one home for pages (its own row is optional). */}
+        <Button variant="ghost" size="sm" asChild>
+          <Link to="/wiki">
+            <NotebookText className="size-3.5" />
+            {t("title")}
+          </Link>
+        </Button>
         {pages.length > 0 && (
           <>
             <Button variant="ghost" size="sm" asChild>

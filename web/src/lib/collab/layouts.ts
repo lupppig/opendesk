@@ -5,7 +5,7 @@
 
 import type { SidebarPrefs, SidebarSectionId } from "../api/types";
 import { entryKey, reorderEntries, sidebarEntries } from "./ownSections";
-import { hid, isHidden, SECTION_IDS, sectionOrder, setHidden } from "./sidebarPrefs";
+import { hid, isHidden, SECTION_IDS, sectionOrder, setHidden, starterHidden } from "./sidebarPrefs";
 
 export type LayoutId = "support" | "mail" | "docs" | "minimal";
 
@@ -47,8 +47,12 @@ export function layoutSections(layout: Layout, offered: readonly SidebarSectionI
   return layout.order.filter((id) => offered.includes(id) && !layout.hidden.includes(id));
 }
 
-/** Back to how the sidebar starts: every section in the default order, nothing hidden, no row order. The member's own sections and favorites stay. */
-export function resetPrefs(p: SidebarPrefs): SidebarPrefs {
+/**
+ * Back to how the sidebar starts: every section in the default order, no row order, nothing
+ * hidden but what a new sidebar hides (the wiki row while Pages is on). The member's own sections and favorites stay.
+ */
+export function resetPrefs(p: SidebarPrefs, pages = true): SidebarPrefs {
   const keys = [...SECTION_IDS, ...p.sections.map((s) => `custom:${s.id}`)];
-  return { ...reorderEntries({ ...p, hidden: [], row_order: {} }, keys), hidden: [], row_order: {}, show_waiting_chats: false };
+  const hidden = starterHidden(pages);
+  return { ...reorderEntries({ ...p, hidden, row_order: {} }, keys), hidden, row_order: {}, show_waiting_chats: false };
 }

@@ -45,11 +45,11 @@ describe("layouts", () => {
     expect(isHidden(next, hid.section("pages"))).toBe(true);
     expect(isHidden(next, hid.section("workspace"))).toBe(false);
   });
-  it("resets order, hidden rows and row order, keeping own sections and favorites", () => {
+  it("resets order, hidden rows and row order, keeping own sections and favorites, with the Wiki row hidden as a new sidebar has it", () => {
     let p: SidebarPrefs = { ...base(), order: ["views", "inbox"], hidden: ["section:mail", "team:t1"], row_order: { inbox: ["a"] }, pinned: [{ kind: "view", id: "v1" }] };
     p = newOwnSection(p, W, "Mine").prefs;
     const next = resetPrefs(p);
-    expect(next.hidden).toEqual([]);
+    expect(next.hidden).toEqual([hid.page("wiki")]);
     expect(next.row_order).toEqual({});
     expect(sectionOrder(next)).toEqual(sectionOrder(base()));
     expect(next.sections).toHaveLength(1);
