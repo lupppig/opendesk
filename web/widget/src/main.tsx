@@ -19,25 +19,22 @@
  *   opendesk("locale", "fr");            // force a language (BCP 47)
  *   opendesk("shutdown");                 // forget the visitor and remove the widget
  *   opendesk("on", "message" | "open" | "close" | "conversation", callback); // conversation: { conversation_id }, a chat the visitor started
+ *
+ * Every command and its arguments are typed in ../opendesk.d.ts, served next to the bundle as
+ * widget/v1.d.ts for sites written in TypeScript.
  */
 
 import { render } from "preact";
-import { Controller, type EventName } from "./controller";
+import { Controller } from "./controller";
 import { applyHostVars, DEFAULT_Z_INDEX } from "./config";
 import { phoenixFactory } from "./realtime";
 import { browserLanguages, matchLocale, pickLocale, setLocale } from "./i18n";
 import { css } from "./styles";
 import { App } from "./ui";
-import type { SessionIdentity } from "./types";
+import type { Opendesk, OpendeskCommands } from "../opendesk";
 
-type Cmd = (cmd: string, ...args: unknown[]) => void;
-type Stub = Cmd & { q?: ArrayLike<unknown>[]; loaded?: boolean };
-
-declare global {
-  interface Window {
-    opendesk?: Stub;
-  }
-}
+/** One handler per command of the public types (../opendesk.d.ts), served as v1.d.ts. */
+type Handlers = { [C in keyof OpendeskCommands]: (...args: OpendeskCommands[C]) => void };
 
 const script = (document.currentScript as HTMLScriptElement | null) ?? document.querySelector<HTMLScriptElement>('script[data-key][src*="widget/v1.js"]') ?? document.querySelector<HTMLScriptElement>("script[data-key]");
 
@@ -105,55 +102,49 @@ function start(key: string, base: string, fetcher: (u: string, i: RequestInit) =
   // Wait briefly for the catalog so the first paint is already translated.
   void Promise.race([firstLocale, new Promise((r) => setTimeout(r, 1200))]).then(() => render(<App c={c} />, mount));
 
-  const api: Stub = (cmd, ...args) => {
-    switch (cmd) {
-      case "locale": {
-        const l = matchLocale(String(args[0] ?? ""));
-        if (l) {
-          explicit = l;
-          void applyLocale(get().config?.locale);
-        }
-        break;
+  // Calls come from the page's own JavaScript, so each handler still checks what it was given.
+  const commands: Handlers = {
+    locale: (locale) => {
+      const l = matchLocale(String(locale ?? ""));
+      if (l) {
+        explicit = l;
+        void applyLocale(get().config?.locale);
       }
-      case "identify":
-      case "update": // the same call again, with new values, for pages that change without reloading
-        void c.identify((args[0] ?? {}) as SessionIdentity);
-        break;
-      case "ticket":
-        c.ticket(args[0]);
-        break;
-      case "open":
-        c.open();
-        break;
-      case "close":
-        c.close();
-        break;
-      case "toggle":
-        c.toggle();
-        break;
-      case "on":
-        if (typeof args[1] === "function") c.on(args[0] as EventName, args[1] as (p?: unknown) => void);
-        break;
-      case "shutdown":
-        c.shutdown();
-        render(null, mount);
-        host.remove();
-        window.opendesk = undefined;
-        break;
-    }
+    },
+    identify: (identity) => void c.identify(identity ?? {}),
+    // The same call again, with new values, for pages that change without reloading.
+    update: (identity) => void c.identify(identity ?? {}),
+    ticket: (ticket) => c.ticket(ticket),
+    open: () => c.open(),
+    close: () => c.close(),
+    toggle: () => c.toggle(),
+    on: (event, callback) => {
+      if (typeof callback === "function") c.on(event, callback as (p?: unknown) => void);
+    },
+    shutdown: () => {
+      c.shutdown();
+      render(null, mount);
+      host.remove();
+      window.opendesk = undefined;
+    },
   };
+  const run = (cmd: unknown, args: unknown[]) => {
+    if (typeof cmd !== "string" || !Object.prototype.hasOwnProperty.call(commands, cmd)) return;
+    (commands[cmd as keyof Handlers] as (...a: unknown[]) => void)(...args);
+  };
+  const api = ((cmd: unknown, ...args: unknown[]) => run(cmd, args)) as Opendesk;
   api.loaded = true;
   window.opendesk = api;
   // Identify before the first session so a known user never starts anonymous; the page's
   // ticket fields are there before the visitor can write.
   const early = (a: ArrayLike<unknown>) => a[0] === "identify" || a[0] === "update" || a[0] === "ticket";
-  for (const a of queued) if (early(a)) api(...(Array.from(a) as [string, ...unknown[]]));
+  for (const a of queued) if (early(a)) run(a[0], Array.from(a).slice(1));
   void c.boot().then(() => {
     const cfg = get().config;
     const fixed = explicit ? null : matchLocale(cfg?.language);
     if (fixed) explicit = fixed;
     if (fixed || (!explicit && cfg?.locale)) void applyLocale(cfg?.locale);
-    for (const a of queued) if (!early(a) && a[0] !== "locale") api(...(Array.from(a) as [string, ...unknown[]]));
+    for (const a of queued) if (!early(a) && a[0] !== "locale") run(a[0], Array.from(a).slice(1));
   });
 }
 

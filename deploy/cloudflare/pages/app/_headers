@@ -21,6 +21,10 @@
   Access-Control-Allow-Origin: *
   Cache-Control: public, max-age=300
 
+# The widget's TypeScript declarations read as text, never as a ".ts" video.
+/widget/v1.d.ts
+  Content-Type: text/plain; charset=utf-8
+
 # Written at deploy time by write-config.mjs. config.json is the same object
 # for the desktop and iPhone apps (contracts/native.md).
 /config.js

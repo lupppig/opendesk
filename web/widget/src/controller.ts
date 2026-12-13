@@ -23,7 +23,16 @@ export type Env = {
   persist?: boolean;
   store?: Store;
 };
-export type EventName = "message" | "open" | "close" | "conversation";
+/** What `opendesk("on", name, callback)` hands its callback, by event. */
+export type EventPayloads = {
+  /** A reply from the team or the bot. */
+  message: { conversation_id: string; body: string; from: string };
+  open: void;
+  close: void;
+  /** A chat the visitor started. */
+  conversation: { conversation_id: string };
+};
+export type EventName = keyof EventPayloads;
 type Listener = (payload?: unknown) => void;
 
 export const NEW = "__new";
@@ -78,7 +87,7 @@ export class Controller {
     this.listeners[name]?.add(cb);
   }
 
-  private emit(name: EventName, payload?: unknown) {
+  private emit<N extends EventName>(name: N, payload?: EventPayloads[N]) {
     this.listeners[name].forEach((cb) => {
       try {
         cb(payload);

@@ -111,6 +111,52 @@ opendesk('on', 'conversation', ({ conversation_id }) => {
 });
 ```
 
+## TypeScript
+
+The widget's types are served next to it, at `https://app.opendesk.sh/widget/v1.d.ts`, or at `/widget/v1.d.ts` on your own domain when self-hosted. They type `window.opendesk` with every command the widget takes, its arguments, the languages and the events, so React, Next.js and other TypeScript projects need no `declare global` of their own.
+
+Save the file into your project, in a folder your `tsconfig.json` includes:
+
+```sh
+curl -o src/types/opendesk.d.ts https://app.opendesk.sh/widget/v1.d.ts
+```
+
+That is all: `window.opendesk` is typed everywhere, and a wrong command, a misspelled field or an unknown event fails the build. The file also exports the types it uses, such as `OpendeskIdentity`, for your own code. Importing one from it is enough to load the file when your `tsconfig.json` does not include its folder.
+
+```tsx
+'use client';
+
+import { useEffect } from 'react';
+import type { OpendeskIdentity } from '@/types/opendesk';
+
+export function SupportButton() {
+  return <button onClick={() => window.opendesk?.('open')}>Contact support</button>;
+}
+
+// identity comes from your server, with user_hash signed there.
+export function SupportIdentity({ identity }: { identity: OpendeskIdentity }) {
+  useEffect(() => {
+    window.opendesk?.('identify', identity);
+  }, [identity]);
+  return null;
+}
+
+export function signOut() {
+  window.opendesk?.('shutdown'); // forget the visitor before the next one uses this browser
+  // ...your own sign-out
+}
+```
+
+Callbacks are typed by event too: in `window.opendesk?.('on', 'conversation', ({ conversation_id }) => …)`, `conversation_id` is a string. Register a callback once, when your app starts, since the widget keeps each one until the page unloads.
+
+Calls made before the widget has loaded do nothing unless they are queued. To queue them, so the widget runs them once it loads, put this line before the snippet:
+
+```html
+<script>window.opendesk = window.opendesk || function () { (opendesk.q = opendesk.q || []).push(arguments) };</script>
+```
+
+The file follows the widget at `v1.js`: download it again when you want the newest commands.
+
 ## Verified and unverified visitors
 
 An email address a visitor types in the chat proves nothing on its own: anyone can type anyone's address. So when a visitor leaves their address in the widget's email form, opendesk emails them a link to confirm it, in their language and your brand's email design, and the chat shows them a note that the email went out. They keep chatting meanwhile. Nothing is blocked while they are unverified.

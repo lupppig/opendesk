@@ -37,6 +37,20 @@ function widgetCatalogs(): Plugin {
 }
 
 /**
+ * The types of `window.opendesk` (widget/opendesk.d.ts), served next to the
+ * bundle as dist/widget/v1.d.ts for sites written in TypeScript.
+ */
+function widgetTypes(): Plugin {
+  return {
+    name: "opendesk-widget-types",
+    apply: "build",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "v1.d.ts", source: readFileSync(path.resolve(import.meta.dirname, "widget/opendesk.d.ts"), "utf8") });
+    },
+  };
+}
+
+/**
  * The widget's CSS is a template string (widget/src/styles.ts); minify it in
  * the bundle: drop comments, collapse whitespace, and trim it around braces,
  * semicolons and commas. Colons are left alone (" :hover" can be a selector).
@@ -60,7 +74,7 @@ function minifyWidgetCss(): Plugin {
 }
 
 export default defineConfig(({ command }) => ({
-  plugins: [preact(), widgetCatalogs(), minifyWidgetCss()],
+  plugins: [preact(), widgetCatalogs(), widgetTypes(), minifyWidgetCss()],
   publicDir: false,
   define: {
     __OD_WIDGET_MOCK__: JSON.stringify(command === "serve" || process.env.WIDGET_MOCK === "1"),

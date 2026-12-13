@@ -37,6 +37,10 @@ type RuntimeConfig struct {
 // Handler serves static assets, /config.js, /config.json, and index.html for client routes.
 func Handler(rc RuntimeConfig, csp string) http.Handler {
 	sub, _ := fs.Sub(dist, "dist")
+	return handler(sub, rc, csp)
+}
+
+func handler(sub fs.FS, rc RuntimeConfig, csp string) http.Handler {
 	files := http.FileServer(http.FS(sub))
 	if rc.MailboxOAuth == nil {
 		rc.MailboxOAuth = []string{}
@@ -73,6 +77,10 @@ func Handler(rc RuntimeConfig, csp string) http.Handler {
 				if strings.HasPrefix(p, "widget/") {
 					w.Header().Del("X-Frame-Options")
 					w.Header().Set("Access-Control-Allow-Origin", "*")
+				}
+				// TypeScript declarations (widget/v1.d.ts) read as text, never as a ".ts" video.
+				if strings.HasSuffix(p, ".d.ts") {
+					w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 				}
 				files.ServeHTTP(w, r)
 				return

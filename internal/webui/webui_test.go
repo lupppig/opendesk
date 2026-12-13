@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 // TestConfigJSON: /config.json is the JSON twin of /config.js, never cached.
@@ -74,5 +75,18 @@ func TestPortalHeaders(t *testing.T) {
 	h.ServeHTTP(w, httptest.NewRequest("GET", "/portal/example/reset?token=secret", nil))
 	if w.Header().Get("X-Robots-Tag") != "noindex, nofollow" || w.Header().Get("Referrer-Policy") != "no-referrer" {
 		t.Fatalf("portal headers: %v", w.Header())
+	}
+}
+
+// TestWidgetTypes: the widget's TypeScript declarations are served as text, cross-origin like the bundle.
+func TestWidgetTypes(t *testing.T) {
+	sub := fstest.MapFS{"widget/v1.d.ts": {Data: []byte("export interface Opendesk {}\n")}}
+	w := httptest.NewRecorder()
+	handler(sub, RuntimeConfig{}, "default-src 'self'").ServeHTTP(w, httptest.NewRequest("GET", "/widget/v1.d.ts", nil))
+	if w.Code != 200 || w.Header().Get("Content-Type") != "text/plain; charset=utf-8" || w.Header().Get("Access-Control-Allow-Origin") != "*" {
+		t.Fatalf("v1.d.ts: %d %v", w.Code, w.Header())
+	}
+	if w.Body.String() != "export interface Opendesk {}\n" {
+		t.Fatalf("v1.d.ts body %q", w.Body.String())
 	}
 }

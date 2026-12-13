@@ -45,7 +45,7 @@ wrangler pages deploy docs/dist --project-name opendesk-docs --branch main
 
 ## opendesk-app
 
-The web app, the help center and the widget (`/widget/v1.js`) in one build.
+The web app, the help center and the widget (`/widget/v1.js`, with its TypeScript types at `/widget/v1.d.ts`) in one build.
 
 ```sh
 (cd web && pnpm install --frozen-lockfile && pnpm build)
