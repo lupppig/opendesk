@@ -44,6 +44,8 @@ export type TicketListQuery = ListQuery & {
   spam?: boolean | "any";
   /** false leaves out tickets merged into another, true lists only those; both by default. */
   merged?: boolean | "any";
+  /** true lists only snoozed tickets, false leaves them out; by default the workspace's settings.snooze_hides decides. */
+  snoozed?: boolean | "any";
   /** `field.<key>` sorts by a text, number, date, checkbox or select custom field. */
   sort?: "last_message_at" | "created_at" | "priority" | "severity" | "due" | `field.${string}`;
   order?: "asc" | "desc";
@@ -95,7 +97,7 @@ function listQuery<Q extends { fields?: T.FieldFilter[] }>(q: Q) {
 }
 
 function bulkQuery(q: TicketBulkQuery) {
-	return { ...q, spam: q.spam === true ? "true" : q.spam === false ? "false" : q.spam, merged: q.merged === true ? "true" : q.merged === false ? "false" : q.merged };
+	return { ...q, spam: q.spam === true ? "true" : q.spam === false ? "false" : q.spam, merged: q.merged === true ? "true" : q.merged === false ? "false" : q.merged, snoozed: q.snoozed === true ? "true" : q.snoozed === false ? "false" : q.snoozed };
 }
 
 export type ContactSort = "-created" | "created" | "name" | "-name" | "-tickets" | "tickets" | "-updated" | "updated";

@@ -103,6 +103,7 @@
     "pending": "Wartend",
     "solved": "Gelöst",
     "spam": "Spam",
+    "snoozed": "Zurückgestellt",
     "all": "Alle Tickets"
   },
   "groups": {

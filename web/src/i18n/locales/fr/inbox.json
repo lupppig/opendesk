@@ -222,6 +222,10 @@
       "title": "Aucun ticket en attente de réponse du client",
       "description": "Ce statut signifie que vous avez répondu et attendez le client. Son prochain message rouvrira le ticket."
     },
+    "snoozed": {
+      "title": "Rien de reporté",
+      "description": "Un ticket mis en attente patiente ici jusqu’à son heure, puis revient dans ses listes comme ouvert."
+    },
     "solved": {
       "title": "Aucun ticket résolu pour le moment",
       "description": "Les conversations résolues restent ici pour consultation. Une réponse du client les rouvre.",

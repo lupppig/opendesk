@@ -37,7 +37,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { StatusIcon } from "@/components/tickets/bits";
 import { FollowUpHint } from "@/components/tickets/followUp";
 import { Requester } from "@/components/tickets/requester";
-import { allFolder, folders } from "@/lib/folders";
+import { allFolder, useTicketFolders } from "@/lib/folders";
 import { relShort } from "@/lib/format";
 import { q } from "@/lib/queries";
 import { quickAdd } from "@/app/quickAdd";
@@ -151,6 +151,7 @@ export function CommandPalette() {
   const [aiMode, setAiMode] = useState(false);
   const collab = useCollab();
   const { tickets: ticketsOn } = useProducts();
+  const folders = useTicketFolders();
   const startChat = useStartChat();
   const { data: mailAccounts } = useMailAccounts();
   const { t: tCollab } = useTranslation("collab");

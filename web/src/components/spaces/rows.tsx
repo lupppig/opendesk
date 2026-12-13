@@ -6,7 +6,7 @@
 // everywhere row (assigned to me, all mail) spans every workspace and opens its list.
 
 import { Link, useRouterState, type NavigateOptions } from "@tanstack/react-router";
-import { BarChart3, BookOpen, CircleCheck, CircleDashed, Clock, FileText, Inbox, Layers, Lock, Mails, NotebookText, ShieldAlert, User, UserCheck, Users } from "lucide-react";
+import { AlarmClock, BarChart3, BookOpen, CircleCheck, CircleDashed, Clock, FileText, Inbox, Layers, Lock, Mails, NotebookText, ShieldAlert, User, UserCheck, Users } from "lucide-react";
 import { forwardRef, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivePill, Count, givesWay, Label, markOpener, NavTip, rowActive, rowBase, rowIdle, rowShape, useOpener, WaitingBadge } from "@/app/sidebarParts";
@@ -126,6 +126,7 @@ export const ticketFolderIcons: Record<FolderId, ReactNode> = {
   pending: <Clock />,
   solved: <CircleCheck />,
   spam: <ShieldAlert />,
+  snoozed: <AlarmClock />,
   all: <Layers />,
 };
 

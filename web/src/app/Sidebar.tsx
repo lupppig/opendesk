@@ -10,7 +10,7 @@ import { SidebarRow, useRowEdit } from "@/components/collab/SidebarRow";
 import { useBuiltinSectionEdit } from "@/components/collab/SectionMenu";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BarChart3, BookOpen, Check, ChevronRight, ChevronsUpDown, CircleCheck, CircleDashed, Clock, Copy, EyeOff, Inbox, Layers, Keyboard, Lock, LogOut, Monitor, Moon, NotebookText, PanelLeftClose, PanelLeftOpen, Pencil, PencilRuler, Plus, Server, Settings, ShieldAlert, SlidersHorizontal, Sun, User, UserPlus, Users } from "lucide-react";
+import { AlarmClock, BarChart3, BookOpen, Check, ChevronRight, ChevronsUpDown, CircleCheck, CircleDashed, Clock, Copy, EyeOff, Inbox, Layers, Keyboard, Lock, LogOut, Monitor, Moon, NotebookText, PanelLeftClose, PanelLeftOpen, Pencil, PencilRuler, Plus, Server, Settings, ShieldAlert, SlidersHorizontal, Sun, User, UserPlus, Users } from "lucide-react";
 import { DropdownMenu as M } from "radix-ui";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
@@ -36,7 +36,7 @@ import { dur, ease } from "@/lib/motion";
 import type { Team, TicketCounts, View } from "@/lib/api/types";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
-import { folders, type FolderId } from "@/lib/folders";
+import { useTicketFolders, type FolderId } from "@/lib/folders";
 import { useAI } from "@/lib/ai";
 import { useDismissOnboarding, useSetAvailability } from "@/lib/pictures";
 import { q } from "@/lib/queries";
@@ -83,6 +83,7 @@ const folderIcons: Record<FolderId, ReactNode> = {
   pending: <Clock />,
   solved: <CircleCheck />,
   spam: <ShieldAlert />,
+  snoozed: <AlarmClock />,
   all: <Layers />,
 };
 
@@ -409,6 +410,7 @@ function BuiltinSection({ id, first, rail, drawer }: { id: SidebarSectionId; fir
   const rp: RowPrefs = { prefs };
   const shown = (key: string, section: SidebarSectionId, nums: BadgeNumbers) => pickCount(badgeFor(prefs, key, section, "ticket"), nums);
   const waitingFor = useWaitingFor();
+  const folders = useTicketFolders();
   // Tickets off: its folders, teams and views are not there; Mail and the rest stay.
   if (!products.tickets && (id === "inbox" || id === "teams" || id === "views")) return null;
   switch (id) {

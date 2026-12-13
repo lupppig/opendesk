@@ -2,7 +2,7 @@ import { AddToSidebarButton } from "@/components/collab/AddToSidebar";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams, useRouter, useSearch, type NavigateOptions } from "@tanstack/react-router";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { CircleCheck, CircleDashed, Clock, Inbox, Layers, ShieldAlert, User, Users } from "lucide-react";
+import { AlarmClock, CircleCheck, CircleDashed, Clock, Inbox, Layers, ShieldAlert, User, Users } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { Team, Ticket, TicketStatus } from "@/lib/api/types";
@@ -32,7 +32,7 @@ import { WaitingBanner, chatWait, useAgentOn } from "@/components/tickets/waitin
 import { useUpdateTicket } from "@/components/tickets/useTicketActions";
 import { intent } from "@/components/tickets/motion";
 import { focusField, missingForSolve, useDisplay, useTicketFields } from "@/components/tickets/fields";
-import { atLeast, useRole, useSession } from "@/lib/session";
+import { atLeast, useRole, useSession, useWorkspace } from "@/lib/session";
 import { paneCss, setLiveWidth, usePaneWidth } from "@/lib/panes";
 import { rememberSort } from "@/lib/listSort";
 import { useDocumentTitle } from "@/app/RootLayout";
@@ -52,6 +52,7 @@ const folderIcon: Record<FolderId, ReactNode> = {
   pending: <Clock />,
   solved: <CircleCheck />,
   spam: <ShieldAlert />,
+  snoozed: <AlarmClock />,
   all: <Layers />,
 };
 
@@ -140,6 +141,7 @@ export default function InboxPage() {
   const { data: views } = useQuery(q.views());
   const { data: counts } = useQuery(q.counts());
   const me = useSession((s) => s.user);
+  const snoozeHides = useWorkspace()?.settings?.snooze_hides ?? false;
 
   const teamsCtx = useTeamsCtx();
   const folder = params.folder ? folderById(params.folder) : undefined;
@@ -153,8 +155,8 @@ export default function InboxPage() {
   const listKey = JSON.stringify(query);
   const teamCounts = teamId ? (teamId === "mine" ? counts?.my_teams : counts?.teams?.[teamId]) : undefined;
   const title = (folder ? tNav(folder.labelKey) : undefined) ?? (view && viewName(view)) ?? (teamId ? (teamId === "mine" ? tr("teams.myTeams") : (team?.name ?? tr("teams.team"))) : tr("list.view"));
-  // One ticket inbox (?mailbox=) counts its own folder; Solved, Spam and All are not counted per inbox.
-  const inboxCount = folder && search.mailbox && counts?.mailboxes && folder.id !== "solved" && folder.id !== "spam" && folder.id !== "all" ? (counts.mailboxes[search.mailbox]?.[folder.id] ?? 0) : undefined;
+  // One ticket inbox (?mailbox=) counts its own folder; Solved, Spam, Snoozed and All are not counted per inbox.
+  const inboxCount = folder && search.mailbox && counts?.mailboxes && folder.id !== "solved" && folder.id !== "spam" && folder.id !== "all" && folder.id !== "snoozed" ? (counts.mailboxes[search.mailbox]?.[folder.id] ?? 0) : undefined;
   const count = folder
     ? search.mailbox
       ? (inboxCount ?? null)
@@ -287,7 +289,7 @@ export default function InboxPage() {
   const onSent = (t: Ticket, status: TicketStatus, heldMs: number): boolean => {
     if (!nextAfterSend || !me || !tickets.some((x) => x.id === t.id)) return false;
     const teams = qc.getQueryData<Team[]>(qk.teams);
-    if (!leavesList(query, t, status, me.id, views, teams ? teamsOf(teams, me.id) : null)) return false;
+    if (!leavesList(query, t, status, me.id, views, teams ? teamsOf(teams, me.id) : null, snoozeHides)) return false;
     if (heldMs > 0) {
       leftHeld.current.add(t.id);
       setTimeout(() => leftHeld.current.delete(t.id), heldMs + 1000);

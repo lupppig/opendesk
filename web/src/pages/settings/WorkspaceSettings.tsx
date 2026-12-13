@@ -44,7 +44,7 @@ const NOTE_STATUSES = ["pending", "on_hold", "solved", "closed"] as const;
 type DisplaySettings = { status_labels?: Overrides<TicketStatus>; priority_labels?: Overrides<Priority>; send_and_finish_button?: boolean; severity_enabled?: boolean };
 type Draft = {
   name: string;
-  settings: Required<Pick<WS, "tickets_enabled" | "mail_enabled" | "pages_enabled" | "timezone" | "help_center_enabled" | "help_center_title" | "csat_enabled" | "gravatar" | "domain_logos" | "undo_send_seconds" | "undo_send_chat_seconds" | "message_delete" | "collab_ticket_replies" | "collab_ticket_reply_to" | "agent_online_time" | "reports_team_members" | "snooze_presets" | "ticket_number_in_subject" | "note_required_statuses">> & {
+  settings: Required<Pick<WS, "tickets_enabled" | "mail_enabled" | "pages_enabled" | "timezone" | "help_center_enabled" | "help_center_title" | "csat_enabled" | "gravatar" | "domain_logos" | "undo_send_seconds" | "undo_send_chat_seconds" | "message_delete" | "collab_ticket_replies" | "collab_ticket_reply_to" | "agent_online_time" | "reports_team_members" | "snooze_hides" | "snooze_presets" | "ticket_number_in_subject" | "note_required_statuses">> & {
     brand_color: string;
     locale: string;
     locale_fixed: boolean;
@@ -83,6 +83,7 @@ function toDraft(w: Workspace): Draft {
       agent_online_time: w.settings.agent_online_time ?? true,
       reports_team_members: w.settings.reports_team_members ?? false,
       ticket_number_in_subject: w.settings.ticket_number_in_subject ?? true,
+      snooze_hides: w.settings.snooze_hides ?? false,
       note_required_statuses: w.settings.note_required_statuses ?? [],
       snooze_presets: [...snoozePresets(w.settings)],
     },
@@ -370,6 +371,14 @@ export default function WorkspaceSettings() {
           </Row>
           <Row label={t("workspace.snoozePresets")} description={t("workspace.snoozePresetsHint")} stack>
             <SnoozePresetsEditor value={draft.settings.snooze_presets} onChange={(v) => set("snooze_presets", v)} disabled={!canEdit} />
+          </Row>
+          <Row label={t("workspace.snoozeHides")} description={draft.settings.snooze_hides ? t("workspace.snoozeHidesOn") : t("workspace.snoozeHidesOff")}>
+            <Switch
+              aria-label={t("workspace.snoozeHides")}
+              checked={draft.settings.snooze_hides}
+              onCheckedChange={(v) => set("snooze_hides", v)}
+              disabled={!canEdit}
+            />
           </Row>
           <Row label={t("workspace.messageDelete")} description={t("workspace.messageDeleteHint")}>
             <Segmented

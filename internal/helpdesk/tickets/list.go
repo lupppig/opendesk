@@ -26,6 +26,8 @@ type listQuery struct {
 	ContactID string
 	Spam      string // "", "true", "false", "any"
 	Merged    string // "", "true", "false", "any"; "" is any
+	// Snoozed is "", "true", "false", "any" or snoozedByWorkspace; "" is any.
+	Snoozed string
 	// TeamMembers widens TeamID's teams to the tickets assigned to their leads and members, as
 	// the reports count a team with settings.reports_team_members.
 	TeamMembers bool
@@ -63,6 +65,15 @@ func prepareListQuery(ctx context.Context, q db.Querier, wid uuid.UUID, f listQu
 		}
 	}
 	return f, nil
+}
+
+// snoozedByWorkspace is listQuery.Snoozed for a list that leaves snoozed tickets out when the
+// workspace's settings.snooze_hides is on, and keeps them otherwise.
+const snoozedByWorkspace = "workspace"
+
+// snoozeHidesSQL is settings.snooze_hides (default false) of the workspace bound at ws.
+func snoozeHidesSQL(ws string) string {
+	return `COALESCE((SELECT (sw.settings ->> 'snooze_hides')::boolean FROM workspaces sw WHERE sw.id = ` + ws + `), false)`
 }
 
 // sqlBuilder accumulates WHERE clauses and positional args.
@@ -120,6 +131,17 @@ func applyFilters(b *sqlBuilder, wid uuid.UUID, me *uuid.UUID, f listQuery) erro
 		b.add("t.merged_into_id IS NOT NULL")
 	default:
 		return httpx.Validation("merged must be true, false or any")
+	}
+	switch f.Snoozed {
+	case "", "any":
+	case "true":
+		b.add("t.snoozed_until IS NOT NULL")
+	case "false":
+		b.add("t.snoozed_until IS NULL")
+	case snoozedByWorkspace:
+		b.add("(t.snoozed_until IS NULL OR NOT " + snoozeHidesSQL(ws) + ")")
+	default:
+		return httpx.Validation("snoozed must be true, false or any")
 	}
 	if len(f.Status) > 0 {
 		b.add("t.status = ANY(" + b.arg(f.Status) + ")")
@@ -622,6 +644,7 @@ type TicketCounts struct {
 	OnHold     int            `json:"on_hold"`
 	Solved     int            `json:"solved"`
 	Spam       int            `json:"spam"`
+	Snoozed    int            `json:"snoozed" doc:"Snoozed tickets (spam excluded): the Snoozed folder"`
 	Views      map[string]int `json:"views"`
 	// Teams counts every team the caller can see; MyTeams the tickets of the caller's teams.
 	Teams   map[string]TeamCount `json:"teams" doc:"Every team the caller can see"`
@@ -671,15 +694,25 @@ func (s *TicketStats) dest() []any { return []any{&s.Awaiting, &s.Urgent, &s.Ove
 
 func ticketCounts(ctx context.Context, q db.Querier, p *auth.Principal) (TicketCounts, error) {
 	c := TicketCounts{Views: map[string]int{}, Teams: map[string]TeamCount{}, Mailboxes: map[string]MailboxCount{}, Stats: map[string]TicketStats{}}
-	const (
-		unassigned = `NOT spam AND status IN ('open','pending','on_hold') AND assignee_id IS NULL`
-		mine       = `NOT spam AND status IN ('open','pending','on_hold') AND assignee_id = $2`
+	// With settings.snooze_hides a snoozed ticket counts in the Snoozed folder alone until it wakes.
+	var hides bool
+	if err := q.QueryRow(ctx, `SELECT COALESCE((settings ->> 'snooze_hides')::boolean, false) FROM workspaces WHERE id = $1`,
+		p.WorkspaceID).Scan(&hides); err != nil {
+		return c, err
+	}
+	awake := "" // snoozed tickets are on hold: only the folders holding on-hold tickets need it
+	if hides {
+		awake = " AND snoozed_until IS NULL"
+	}
+	var (
+		unassigned = `NOT spam AND status IN ('open','pending','on_hold') AND assignee_id IS NULL` + awake
+		mine       = `NOT spam AND status IN ('open','pending','on_hold') AND assignee_id = $2` + awake
 		open       = `NOT spam AND status = 'open'`
-		pending    = `NOT spam AND status IN ('pending','on_hold')`
+		pending    = `NOT spam AND status IN ('pending','on_hold')` + awake
 		myTeams    = `NOT spam AND status IN ('open','pending') AND team_id IN (SELECT mt.team_id FROM team_members mt WHERE mt.user_id = $2)`
 	)
 	var sUnassigned, sMine, sOpen, sPending, sMyTeams TicketStats
-	dest := []any{&c.Unassigned, &c.Mine, &c.Open, &c.Pending, &c.OnHold, &c.Spam, &c.MyTeams.Open, &c.MyTeams.Unassigned}
+	dest := []any{&c.Unassigned, &c.Mine, &c.Open, &c.Pending, &c.OnHold, &c.Spam, &c.Snoozed, &c.MyTeams.Open, &c.MyTeams.Unassigned}
 	for _, s := range []*TicketStats{&sUnassigned, &sMine, &sOpen, &sPending, &sMyTeams} {
 		dest = append(dest, s.dest()...)
 	}
@@ -696,8 +729,9 @@ func ticketCounts(ctx context.Context, q db.Querier, p *auth.Principal) (TicketC
 		count(*) FILTER (WHERE `+mine+`),
 		count(*) FILTER (WHERE `+open+`),
 		count(*) FILTER (WHERE NOT spam AND status = 'pending'),
-		count(*) FILTER (WHERE NOT spam AND status = 'on_hold'),
+		count(*) FILTER (WHERE NOT spam AND status = 'on_hold'`+awake+`),
 		count(*) FILTER (WHERE spam),
+		count(*) FILTER (WHERE NOT spam AND snoozed_until IS NOT NULL),
 		count(*) FILTER (WHERE `+myTeams+`),
 		count(*) FILTER (WHERE `+myTeams+` AND assignee_id IS NULL),
 		`+statCols("", unassigned)+`,
@@ -818,6 +852,9 @@ func ticketCounts(ctx context.Context, q db.Querier, p *auth.Principal) (TicketC
 			}
 		}
 		lq := listQuery{TicketFilters: v.f, Defs: defs, Hidden: hidden}
+		if hides {
+			lq.Snoozed = "false" // as the view's list leaves them out
+		}
 		if len(v.f.Fields) > 0 {
 			if lq.Fields, err = hd.NormalizeFieldFilters(defs, v.f.Fields); err != nil {
 				continue // a view whose filters no longer parse counts as zero

@@ -11,7 +11,7 @@ import { ACCOUNT_BOXES, accountName, buildFolderTree, flattenTree, folderWithRol
 import { useAllFolders, useCollab, useMailAccounts, useSidebarPrefs } from "@/lib/collab/hooks";
 import type { OwnRow } from "@/lib/collab/ownSectionsUi";
 import { hid, PAGES_PARTS, type BadgeKind, type MailBadge, type PagesPart, type TicketBadge } from "@/lib/collab/sidebarPrefs";
-import { folderById, folders as ticketFolders } from "@/lib/folders";
+import { folderById, useTicketFolders } from "@/lib/folders";
 import { q } from "@/lib/queries";
 import { groupViews, findSection } from "@/lib/viewSections";
 import { TeamDot, useTeamsCtx } from "@/components/tickets/teams";
@@ -40,6 +40,7 @@ export function useSidebarItems() {
   const { t: tNav } = useTranslation("navigation");
   const { t } = useTranslation("collab");
   const { t: tShell } = useTranslation("shell");
+  const ticketFolders = useTicketFolders();
   const collab = useCollab().enabled;
   const prefs = useSidebarPrefs();
   const { data: accounts } = useMailAccounts();

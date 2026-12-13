@@ -222,6 +222,10 @@
       "title": "Nada pendiente",
       "description": "Pendiente quiere decir que respondiste y esperas al cliente. Su siguiente mensaje vuelve a dejar el ticket abierto."
     },
+    "snoozed": {
+      "title": "Nada pospuesto",
+      "description": "Un ticket pospuesto espera aquí hasta su hora y luego vuelve a sus listas como abierto."
+    },
     "solved": {
       "title": "Todavía no hay tickets resueltos",
       "description": "Las conversaciones resueltas se quedan aquí como referencia. Una respuesta del cliente las reabre.",

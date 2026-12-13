@@ -1,7 +1,8 @@
 import type { TicketListQuery } from "./api/endpoints";
 import type { FieldFilter, TicketCounts } from "./api/types";
+import { useWorkspace } from "./session";
 
-export type FolderId = "unassigned" | "mine" | "open" | "pending" | "solved" | "spam" | "all";
+export type FolderId = "unassigned" | "mine" | "open" | "pending" | "solved" | "spam" | "snoozed" | "all";
 
 export type Folder = { id: FolderId; labelKey: `folders.${FolderId}`; query: TicketListQuery; count: (c: TicketCounts) => number | null };
 
@@ -20,9 +21,27 @@ export const folders: Folder[] = [
  * Every ticket but spam, whatever its status: where search's "See all" lists what it found
  * (?q=). Not a sidebar folder.
  */
-export const allFolder: Folder = { id: "all", labelKey: "folders.all", query: {}, count: () => null };
+export const allFolder: Folder = { id: "all", labelKey: "folders.all", query: { snoozed: "any" }, count: () => null };
+
+/**
+ * Snoozed tickets: with settings.snooze_hides they leave every other list
+ * until they wake, as in Gmail, and wait here.
+ */
+export const snoozedFolder: Folder = { id: "snoozed", labelKey: "folders.snoozed", query: { snoozed: true }, count: (c) => c.snoozed ?? 0 };
+
+/** The sidebar's ticket folders: Snoozed follows Pending when the workspace hides snoozed tickets. */
+export function ticketFolders(snoozeHides: boolean | undefined): Folder[] {
+  if (!snoozeHides) return folders;
+  const i = folders.findIndex((f) => f.id === "pending") + 1;
+  return [...folders.slice(0, i), snoozedFolder, ...folders.slice(i)];
+}
+
+export function useTicketFolders(): Folder[] {
+  return ticketFolders(useWorkspace()?.settings?.snooze_hides);
+}
 
 export function folderById(id: string): Folder | undefined {
+  if (id === snoozedFolder.id) return snoozedFolder;
   return id === allFolder.id ? allFolder : folders.find((f) => f.id === id);
 }
 
@@ -38,7 +57,7 @@ export function teamQuery(teamId: string, tab: TeamTab | undefined): TicketListQ
     case "pending":
       return { team_id, status: ["pending", "on_hold"] };
     case "all":
-      return { team_id };
+      return { team_id, snoozed: "any" };
     default:
       return { team_id, status: ["open", "pending"], assignee: "none" };
   }

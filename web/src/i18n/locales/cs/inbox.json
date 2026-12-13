@@ -226,6 +226,10 @@
       "title": "Žádné čekající tikety",
       "description": "Stav „Čekající“ znamená, že jste odpověděli a čekáte na zákazníka. Jeho další zpráva vrátí tiket do stavu „Otevřený“."
     },
+    "snoozed": {
+      "title": "Nic odloženého",
+      "description": "Odložený tiket tu čeká do svého času a pak se vrátí do svých seznamů jako otevřený."
+    },
     "solved": {
       "title": "Zatím žádné vyřešené tikety",
       "description": "Vyřešené konverzace tu zůstávají pro pozdější nahlédnutí. Odpověď zákazníka je znovu otevře.",

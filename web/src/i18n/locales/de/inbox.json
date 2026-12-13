@@ -218,6 +218,10 @@
       "title": "Nichts wartend",
       "description": "Wartend heißt: Du hast geantwortet und wartest auf den Kunden. Seine nächste Nachricht setzt das Ticket wieder auf offen."
     },
+    "snoozed": {
+      "title": "Nichts zurückgestellt",
+      "description": "Ein zurückgestelltes Ticket wartet hier bis zu seiner Zeit und kehrt dann als offen in seine Listen zurück."
+    },
     "solved": {
       "title": "Noch keine gelösten Tickets",
       "description": "Gelöste Unterhaltungen bleiben hier zum Nachschlagen. Eine Antwort des Kunden öffnet sie wieder.",

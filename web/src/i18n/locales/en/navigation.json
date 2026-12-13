@@ -104,6 +104,7 @@
     "pending": "Pending",
     "solved": "Solved",
     "spam": "Spam",
+    "snoozed": "Snoozed",
     "all": "All tickets"
   },
   "groups": {

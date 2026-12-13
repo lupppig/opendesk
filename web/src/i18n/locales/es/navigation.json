@@ -103,6 +103,7 @@
     "pending": "Pendientes",
     "solved": "Resueltos",
     "spam": "Spam",
+    "snoozed": "Pospuestos",
     "all": "Todos los tickets"
   },
   "groups": {

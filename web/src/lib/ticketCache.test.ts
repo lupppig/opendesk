@@ -27,6 +27,19 @@ describe("ticketMatches", () => {
     expect(ticketMatches({ assignee: "none" }, t, "u1")).toBe(false);
   });
 
+  it("keeps snoozed tickets to the lists that ask for them, and follows the workspace setting, asking the server when it is unknown", () => {
+    const awake = ticket({ status: "on_hold", snoozed_until: null });
+    const asleep = ticket({ status: "on_hold", snoozed_until: "2030-01-01T09:00:00Z" });
+    expect(ticketMatches({ snoozed: true }, asleep, "u1")).toBe(true);
+    expect(ticketMatches({ snoozed: true }, awake, "u1")).toBe(false);
+    expect(ticketMatches({ snoozed: false }, asleep, "u1")).toBe(false);
+    expect(ticketMatches({ snoozed: "any" }, asleep, "u1")).toBe(true);
+    expect(ticketMatches({ status: ["on_hold"] }, awake, "u1")).toBe(true);
+    expect(ticketMatches({ status: ["on_hold"] }, asleep, "u1")).toBe(null);
+    expect(ticketMatches({ status: ["on_hold"] }, asleep, "u1", undefined, null, true)).toBe(false);
+    expect(ticketMatches({ status: ["on_hold"] }, asleep, "u1", undefined, null, false)).toBe(true);
+  });
+
   it("filters by severity, with none for unset", () => {
     const t = ticket({ severity: "sev2" });
     expect(ticketMatches({ severity: ["sev1", "sev2"] }, t, "u1")).toBe(true);

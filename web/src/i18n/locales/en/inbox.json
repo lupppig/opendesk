@@ -227,6 +227,10 @@
       "title": "Nothing pending",
       "description": "Pending means you replied and are waiting on the customer. Their next message moves the ticket back to open."
     },
+    "snoozed": {
+      "title": "Nothing snoozed",
+      "description": "A snoozed ticket waits here until its time comes, then goes back to its lists as open."
+    },
     "solved": {
       "title": "No solved tickets yet",
       "description": "Solved conversations stay here for reference. A reply from the customer reopens them.",

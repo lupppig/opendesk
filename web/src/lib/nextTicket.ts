@@ -66,9 +66,9 @@ export function useNextTicketAfterSend(): boolean {
  * it finishes the ticket, otherwise when the list's filters no longer match it ("can't tell",
  * a search or a company filter, keeps it).
  */
-export function leavesList(query: TicketListQuery, t: Ticket, status: TicketStatus, me: string, views: View[] | undefined, myTeams: string[] | null): boolean {
+export function leavesList(query: TicketListQuery, t: Ticket, status: TicketStatus, me: string, views: View[] | undefined, myTeams: string[] | null, snoozeHides?: boolean): boolean {
   if (status === "solved" || status === "closed") return true;
-  return ticketMatches(query, { ...t, status }, me, views, myTeams) === false;
+  return ticketMatches(query, { ...t, status }, me, views, myTeams, snoozeHides) === false;
 }
 
 /**
