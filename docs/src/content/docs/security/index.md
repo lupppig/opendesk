@@ -18,7 +18,8 @@ See [Email security and data controls](/security/email-data-controls/) for attac
 - Login answers identically, in the same time, for an unknown account and a wrong password.
 - Two-factor authentication uses TOTP. A code cannot be replayed. Recovery codes are stored hashed and work once.
 - Federated sign-in (Google, Microsoft, GitHub, OIDC) binds identities by issuer and subject. An existing password account is linked to a new identity only after its password is presented.
-- Owner-level operations (deleting a workspace, transferring ownership, rotating the widget secret, disabling two-factor) require two-factor authentication and a recent sign-in.
+- Owner-level operations (deleting a workspace, transferring ownership, changing the workspace's two-factor requirement, rotating the widget secret, disabling two-factor) require two-factor authentication and a recent sign-in.
+- A workspace owner can require two-factor authentication for every member. A member without TOTP or a passkey then reaches none of the workspace's data, live updates included, until they set one up. Admins see which members have it.
 - People are told by email when their password is reset or changed, two-factor authentication is turned on or off, a passkey is added or removed, or a sign-in provider is linked to their account.
 
 ## Sessions and tokens

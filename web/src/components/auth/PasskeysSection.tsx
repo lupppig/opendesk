@@ -25,7 +25,7 @@ import { tone } from "@/lib/tones";
 const key = ["me", "passkeys"] as const;
 // The offline demo (VITE_MOCK) has no WebAuthn relying party; it shows an empty list.
 const mock = import.meta.env.VITE_MOCK === "1";
-const listPasskeys = () => (mock ? Promise.resolve({ data: [] as Passkey[], next_cursor: null }) : passkeyApi.list());
+export const listPasskeys = () => (mock ? Promise.resolve({ data: [] as Passkey[], next_cursor: null }) : passkeyApi.list());
 
 function guessName() {
   const ua = navigator.userAgent;
@@ -34,13 +34,16 @@ function guessName() {
   return [browser, os].filter(Boolean).join(" on ") || "Passkey";
 }
 
+/** The account's passkeys, shared with the section below. */
+export const passkeysQuery = { queryKey: key, queryFn: listPasskeys };
+
 export function PasskeysSection() {
   const { t: a } = useTranslation("auth");
   const qc = useQueryClient();
   const confirm = useConfirm();
   const reduce = useReducedMotion();
   const supported = passkeysSupported() && !mock;
-  const { data, isLoading, isError, refetch } = useQuery({ queryKey: key, queryFn: listPasskeys, select: (r) => r.data });
+  const { data, isLoading, isError, refetch } = useQuery({ ...passkeysQuery, select: (r) => r.data });
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState<Passkey | null>(null);
 

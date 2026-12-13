@@ -48,7 +48,7 @@ export function useMarkNotificationsRead() {
  */
 export function useBellNotifications() {
   const { several: active, shown, focus } = useWorkspaces();
-  const wids = active ? shown.filter((m) => !m.suspended).map((m) => m.workspace.id) : focus ? [focus] : [];
+  const wids = active ? shown.filter((m) => !m.suspended && !m.two_factor_required).map((m) => m.workspace.id) : focus ? [focus] : [];
   const results = useQueries({ queries: wids.map((wid) => inWorkspace(wid, () => q.notifications())) });
   const items = mergeByActivity(
     wids.map((wid, i) => ({ workspaceId: wid, rows: results[i]?.data ?? [] })),

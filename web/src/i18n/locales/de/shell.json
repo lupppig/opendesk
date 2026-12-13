@@ -232,5 +232,11 @@
   },
   "newMore": "Mehr erstellen",
   "newPage": "Neue Seite",
-  "importPages": "Seiten importieren"
+  "importPages": "Seiten importieren",
+  "twoFactorRequired": {
+    "title": "{{name}} verlangt Zwei-Faktor-Authentifizierung",
+    "body": "Schalte eine Authenticator-App ein oder füge deinem Konto einen Passkey hinzu, um diesen Workspace zu öffnen. Das dauert eine Minute und schützt die Unterhaltungen des Workspace, falls dein Passwort bekannt wird.",
+    "open": "{{name}} öffnen",
+    "signOut": "Abmelden"
+  }
 }

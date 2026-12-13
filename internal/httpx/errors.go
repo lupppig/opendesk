@@ -147,6 +147,8 @@ func Wrap(err error) error {
 		return E(400, "workspace_required", err.Error())
 	case errors.Is(err, auth.ErrWorkspaceSuspended):
 		return E(403, "workspace_suspended", "This workspace is suspended. Contact support to restore it.")
+	case errors.Is(err, auth.ErrTwoFactorRequired):
+		return E(403, "two_factor_required", "This workspace requires two-factor authentication. Turn on an authenticator app or add a passkey in your account security settings to continue.")
 	case errors.Is(err, auth.ErrMFARequired):
 		return E(403, "mfa_required", err.Error())
 	case errors.Is(err, captcha.ErrCaptcha):

@@ -69,8 +69,18 @@ export function onPlanLimit(l: LimitListener) {
 export function isPlanLimit(e: unknown): e is ApiError {
   return e instanceof ApiError && e.status === 402 && (e.code === "plan_limit" || e.code === "ai_balance_empty");
 }
+// A workspace that requires two-factor authentication the account lacks answers
+// 403 two_factor_required on its routes: announced so the session re-reads its
+// memberships and the app shows the setup page, whichever request met it first.
+type TwoFactorListener = () => void;
+const twoFactorListeners = new Set<TwoFactorListener>();
+export function onTwoFactorRequired(l: TwoFactorListener) {
+  twoFactorListeners.add(l);
+  return () => twoFactorListeners.delete(l);
+}
 function announce(e: ApiError) {
   if (isPlanLimit(e)) limitListeners.forEach((l) => l(e));
+  if (e.status === 403 && e.code === "two_factor_required") twoFactorListeners.forEach((l) => l());
   return e;
 }
 

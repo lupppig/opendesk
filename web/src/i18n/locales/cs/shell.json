@@ -247,5 +247,11 @@
   },
   "newMore": "Další možnosti vytvoření",
   "newPage": "Nová stránka",
-  "importPages": "Importovat stránky"
+  "importPages": "Importovat stránky",
+  "twoFactorRequired": {
+    "title": "{{name}} vyžaduje dvoufázové ověření",
+    "body": "Zapněte ověřovací aplikaci nebo přidejte ke svému účtu přístupový klíč, abyste mohli tento pracovní prostor otevřít. Zabere to minutu a ochrání konverzace prostoru, kdyby vaše heslo uniklo.",
+    "open": "Otevřít {{name}}",
+    "signOut": "Odhlásit se"
+  }
 }

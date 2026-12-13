@@ -177,7 +177,8 @@
       "admins": "Administradores",
       "agents": "Agentes",
       "viewers": "Lectores",
-      "invited": "Invitados"
+      "invited": "Invitados",
+      "noTwoFactor": "Sin 2FA"
     },
     "invites": {
       "title": "Invitaciones pendientes",
@@ -219,7 +220,11 @@
       "off": "No elimina mensajes",
       "own": "Elimina sus propias notas",
       "all": "Elimina las notas y respuestas de cualquier agente"
-    }
+    },
+    "twoFactorOn": "2FA",
+    "twoFactorOff": "Sin 2FA",
+    "twoFactorOnHint": "Inicia sesión con una app de autenticación o una passkey",
+    "twoFactorOffHint": "Aún no tiene app de autenticación ni passkey"
   },
   "teams": {
     "title": "Equipos",
@@ -514,7 +519,16 @@
     "collabReplyTo": "A dónde van las respuestas",
     "collabReplyToHint": "El Reply-To de esa respuesta, salvo que el miembro elija otro. Su dirección: las respuestas van a la dirección desde la que se envió y de ahí vuelven al ticket. La dirección del ticket: las respuestas van a la dirección del equipo, como cualquier correo.",
     "collabReplyToAddress": "Su dirección",
-    "collabReplyToMailbox": "La dirección del ticket"
+    "collabReplyToMailbox": "La dirección del ticket",
+    "security": "Seguridad",
+    "securityHint": "Cómo deben iniciar sesión los miembros en este espacio de trabajo.",
+    "requireTwoFactor": "Exigir autenticación en dos pasos",
+    "requireTwoFactorHint": "A los miembros sin una app de autenticación ni una passkey se les pide configurar una antes de abrir este espacio de trabajo. Las claves de API y el widget de chat no se ven afectados.",
+    "requireTwoFactorOwnerOnly": "Solo el propietario del espacio de trabajo puede cambiar esto.",
+    "requireTwoFactorOwnerFirst": "Primero activa la autenticación en dos pasos en tu propia cuenta.",
+    "requireTwoFactorSetUp": "Configurarla",
+    "requireTwoFactorOn": "La autenticación en dos pasos ahora es obligatoria",
+    "requireTwoFactorOff": "La autenticación en dos pasos ya no es obligatoria"
   },
   "display": {
     "title": "Estados y prioridades",

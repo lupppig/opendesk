@@ -374,6 +374,8 @@ export const api = {
     update: (b: { name?: string; settings?: T.WorkspaceSettings }) => http.patch<T.Workspace>("/v1/workspace", b),
     delete: (confirm_name: string) => http.del("/v1/workspace", { confirm_name }),
     transfer: (user_id: string) => http.post<void>("/v1/workspace/transfer", { user_id }),
+    /** Owner, with the second factor and a recent sign-in. */
+    security: (b: { require_two_factor?: boolean }) => http.patch<T.Workspace>("/v1/workspace/security", b),
     rotateWidgetSecret: () => http.post<{ secret: string }>("/v1/workspace/widget-secret/rotate"),
     /** `logo` is the workspace avatar_url; the others fill `images`. Admin. */
     uploadImage: (slot: "logo" | T.WorkspaceImageSlot, file: File | Blob) =>

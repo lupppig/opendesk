@@ -258,7 +258,7 @@ func (h *Handler) oauthPrincipal(r *http.Request) *auth.Principal {
 	if len(ua) > 400 {
 		ua = ua[:400]
 	}
-	return &auth.Principal{Kind: auth.KindUser, UserID: uid, WorkspaceID: wid, Role: role, GrantID: gid,
+	return &auth.Principal{Kind: auth.KindUser, UserID: uid, WorkspaceID: wid, Role: role, GrantID: gid, TwoFactorRequired: g.TwoFactorRequired,
 		Scopes: oauthgrant.Effective(granted, role), IP: h.clientIP(r), UserAgent: ua}
 }
 

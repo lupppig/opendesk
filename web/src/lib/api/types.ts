@@ -108,12 +108,21 @@ export type Workspace = {
   avatar_url: string | null;
   avatar_source: "upload" | null;
   images: WorkspaceImages;
+  /** Members reach the workspace only once their account has TOTP or a passkey. Older servers leave it out. */
+  require_two_factor?: boolean;
   created_at: string;
 };
 /** The AI agent's picture is its bot's (contracts/bots.md). */
 export type WorkspaceImageSlot = "help_center_logo" | "help_center_favicon" | "widget_avatar" | "widget_launcher";
 export type WorkspaceImages = Record<WorkspaceImageSlot, string | null>;
-export type Membership = { workspace: Workspace; role: Role; /** An instance admin suspended the workspace: its routes answer 403 workspace_suspended (contracts/admin.md). */ suspended?: boolean };
+export type Membership = {
+  workspace: Workspace;
+  role: Role;
+  /** An instance admin suspended the workspace: its routes answer 403 workspace_suspended (contracts/admin.md). */
+  suspended?: boolean;
+  /** The workspace requires two-factor authentication and this account has none yet: its routes answer 403 two_factor_required. */
+  two_factor_required?: boolean;
+};
 export type Availability = "online" | "away" | "offline";
 export type Member = {
   user: UserRef & { avatar_source: AvatarSource | null };
@@ -131,6 +140,8 @@ export type Member = {
   created_at: string;
   /** Feeds the agent template variables (contracts/templates.md). Older servers leave it out. */
   profile?: MemberProfile;
+  /** The member's account has TOTP or a passkey. Only an admin's or owner's member list carries it. */
+  two_factor?: boolean;
 };
 
 /** What customers can see of a member in signatures, per workspace. */
@@ -3996,8 +4007,10 @@ export type WorkspaceOverview = {
   avatar_url: string | null;
   role: Role;
   suspended: boolean;
+  /** Membership.two_factor_required. */
+  two_factor_required?: boolean;
   unread_notifications: number;
-  /** GET /v1/tickets/counts there; null while suspended. */
+  /** GET /v1/tickets/counts there; null while suspended or two_factor_required. */
   ticket_counts: TicketCounts | null;
   /** GET /v1/collab/counts there; null without Collab. */
   mail_counts: MailCounts | null;

@@ -210,7 +210,7 @@ export type RowContext = {
  */
 export function buildEverywhereRow(list: string, labels: RowLabels, overview: WorkspaceOverview[]): RowModel | null {
   if (!isEverywhereList(list)) return null;
-  const live = overview.filter((o) => !o.suspended);
+  const live = overview.filter((o) => !o.suspended && !o.two_factor_required);
   const sum = (f: (o: WorkspaceOverview) => number | undefined) => (overview.length ? live.reduce((n, o) => n + (f(o) ?? 0), 0) : undefined);
   return {
     key: `everywhere:${list}`,

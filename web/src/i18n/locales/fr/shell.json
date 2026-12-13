@@ -237,5 +237,11 @@
   },
   "newMore": "Autres créations",
   "newPage": "Nouvelle page",
-  "importPages": "Importer des pages"
+  "importPages": "Importer des pages",
+  "twoFactorRequired": {
+    "title": "{{name}} exige l’authentification à deux facteurs",
+    "body": "Activez une application d’authentification ou ajoutez une clé d’accès à votre compte pour ouvrir cet espace de travail. Cela prend une minute et protège les conversations de l’espace si votre mot de passe fuite.",
+    "open": "Ouvrir {{name}}",
+    "signOut": "Se déconnecter"
+  }
 }

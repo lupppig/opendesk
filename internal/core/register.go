@@ -33,6 +33,7 @@ func Register(d *deps.Deps, api huma.API, r chi.Router) {
 	s.registerOnboarding(api)
 	installImageHooks(s)
 	s.registerWorkspaces(api)
+	s.registerWorkspaceSecurity(api)
 	s.registerMembers(api)
 	s.registerInvitations(api)
 	s.registerTeams(api)

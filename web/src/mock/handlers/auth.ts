@@ -70,7 +70,12 @@ export function tokens(): TokenResponse {
 export function memberships(uid = db.meId): Membership[] {
   return db.workspaces
     .filter((w) => w.members.some((m) => m.user_id === uid))
-    .map((w) => ({ workspace: w.workspace, role: w.members.find((m) => m.user_id === uid)!.role }));
+    .map((w) => ({
+      workspace: w.workspace,
+      role: w.members.find((m) => m.user_id === uid)!.role,
+      // The mock's passkeys list is empty, so TOTP is the account's only second factor here.
+      two_factor_required: !!w.workspace.require_two_factor && !db.users.find((u) => u.id === uid)?.totp_enabled,
+    }));
 }
 
 /** Sign u in beside the other accounts (or replace its own session); at most five. */

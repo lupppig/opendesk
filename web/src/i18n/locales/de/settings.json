@@ -174,7 +174,8 @@
       "admins": "Admins",
       "agents": "Agenten",
       "viewers": "Betrachter",
-      "invited": "Eingeladen"
+      "invited": "Eingeladen",
+      "noTwoFactor": "Ohne 2FA"
     },
     "invites": {
       "title": "Offene Einladungen",
@@ -216,7 +217,11 @@
       "off": "Löscht keine Nachrichten",
       "own": "Löscht eigene Notizen",
       "all": "Löscht Notizen und Antworten aller Agenten"
-    }
+    },
+    "twoFactorOn": "2FA",
+    "twoFactorOff": "Keine 2FA",
+    "twoFactorOnHint": "Meldet sich mit einer Authenticator-App oder einem Passkey an",
+    "twoFactorOffHint": "Hat noch keine Authenticator-App und keinen Passkey"
   },
   "teams": {
     "title": "Teams",
@@ -502,7 +507,16 @@
     "collabReplyTo": "Wohin Antworten gehen",
     "collabReplyToHint": "Die Antwortadresse einer solchen Antwort, außer das Mitglied wählt eine andere. Ihre Adresse: Antworten gehen an die Adresse, von der gesendet wurde, und kommen von dort ins Ticket zurück. Die Adresse des Tickets: Antworten gehen wie bei jeder E-Mail an die Adresse des Teams.",
     "collabReplyToAddress": "Ihre Adresse",
-    "collabReplyToMailbox": "Die Adresse des Tickets"
+    "collabReplyToMailbox": "Die Adresse des Tickets",
+    "security": "Sicherheit",
+    "securityHint": "Wie sich Mitglieder bei diesem Workspace anmelden müssen.",
+    "requireTwoFactor": "Zwei-Faktor-Authentifizierung verlangen",
+    "requireTwoFactorHint": "Mitglieder ohne Authenticator-App oder Passkey werden gebeten, eines einzurichten, bevor sie diesen Workspace öffnen können. API-Schlüssel und das Chat-Widget sind nicht betroffen.",
+    "requireTwoFactorOwnerOnly": "Nur der Eigentümer des Workspace kann das ändern.",
+    "requireTwoFactorOwnerFirst": "Schalte zuerst die Zwei-Faktor-Authentifizierung für dein eigenes Konto ein.",
+    "requireTwoFactorSetUp": "Einrichten",
+    "requireTwoFactorOn": "Zwei-Faktor-Authentifizierung ist jetzt Pflicht",
+    "requireTwoFactorOff": "Zwei-Faktor-Authentifizierung ist nicht mehr Pflicht"
   },
   "display": {
     "title": "Status und Prioritäten",

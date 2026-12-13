@@ -127,7 +127,10 @@ type CoreWorkspace struct {
 	AvatarURL          domain.Avatar         `json:"avatar_url" doc:"Workspace logo"`
 	AvatarSource       *string               `json:"avatar_source" enum:"upload"`
 	Images             WorkspaceImages       `json:"images"`
-	CreatedAt          time.Time             `json:"created_at"`
+	// RequireTwoFactor: members reach the workspace only once their account has TOTP or a
+	// passkey (PATCH /v1/workspace/security).
+	RequireTwoFactor bool      `json:"require_two_factor"`
+	CreatedAt        time.Time `json:"created_at"`
 }
 
 // WorkspaceImages are the brand pictures besides the logo.
@@ -144,6 +147,9 @@ type CoreMembership struct {
 	// Suspended: an instance admin suspended the workspace; its routes answer
 	// 403 workspace_suspended until it is restored (contracts/admin.md).
 	Suspended bool `json:"suspended"`
+	// TwoFactorRequired: the workspace requires two-factor authentication and the user has
+	// none yet; its routes answer 403 two_factor_required until they set it up.
+	TwoFactorRequired bool `json:"two_factor_required"`
 }
 
 // workspaceCols reads the widget key and the help center and widget pictures from the
@@ -152,7 +158,7 @@ const workspaceCols = `w.id, w.name, w.slug,
 	COALESCE((SELECT g.key FROM widgets g WHERE g.id = (` + primaryWidget + `)), w.widget_key),
 	w.settings, w.avatar_url, w.brand_images, w.created_at,
 	COALESCE((SELECT b.images FROM brands b WHERE b.workspace_id = w.id AND b.is_default), '{}'),
-	COALESCE((SELECT g.images FROM widgets g WHERE g.id = (` + primaryWidget + `)), '{}')`
+	COALESCE((SELECT g.images FROM widgets g WHERE g.id = (` + primaryWidget + `)), '{}'), w.require_two_factor`
 
 // primaryWidget is brands.PrimaryWidgetSQL for the workspace aliased w.
 const primaryWidget = `SELECT g.id FROM widgets g JOIN brands b ON b.id = g.brand_id AND b.is_default
@@ -162,7 +168,7 @@ func scanWorkspace(row pgx.Row, extra ...any) (CoreWorkspace, error) {
 	var w CoreWorkspace
 	var raw []byte
 	var ws, brand, widget map[string]string
-	err := row.Scan(append([]any{&w.ID, &w.Name, &w.Slug, &w.WidgetKey, &raw, &w.AvatarURL, &ws, &w.CreatedAt, &brand, &widget}, extra...)...)
+	err := row.Scan(append([]any{&w.ID, &w.Name, &w.Slug, &w.WidgetKey, &raw, &w.AvatarURL, &ws, &w.CreatedAt, &brand, &widget, &w.RequireTwoFactor}, extra...)...)
 	if err != nil {
 		return w, err
 	}
@@ -221,14 +227,15 @@ func (s *svc) applyEffectiveMail(ctx context.Context, q db.Querier, w *CoreWorks
 }
 
 func (s *svc) loadMemberships(ctx context.Context, q db.Querier, uid uuid.UUID) ([]CoreMembership, error) {
-	rows, err := q.Query(ctx, `SELECT `+workspaceCols+`, m.role, w.suspended_at IS NOT NULL FROM members m JOIN workspaces w ON w.id = m.workspace_id
+	rows, err := q.Query(ctx, `SELECT `+workspaceCols+`, m.role, w.suspended_at IS NOT NULL, w.require_two_factor AND NOT `+auth.HasTwoFactorSQL("u")+`
+		FROM members m JOIN workspaces w ON w.id = m.workspace_id JOIN users u ON u.id = m.user_id
 		WHERE m.user_id = $1 ORDER BY m.created_at LIMIT 200`, uid)
 	if err != nil {
 		return nil, err
 	}
 	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (CoreMembership, error) {
 		var m CoreMembership
-		w, err := scanWorkspace(r, &m.Role, &m.Suspended)
+		w, err := scanWorkspace(r, &m.Role, &m.Suspended, &m.TwoFactorRequired)
 		m.Workspace = w
 		return m, err
 	})

@@ -241,5 +241,11 @@
   },
   "newMore": "Más para crear",
   "newPage": "Página nueva",
-  "importPages": "Importar páginas"
+  "importPages": "Importar páginas",
+  "twoFactorRequired": {
+    "title": "{{name}} exige autenticación en dos pasos",
+    "body": "Activa una app de autenticación o añade una passkey a tu cuenta para abrir este espacio de trabajo. Lleva un minuto y protege las conversaciones del espacio si tu contraseña se filtra.",
+    "open": "Abrir {{name}}",
+    "signOut": "Cerrar sesión"
+  }
 }

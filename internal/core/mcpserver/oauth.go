@@ -565,6 +565,9 @@ type grantRow struct {
 	ID, WorkspaceID, UserID uuid.UUID
 	Scopes                  []string
 	Resource                string
+	// TwoFactorRequired: the workspace requires two-factor authentication and the user
+	// has none yet (auth.Principal.TwoFactorRequired).
+	TwoFactorRequired bool
 }
 
 func (o *oauth) exchangeCode(w http.ResponseWriter, r *http.Request, client *oauthClient, form url.Values) *tokenError {
@@ -755,11 +758,12 @@ func (o *oauth) exchangeRefresh(w http.ResponseWriter, r *http.Request, client *
 func activeGrant(ctx context.Context, q db.Querier, gid uuid.UUID) (grantRow, auth.Role, error) {
 	g := grantRow{ID: gid}
 	var role string
-	err := q.QueryRow(ctx, `SELECT g.workspace_id, g.user_id, g.scopes, g.resource, m.role FROM oauth_grants g
+	err := q.QueryRow(ctx, `SELECT g.workspace_id, g.user_id, g.scopes, g.resource, m.role,
+		w.require_two_factor AND NOT `+auth.HasTwoFactorSQL("u")+` FROM oauth_grants g
 		JOIN members m ON m.workspace_id = g.workspace_id AND m.user_id = g.user_id
 		JOIN workspaces w ON w.id = g.workspace_id AND w.suspended_at IS NULL
 		JOIN users u ON u.id = g.user_id AND u.suspended_at IS NULL
-		WHERE g.id = $1 AND g.revoked_at IS NULL`, gid).Scan(&g.WorkspaceID, &g.UserID, &g.Scopes, &g.Resource, &role)
+		WHERE g.id = $1 AND g.revoked_at IS NULL`, gid).Scan(&g.WorkspaceID, &g.UserID, &g.Scopes, &g.Resource, &role, &g.TwoFactorRequired)
 	return g, auth.Role(role), err
 }
 

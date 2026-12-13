@@ -114,6 +114,7 @@ const verbs: Record<string, string> = {
   "ticket.restored": "restored a ticket",
   "workspace.updated": "updated workspace settings",
   "workspace.transferred": "transferred ownership",
+  "workspace.security_updated": "changed the two-factor requirement",
   "widget.secret_rotated": "rotated the widget secret",
   "widget_secret.rotated": "rotated the widget secret",
   "workspace.widget_secret_rotated": "rotated the widget secret",

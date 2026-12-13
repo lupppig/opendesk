@@ -229,5 +229,11 @@
   },
   "newMore": "更多创建项",
   "newPage": "新建页面",
-  "importPages": "导入页面"
+  "importPages": "导入页面",
+  "twoFactorRequired": {
+    "title": "{{name}} 要求双重身份验证",
+    "body": "在你的账户中开启身份验证器应用或添加通行密钥，即可打开此工作区。只需一分钟，即使密码泄露也能保护工作区的对话。",
+    "open": "打开 {{name}}",
+    "signOut": "退出登录"
+  }
 }

@@ -14,6 +14,8 @@ import { EmptyState } from "@/components/ui/empty";
 import { SettingsEmpty } from "@/components/settings2/SettingsEmpty";
 import { tone as tones } from "@/lib/tones";
 import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Tooltip } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { copyText } from "@/components/ui/copy-button";
 import { useConfirm } from "@/components/ui/confirm";
@@ -235,6 +237,14 @@ function MembersList({ onInvite }: { onInvite?: () => void }) {
                         {m.user.id === meId && (
                           <span className="rounded-sm bg-hover px-1.5 py-px text-[10.5px] font-medium text-fg-3">{t("members.you")}</span>
                         )}
+                        {/* Only an admin's or owner's list says who has two-factor sign-in. */}
+                        {m.two_factor !== undefined && (
+                          <Tooltip content={m.two_factor ? t("members.twoFactorOnHint") : t("members.twoFactorOffHint")}>
+                            <span className="inline-flex">
+                              <Badge tone={m.two_factor ? "ok" : "warn"}>{m.two_factor ? t("members.twoFactorOn") : t("members.twoFactorOff")}</Badge>
+                            </span>
+                          </Tooltip>
+                        )}
                       </div>
                       <div className="mono truncate text-xs text-fg-3">{m.user.email}</div>
                       {m.role === "agent" && m.message_delete && (
@@ -422,6 +432,7 @@ function MemberSummary() {
         { label: t("members.summary.agents"), value: n(["agent"]), tone: roleTone.agent },
         { label: t("members.summary.viewers"), value: n(["viewer"]), tone: roleTone.viewer },
         ...(atLeast(role, "admin") ? [{ label: t("members.summary.invited"), value: invites?.length ?? 0, tone: "amber" as const }] : []),
+        ...(data.some((m) => m.two_factor !== undefined) ? [{ label: t("members.summary.noTwoFactor"), value: data.filter((m) => m.two_factor === false).length, tone: "red" as const }] : []),
       ]}
     />
   );

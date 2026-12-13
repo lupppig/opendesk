@@ -263,6 +263,10 @@ const appLayout = createRoute({
     throw redirect({ href: stripWorkspaceParam(location.href), replace: true });
   },
   loader: ({ context }) => {
+    // A workspace that is suspended, or waiting for this member's second factor, answers
+    // 403 on its routes: the shell shows why instead (AppLayout), with nothing to load.
+    const m = currentMembership();
+    if (m?.suspended || m?.two_factor_required) return;
     // The shell's own data: counts and views for the sidebar, members/tags/teams
     // for pickers everywhere. Started together, awaited for the sidebar only.
     const qc = context.queryClient;

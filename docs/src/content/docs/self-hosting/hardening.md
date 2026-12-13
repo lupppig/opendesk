@@ -95,7 +95,7 @@ A backup's data stays encrypted with the keys the instance had when it was taken
 
 ## Accounts
 
-- Turn on two-factor authentication for every owner and admin. Owner-level operations require it.
+- Turn on two-factor authentication for every owner and admin. Owner-level operations require it. To require it for every member of a workspace, the owner turns on **Require two-factor authentication** in **Settings → Workspace → Security**.
 - Review members and API keys regularly, and give API keys only the scopes they need, with an expiry.
 - Review the audit log (**Settings → Audit log**) for logins, failed logins, two-factor changes, role changes and API key, webhook and mailbox changes.
 

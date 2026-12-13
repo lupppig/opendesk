@@ -78,17 +78,17 @@ func (rv *Resolver) resolve(r *http.Request) *Principal {
 		// password change or a suspension ends it at once, not when the token expires.
 		wid, _ := uuid.Parse(r.Header.Get(WorkspaceHeader))
 		var role *string
-		var suspended *bool
-		err = rv.Pool.QueryRow(ctx, `SELECT m.role, w.suspended_at IS NOT NULL FROM sessions s
+		var suspended, needs2FA *bool
+		err = rv.Pool.QueryRow(ctx, `SELECT m.role, w.suspended_at IS NOT NULL, w.require_two_factor AND NOT `+HasTwoFactorSQL("u")+` FROM sessions s
 			JOIN users u ON u.id = s.user_id AND u.suspended_at IS NULL
 			LEFT JOIN members m ON m.user_id = s.user_id AND m.workspace_id = $3
 			LEFT JOIN workspaces w ON w.id = m.workspace_id
-			WHERE s.id = $1 AND s.user_id = $2 AND s.revoked_at IS NULL AND s.expires_at > now()`, sid, uid, wid).Scan(&role, &suspended)
+			WHERE s.id = $1 AND s.user_id = $2 AND s.revoked_at IS NULL AND s.expires_at > now()`, sid, uid, wid).Scan(&role, &suspended, &needs2FA)
 		if err != nil {
 			return nil
 		}
-		if role != nil && suspended != nil {
-			p.WorkspaceID, p.Role, p.WorkspaceSuspended = wid, Role(*role), *suspended
+		if role != nil && suspended != nil && needs2FA != nil {
+			p.WorkspaceID, p.Role, p.WorkspaceSuspended, p.TwoFactorRequired = wid, Role(*role), *suspended, *needs2FA
 		}
 		return &p
 	case strings.EqualFold(scheme, "Visitor"):
@@ -215,7 +215,16 @@ var (
 	ErrMFARequired     = errors.New("this action requires two-factor authentication")
 	// ErrWorkspaceSuspended: an instance admin suspended the workspace (contracts/admin.md).
 	ErrWorkspaceSuspended = errors.New("this workspace is suspended")
+	// ErrTwoFactorRequired: the workspace requires two-factor authentication and the
+	// person's account has neither TOTP nor a passkey yet.
+	ErrTwoFactorRequired = errors.New("this workspace requires two-factor authentication")
 )
+
+// HasTwoFactorSQL is the SQL condition of a user (alias u) with two-factor sign-in: TOTP
+// on, or a passkey, which is a complete multi-factor sign-in by itself.
+func HasTwoFactorSQL(u string) string {
+	return `(` + u + `.totp_enabled OR EXISTS (SELECT 1 FROM passkeys pk WHERE pk.user_id = ` + u + `.id))`
+}
 
 // RequireUser demands a signed-in person (not an API key or visitor).
 func RequireUser(ctx context.Context) (*Principal, error) {
@@ -244,6 +253,9 @@ func RequireWorkspace(ctx context.Context, minRole Role, scope string) (*Princip
 		}
 		if p.WorkspaceSuspended {
 			return nil, ErrWorkspaceSuspended
+		}
+		if p.TwoFactorRequired {
+			return nil, ErrTwoFactorRequired
 		}
 		if !p.Role.AtLeast(minRole) {
 			return nil, ErrForbidden

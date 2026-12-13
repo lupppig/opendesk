@@ -174,7 +174,8 @@
       "admins": "Admins",
       "agents": "Agents",
       "viewers": "Viewers",
-      "invited": "Invited"
+      "invited": "Invited",
+      "noTwoFactor": "Without 2FA"
     },
     "invites": {
       "title": "Pending invitations",
@@ -216,7 +217,11 @@
       "off": "Deletes no messages",
       "own": "Deletes their own notes",
       "all": "Deletes any agent’s notes and replies"
-    }
+    },
+    "twoFactorOn": "2FA",
+    "twoFactorOff": "No 2FA",
+    "twoFactorOnHint": "Signs in with an authenticator app or a passkey",
+    "twoFactorOffHint": "Has no authenticator app or passkey yet"
   },
   "teams": {
     "title": "Teams",
@@ -506,7 +511,16 @@
     "collabReplyTo": "Where answers go",
     "collabReplyToHint": "The Reply-To of such a reply, unless the member picks another. Their address: answers go to the address it was sent from and come back to the ticket from there. The ticket's address: answers go to the team's address like any email.",
     "collabReplyToAddress": "Their address",
-    "collabReplyToMailbox": "The ticket's address"
+    "collabReplyToMailbox": "The ticket's address",
+    "security": "Security",
+    "securityHint": "How members must sign in to this workspace.",
+    "requireTwoFactor": "Require two-factor authentication",
+    "requireTwoFactorHint": "Members without an authenticator app or a passkey are asked to set one up before they can open this workspace. API keys and the chat widget are not affected.",
+    "requireTwoFactorOwnerOnly": "Only the workspace owner can change this.",
+    "requireTwoFactorOwnerFirst": "Turn on two-factor authentication for your own account first.",
+    "requireTwoFactorSetUp": "Set it up",
+    "requireTwoFactorOn": "Two-factor authentication is now required",
+    "requireTwoFactorOff": "Two-factor authentication is no longer required"
   },
   "display": {
     "title": "Statuses and priorities",

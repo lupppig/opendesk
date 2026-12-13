@@ -205,6 +205,16 @@ A workspace has an owner. The owner can transfer ownership to another member, an
 
 Every member can turn on time-based one-time passwords (TOTP) in their account settings, with any authenticator app. When you enable it, you receive single-use recovery codes. Store them safely: each one works once.
 
+Admins and owners see who has two-factor authentication in **Settings → Members**: a member with TOTP or a passkey shows a **2FA** badge, and one without shows **No 2FA**.
+
+### Require two-factor authentication
+
+The owner can require two-factor authentication for everyone in the workspace, in **Settings → Workspace → Security**. It is off by default. Turning it on or off needs two-factor authentication and a recent sign-in, like other owner actions, and your own account needs two-factor authentication first. The change is recorded in the audit log.
+
+While it is on, a member whose account has neither TOTP nor a passkey sees a page asking them to set one up when they open the workspace, and can do so right there. Until they do, the workspace's API answers their requests with `403 two_factor_required`. Their other workspaces open as before. API keys and the chat widget are not affected.
+
+Single sign-on is set for the whole instance, not per workspace, so a workspace cannot require it yet.
+
 </Fold>
 
 <Fold>

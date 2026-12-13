@@ -93,10 +93,13 @@ type WorkspaceOverview struct {
 	AvatarURL domain.Avatar `json:"avatar_url"`
 	Role      string        `json:"role" enum:"owner,admin,agent,viewer"`
 	Suspended bool          `json:"suspended"`
+	// TwoFactorRequired: the workspace requires two-factor authentication and the caller
+	// has none yet; its numbers are null, as while suspended.
+	TwoFactorRequired bool `json:"two_factor_required"`
 	// UnreadNotifications are the caller's own unread notifications there.
 	UnreadNotifications int `json:"unread_notifications"`
 	// TicketCounts is GET /v1/tickets/counts as that workspace answers the caller; null while suspended.
-	TicketCounts any `json:"ticket_counts" doc:"GET /v1/tickets/counts for this workspace; null while it is suspended"`
+	TicketCounts any `json:"ticket_counts" doc:"GET /v1/tickets/counts for this workspace; null while it is suspended or requires two-factor authentication the caller lacks"`
 	// MailCounts is GET /v1/collab/counts there; null without Collab.
 	MailCounts any `json:"mail_counts" doc:"GET /v1/collab/counts for this workspace; null without Collab"`
 }
@@ -109,7 +112,7 @@ type overviewBody struct {
 // would resolve them: that workspace, their role there, nothing cached from another.
 func workspacePrincipal(p *auth.Principal, m CoreMembership) *auth.Principal {
 	return &auth.Principal{Kind: auth.KindUser, UserID: p.UserID, SessionID: p.SessionID, MFAVerified: p.MFAVerified,
-		WorkspaceID: m.Workspace.ID, Role: auth.Role(m.Role), WorkspaceSuspended: m.Suspended, IP: p.IP, UserAgent: p.UserAgent}
+		WorkspaceID: m.Workspace.ID, Role: auth.Role(m.Role), WorkspaceSuspended: m.Suspended, TwoFactorRequired: m.TwoFactorRequired, IP: p.IP, UserAgent: p.UserAgent}
 }
 
 func (s *svc) overview(ctx context.Context, p *auth.Principal) ([]WorkspaceOverview, error) {
@@ -140,8 +143,8 @@ func (s *svc) overview(ctx context.Context, p *auth.Principal) ([]WorkspaceOverv
 	out := make([]WorkspaceOverview, 0, len(ms))
 	for _, m := range ms {
 		e := WorkspaceOverview{ID: m.Workspace.ID, Name: m.Workspace.Name, Slug: m.Workspace.Slug, AvatarURL: m.Workspace.AvatarURL,
-			Role: m.Role, Suspended: m.Suspended}
-		if !m.Suspended {
+			Role: m.Role, Suspended: m.Suspended, TwoFactorRequired: m.TwoFactorRequired}
+		if !m.Suspended && !m.TwoFactorRequired {
 			e.UnreadNotifications = unread[m.Workspace.ID]
 			wp := workspacePrincipal(p, m)
 			if f := s.d.Overview.TicketCounts; f != nil {
@@ -223,8 +226,9 @@ func (s *svc) registerWorkspaceOverview(api huma.API) {
 }
 
 // realtimeWorkspaces is the ws token's workspaces claim for a person: the other
-// workspaces they are in (p's is the token's own wid) that are not suspended, with their
-// role and the private teams they may see in each, in joining order within the budget.
+// workspaces they are in (p's is the token's own wid) that they can open (not suspended,
+// and not requiring two-factor authentication they lack), with their role and the private
+// teams they may see in each, in joining order within the budget.
 func (s *svc) realtimeWorkspaces(ctx context.Context, p *auth.Principal) (map[string]auth.WSWorkspace, error) {
 	ms, err := s.loadMemberships(ctx, s.d.DB.Pool, p.UserID)
 	if err != nil {
@@ -233,7 +237,7 @@ func (s *svc) realtimeWorkspaces(ctx context.Context, p *auth.Principal) (map[st
 	out := map[string]auth.WSWorkspace{}
 	teams := 0
 	for _, m := range ms {
-		if m.Suspended || m.Workspace.ID == p.WorkspaceID || len(out) >= auth.WSMaxWorkspaces {
+		if m.Suspended || m.TwoFactorRequired || m.Workspace.ID == p.WorkspaceID || len(out) >= auth.WSMaxWorkspaces {
 			continue
 		}
 		visible, err := domain.VisibleTeams(ctx, s.d.DB.Pool, workspacePrincipal(p, m))

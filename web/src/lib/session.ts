@@ -17,6 +17,7 @@ import {
   getActiveAccount,
   http,
   onAccountSession,
+  onTwoFactorRequired,
   refreshSession,
   setAccessToken,
   setActiveAccount,
@@ -232,6 +233,17 @@ export function reloadSession(preferWorkspace?: string | null) {
   booting = p;
   return p;
 }
+
+// A workspace answered 403 two_factor_required (it began requiring two-factor
+// authentication while the app was open): re-read the memberships, which say so, and
+// the app shows the setup page. Once at a time, at most every few seconds.
+let twoFactorReload = 0;
+onTwoFactorRequired(() => {
+  const s = useSession.getState();
+  if (s.status !== "authed" || currentMembership(s)?.two_factor_required || Date.now() - twoFactorReload < 5000) return;
+  twoFactorReload = Date.now();
+  void reloadSession().catch(() => {});
+});
 
 /** Whether realtime keeps a workspace's cache current (set by the realtime manager). */
 let liveCheck: (wid: string) => boolean = () => false;

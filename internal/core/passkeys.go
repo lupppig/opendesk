@@ -462,6 +462,7 @@ func (s *svc) registerPasskeys(api huma.API) {
 			if err != nil {
 				return nil, httpx.Wrap(err)
 			}
+			s.disconnectIfGated(ctx, p.UserID)
 			return nil, nil
 		})
 }

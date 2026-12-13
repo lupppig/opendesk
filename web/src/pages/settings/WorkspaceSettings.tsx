@@ -33,6 +33,7 @@ import { StarterSpaceSection } from "@/components/spaces/StarterSpaceSection";
 import { useBrands } from "@/components/settings2/teams";
 import { bareUrl, defaultHelpUrl, helpCenterHref } from "@/lib/helpCenter";
 import { api } from "@/lib/api/endpoints";
+import { isApiError } from "@/lib/api/client";
 import type { Priority, TicketStatus, Workspace, WorkspaceSettings as WS } from "@/lib/api/types";
 import { q, qk } from "@/lib/queries";
 import { atLeast, reloadSession, updateWorkspace, useRole, useSession } from "@/lib/session";
@@ -496,6 +497,8 @@ export default function WorkspaceSettings() {
 
       <StarterSpaceSection />
 
+      {atLeast(role, "admin") && <SecuritySection ws={ws} owner={role === "owner"} />}
+
       {role === "owner" && <DangerZone ws={ws} />}
 
       <SaveBar
@@ -506,6 +509,55 @@ export default function WorkspaceSettings() {
         onDiscard={() => setDraft(base)}
       />
     </SettingsPage>
+  );
+}
+
+/**
+ * Requiring two-factor authentication: the owner's alone, with the second factor and a recent
+ * sign-in (contracts/api.md "Workspace security"). Admins see whether it is on.
+ */
+function SecuritySection({ ws, owner }: { ws: Workspace; owner: boolean }) {
+  const { t } = useTranslation("settings");
+  const qc = useQueryClient();
+  const on = !!ws.require_two_factor;
+  const change = useMutation({
+    mutationFn: (v: boolean) => api.workspaces.security({ require_two_factor: v }),
+    onSuccess: (w) => {
+      qc.setQueryData(qk.workspace, w);
+      updateWorkspace(w);
+      void qc.invalidateQueries({ queryKey: qk.members });
+      toast.success(w.require_two_factor ? t("workspace.requireTwoFactorOn") : t("workspace.requireTwoFactorOff"));
+    },
+  });
+  const err = change.error;
+  return (
+    <Section title={t("workspace.security")} description={t("workspace.securityHint")}>
+      <Row
+        label={t("workspace.requireTwoFactor")}
+        description={owner ? t("workspace.requireTwoFactorHint") : t("workspace.requireTwoFactorOwnerOnly")}
+      >
+        <Switch
+          checked={change.isPending ? !!change.variables : on}
+          onCheckedChange={(v) => change.mutate(v)}
+          disabled={!owner || change.isPending}
+          aria-label={t("workspace.requireTwoFactor")}
+        />
+      </Row>
+      {!!err && (
+        <div className="pb-3.5">
+          {isApiError(err, "owner_two_factor_required") ? (
+            <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-line bg-sunken px-3 py-2.5">
+              <p className="text-[12.5px] text-fg-2">{t("workspace.requireTwoFactorOwnerFirst")}</p>
+              <Button asChild size="xs" variant="secondary">
+                <Link to="/settings/security">{t("workspace.requireTwoFactorSetUp")}</Link>
+              </Button>
+            </div>
+          ) : (
+            <ReauthNotice error={err} />
+          )}
+        </div>
+      )}
+    </Section>
   );
 }
 

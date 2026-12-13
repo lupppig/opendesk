@@ -133,6 +133,20 @@ export function registerWorkspace() {
     audit(ctx.ws, "workspace.ownership_transferred", "workspace", ctx.ws.workspace.id, { to: uid });
     return respond(204);
   });
+  patch("/v1/workspace/security", (ctx) => {
+    if (myRole(ctx.ws) !== "owner") throw forbidden("Only the owner can change how members sign in");
+    if (db.stepUp === "mfa_required") throw new HttpError(403, "mfa_required", "this action requires two-factor authentication");
+    if (db.stepUp === "reauth_required") throw new HttpError(403, "reauth_required", "For your security, sign in again to do this. Your last sign-in is more than 12 hours old.");
+    const v = ctx.body.require_two_factor;
+    if (typeof v === "boolean" && v !== !!ctx.ws.workspace.require_two_factor) {
+      if (v && !db.users.find((u) => u.id === db.meId)?.totp_enabled)
+        throw new HttpError(422, "owner_two_factor_required", "Turn on two-factor authentication for your own account before requiring it for the workspace.");
+      ctx.ws.workspace.require_two_factor = v;
+      audit(ctx.ws, "workspace.security_updated", "workspace", ctx.ws.workspace.id, { require_two_factor: v });
+      publish(ctx.ws, "workspace.updated", { workspace: ctx.ws.workspace });
+    }
+    return ctx.ws.workspace;
+  });
   post("/v1/workspace/widget-secret/rotate", (ctx) => {
     requireAdmin(ctx.ws);
     audit(ctx.ws, "workspace.widget_secret_rotated", "workspace", ctx.ws.workspace.id);
@@ -140,7 +154,15 @@ export function registerWorkspace() {
   });
 
   // Members.
-  get("/v1/members", (ctx) => ({ data: ctx.ws.members.map((m) => memberOut(ctx.ws, m.user_id)), next_cursor: null }));
+  // Like the API: only an admin's or owner's list says who has two-factor sign-in.
+  get("/v1/members", (ctx) => {
+    const admin = myRole(ctx.ws) === "owner" || myRole(ctx.ws) === "admin";
+    const data = ctx.ws.members.map((m) => {
+      const out = memberOut(ctx.ws, m.user_id);
+      return admin ? { ...out, two_factor: !!db.users.find((u) => u.id === m.user_id)?.totp_enabled } : out;
+    });
+    return { data, next_cursor: null };
+  });
   patch("/v1/members/:user_id", (ctx) => {
     requireAdmin(ctx.ws);
     const m = ctx.ws.members.find((x) => x.user_id === ctx.params.user_id);

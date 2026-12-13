@@ -32,7 +32,7 @@ export default function EverywherePage() {
   const { list } = useParams({ strict: false }) as { list?: List };
   const { t } = useTranslation("workspaces");
   const { shown } = useWorkspaces();
-  const workspaces = shown.filter((m) => !m.suspended);
+  const workspaces = shown.filter((m) => !m.suspended && !m.two_factor_required);
   const mine = list === "mine";
   return (
     <div className="flex min-h-0 flex-1 flex-col">

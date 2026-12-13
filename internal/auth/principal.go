@@ -76,9 +76,13 @@ type Principal struct {
 	Role        Role      // users, once the workspace is resolved
 	// WorkspaceSuspended: the resolved workspace is suspended; Require* refuse it.
 	WorkspaceSuspended bool
-	Verified           bool // visitors: identity signed by the customer's backend
-	IP                 string
-	UserAgent          string
+	// TwoFactorRequired: the resolved workspace requires two-factor authentication and
+	// this person has none yet; RequireWorkspace refuses them. Only a person's own
+	// sign-in carries it (a session or an OAuth grant), never an API key or a visitor.
+	TwoFactorRequired bool
+	Verified          bool // visitors: identity signed by the customer's backend
+	IP                string
+	UserAgent         string
 	// Assistant marks a request the assistant makes for this user after they approved
 	// it: it runs with the user's own role and checks, and is attributed to ai on
 	// behalf of the user.

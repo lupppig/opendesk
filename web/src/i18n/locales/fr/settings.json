@@ -177,7 +177,8 @@
       "admins": "Administrateurs",
       "agents": "Agents",
       "viewers": "Observateurs",
-      "invited": "Invités"
+      "invited": "Invités",
+      "noTwoFactor": "Sans 2FA"
     },
     "invites": {
       "title": "Invitations en attente",
@@ -212,7 +213,11 @@
     "discardTitle": "Abandonner les modifications ?",
     "discardBody": "Vos modifications de ce profil ne sont pas enregistrées.",
     "discardConfirm": "Abandonner",
-    "save": "Enregistrer le profil"
+    "save": "Enregistrer le profil",
+    "twoFactorOn": "2FA",
+    "twoFactorOff": "Sans 2FA",
+    "twoFactorOnHint": "Se connecte avec une application d’authentification ou une clé d’accès",
+    "twoFactorOffHint": "N’a pas encore d’application d’authentification ni de clé d’accès"
   },
   "teams": {
     "title": "Équipes",
@@ -483,7 +488,16 @@
     "onlineTimeOff": "Aucun temps en ligne n’est enregistré ni affiché dans les rapports. Enregistrer avec ce réglage désactivé supprime le temps en ligne enregistré jusqu’ici.",
     "teamMembers": "Compter une équipe par ses membres",
     "teamMembersOn": "Les chiffres d’une équipe dans les rapports comptent aussi les tickets assignés à ses responsables et à ses membres, et Rapports → Agents ne liste qu’eux, chacun avec tout son travail. Pour les équipes qui regroupent des personnes plutôt que de recevoir des tickets routés.",
-    "teamMembersOff": "Les chiffres d’une équipe dans les rapports comptent les tickets routés vers elle."
+    "teamMembersOff": "Les chiffres d’une équipe dans les rapports comptent les tickets routés vers elle.",
+    "security": "Sécurité",
+    "securityHint": "Comment les membres doivent se connecter à cet espace de travail.",
+    "requireTwoFactor": "Exiger l’authentification à deux facteurs",
+    "requireTwoFactorHint": "Les membres sans application d’authentification ni clé d’accès doivent en configurer une avant d’ouvrir cet espace de travail. Les clés d’API et le widget de chat ne sont pas concernés.",
+    "requireTwoFactorOwnerOnly": "Seul le propriétaire de l’espace de travail peut modifier ce réglage.",
+    "requireTwoFactorOwnerFirst": "Activez d’abord l’authentification à deux facteurs sur votre propre compte.",
+    "requireTwoFactorSetUp": "La configurer",
+    "requireTwoFactorOn": "L’authentification à deux facteurs est désormais exigée",
+    "requireTwoFactorOff": "L’authentification à deux facteurs n’est plus exigée"
   },
   "display": {
     "title": "Statuts et priorités",

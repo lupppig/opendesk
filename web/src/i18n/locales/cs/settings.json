@@ -180,7 +180,8 @@
       "admins": "Administrátoři",
       "agents": "Agenti",
       "viewers": "Čtenáři",
-      "invited": "Pozvaní"
+      "invited": "Pozvaní",
+      "noTwoFactor": "Bez 2FA"
     },
     "invites": {
       "title": "Nevyřízené pozvánky",
@@ -222,7 +223,11 @@
       "off": "Nemůže mazat zprávy",
       "own": "Může mazat vlastní poznámky",
       "all": "Může mazat poznámky a odpovědi všech agentů"
-    }
+    },
+    "twoFactorOn": "2FA",
+    "twoFactorOff": "Bez 2FA",
+    "twoFactorOnHint": "Přihlašuje se ověřovací aplikací nebo přístupovým klíčem",
+    "twoFactorOffHint": "Zatím nemá ověřovací aplikaci ani přístupový klíč"
   },
   "teams": {
     "title": "Týmy",
@@ -523,7 +528,16 @@
     "collabReplyTo": "Kam chodí odpovědi",
     "collabReplyToHint": "Adresa Reply-To takové odpovědi, pokud člen nezvolí jinou. Vlastní adresa: odpovědi chodí na adresu, ze které byla zpráva odeslána, a odtud se vracejí do tiketu. Adresa tiketu: odpovědi chodí na adresu týmu jako u běžného e-mailu.",
     "collabReplyToAddress": "Vlastní adresa",
-    "collabReplyToMailbox": "Adresa tiketu"
+    "collabReplyToMailbox": "Adresa tiketu",
+    "security": "Zabezpečení",
+    "securityHint": "Jak se členové musí přihlašovat do tohoto pracovního prostoru.",
+    "requireTwoFactor": "Vyžadovat dvoufázové ověření",
+    "requireTwoFactorHint": "Členové bez ověřovací aplikace nebo přístupového klíče budou požádáni, aby si ho nastavili, než otevřou tento pracovní prostor. Klíčů API a chatovacího widgetu se to netýká.",
+    "requireTwoFactorOwnerOnly": "Změnit to může jen vlastník pracovního prostoru.",
+    "requireTwoFactorOwnerFirst": "Nejdřív zapněte dvoufázové ověření pro svůj vlastní účet.",
+    "requireTwoFactorSetUp": "Nastavit",
+    "requireTwoFactorOn": "Dvoufázové ověření je teď povinné",
+    "requireTwoFactorOff": "Dvoufázové ověření už není povinné"
   },
   "display": {
     "title": "Stavy a priority",

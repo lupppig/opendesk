@@ -119,6 +119,13 @@ export async function dispatch(input: string, init: RequestInit): Promise<Respon
 
   const wid = headers.get("OD-Workspace");
   const ws = wsById(wid) ?? db.workspaces[0];
+  // Like the API: a workspace that requires two-factor authentication refuses a member without it
+  // on its routes; account routes keep answering so they can set it up (contracts/api.md "Workspace security").
+  if (wid && ws.workspace.require_two_factor && !pathPart.startsWith("/v1/me") && !pathPart.startsWith("/v1/auth/")) {
+    const member = ws.members.some((m) => m.user_id === db.meId);
+    if (member && !db.users.find((u) => u.id === db.meId)?.totp_enabled)
+      return problem(new HttpError(403, "two_factor_required", "This workspace requires two-factor authentication. Turn on an authenticator app or add a passkey in your account security settings to continue."));
+  }
 
   try {
     const out = await hit.r.handler({ method, path: pathPart, params: hit.params, query: new URLSearchParams(qs), body, form, headers, ws });

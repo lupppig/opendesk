@@ -171,7 +171,8 @@
       "admins": "管理员",
       "agents": "客服",
       "viewers": "查看者",
-      "invited": "已邀请"
+      "invited": "已邀请",
+      "noTwoFactor": "无 2FA"
     },
     "invites": {
       "title": "待处理的邀请",
@@ -213,7 +214,11 @@
       "off": "不能删除任何消息",
       "own": "只能删除自己的备注",
       "all": "可以删除任何客服的备注和回复"
-    }
+    },
+    "twoFactorOn": "2FA",
+    "twoFactorOff": "无 2FA",
+    "twoFactorOnHint": "使用身份验证器应用或通行密钥登录",
+    "twoFactorOffHint": "尚未设置身份验证器应用或通行密钥"
   },
   "teams": {
     "title": "团队",
@@ -496,7 +501,16 @@
     "collabReplyTo": "回复的去向",
     "collabReplyToHint": "这类回复的 Reply-To，除非成员另选。其地址：回复会发往邮件发出的地址，并从那里回到工单。工单的地址：回复会像普通邮件一样发往团队的地址。",
     "collabReplyToAddress": "其地址",
-    "collabReplyToMailbox": "工单的地址"
+    "collabReplyToMailbox": "工单的地址",
+    "security": "安全",
+    "securityHint": "成员必须如何登录此工作区。",
+    "requireTwoFactor": "要求双重身份验证",
+    "requireTwoFactorHint": "没有身份验证器应用或通行密钥的成员，需要先设置一个才能打开此工作区。API 密钥和聊天小组件不受影响。",
+    "requireTwoFactorOwnerOnly": "只有工作区所有者可以更改此设置。",
+    "requireTwoFactorOwnerFirst": "请先为你自己的账户开启双重身份验证。",
+    "requireTwoFactorSetUp": "去设置",
+    "requireTwoFactorOn": "现在要求双重身份验证",
+    "requireTwoFactorOff": "不再要求双重身份验证"
   },
   "display": {
     "title": "状态和优先级",

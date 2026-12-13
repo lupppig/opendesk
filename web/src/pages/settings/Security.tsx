@@ -103,7 +103,7 @@ function PasswordSection() {
 
 // ─── Two-factor ────────────────────────────────────────────────────────────
 
-function TwoFactorSection() {
+export function TwoFactorSection() {
   const { t: a } = useTranslation("auth");
   const user = useSession((s) => s.user)!;
   const [setupOpen, setSetupOpen] = useState(false);

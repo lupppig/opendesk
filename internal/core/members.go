@@ -59,6 +59,9 @@ type CoreMember struct {
 	CreatedAt      time.Time  `json:"created_at"`
 	// Profile feeds the agent template variables (contracts/templates.md).
 	Profile MemberProfile `json:"profile"`
+	// TwoFactor: the member's account has TOTP or a passkey. Only GET /v1/members for an
+	// admin or owner carries it; events and everyone else leave it out.
+	TwoFactor *bool `json:"two_factor,omitempty" doc:"Whether the member's account has two-factor sign-in (TOTP or a passkey); admins and owners only"`
 }
 
 // MemberProfile is what customers can see of a member in signatures, per workspace.
@@ -83,6 +86,40 @@ func scanMember(r pgx.Row) (CoreMember, error) {
 
 func loadMember(ctx context.Context, q db.Querier, wid, uid uuid.UUID) (CoreMember, error) {
 	return scanMember(q.QueryRow(ctx, memberSelect+` WHERE m.workspace_id = $1 AND m.user_id = $2`, wid, uid))
+}
+
+// fillTwoFactor sets whether each member's account has two-factor sign-in.
+func (s *svc) fillTwoFactor(ctx context.Context, wid uuid.UUID, list []CoreMember) error {
+	if len(list) == 0 {
+		return nil
+	}
+	ids := make([]uuid.UUID, len(list))
+	for i, m := range list {
+		ids[i] = m.User.ID
+	}
+	rows, err := s.d.DB.Pool.Query(ctx, `SELECT u.id, `+auth.HasTwoFactorSQL("u")+` FROM members m JOIN users u ON u.id = m.user_id
+		WHERE m.workspace_id = $1 AND m.user_id = ANY($2)`, wid, ids)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	has := map[uuid.UUID]bool{}
+	for rows.Next() {
+		var id uuid.UUID
+		var on bool
+		if err := rows.Scan(&id, &on); err != nil {
+			return err
+		}
+		has[id] = on
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for i := range list {
+		on := has[list[i].User.ID]
+		list[i].TwoFactor = &on
+	}
+	return nil
 }
 
 // canManage reports whether actor may change or remove a member holding target.
@@ -135,6 +172,11 @@ func (s *svc) registerMembers(api huma.API) {
 			list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (CoreMember, error) { return scanMember(r) })
 			if err != nil {
 				return nil, httpx.Wrap(err)
+			}
+			if p.Kind == auth.KindUser && p.Role.AtLeast(auth.RoleAdmin) {
+				if err := s.fillTwoFactor(ctx, p.WorkspaceID, list); err != nil {
+					return nil, httpx.Wrap(err)
+				}
 			}
 			return &struct{ Body httpx.Page[CoreMember] }{httpx.NewPage(list, in.Limit, func(m CoreMember) any {
 				return map[string]any{"t": m.CreatedAt, "id": m.User.ID}

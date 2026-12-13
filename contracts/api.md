@@ -27,7 +27,9 @@ it exists, and this file is the contract the parts are built against.
   `code` is a stable machine string (`invalid_credentials`, `mfa_required`, `forbidden`,
   `not_found`, `conflict`, `rate_limited`, `validation_failed`). A suspended workspace answers
   `403 workspace_suspended` on every workspace route, and a suspended account `403 account_suspended`
-  to every sign-in (contracts/admin.md).
+  to every sign-in (contracts/admin.md). A workspace that requires two-factor authentication answers
+  `403 two_factor_required` on every workspace route to a member whose account has neither TOTP nor a
+  passkey ("Workspace security").
 - Responses carry no `$schema` member, so a client can send an object it read back as a PATCH
   body; request bodies refuse unknown members (`422 validation_failed`).
 - Lists: `?limit=` (default 50, max 100) and `?cursor=`; response
@@ -60,7 +62,8 @@ type User = { id: string; email: string; name: string; avatar_url: string | null
   inbox_layout: "split" | "list" /* the inbox on a wide screen: "split" (the default) puts the list beside a preview of the focused ticket, "list" shows the list alone and a click opens the ticket */; created_at: string };
 type UserRef = { id: string; name: string; email: string; avatar_url: string | null };
 type Workspace = { id: string; name: string; slug: string; widget_key: string /* the default brand's first widget */; settings: WorkspaceSettings; mail_available: boolean /* effective Mail availability after instance, plan, and workspace settings */; mail_disabled_reason?: "instance_disabled" | "plan" | "workspace_disabled"; avatar_url: string | null /* workspace logo */; avatar_source: "upload" | null;
-  images: { help_center_logo: string | null; help_center_favicon: string | null /* the default brand's */; widget_avatar: string | null; widget_launcher: string | null /* the default brand's first widget's */; /* the AI agent's picture is its bot's (contracts/bots.md) */ }; created_at: string };
+  images: { help_center_logo: string | null; help_center_favicon: string | null /* the default brand's */; widget_avatar: string | null; widget_launcher: string | null /* the default brand's first widget's */; /* the AI agent's picture is its bot's (contracts/bots.md) */ };
+  require_two_factor: boolean /* members reach the workspace only once their account has TOTP or a passkey ("Workspace security") */; created_at: string };
 // settings.help_center_enabled, help_center_title, brand_color and locale are kept in step with the default brand
 // (contracts/teams.md): a PATCH here updates it, and a PATCH of the default brand's help center updates them.
 type WorkspaceSettings = { tickets_enabled?: boolean /* default true; controls ticketing for this workspace */; mail_enabled?: boolean /* default true; combined with instance and plan availability in Workspace.mail_available */; pages_enabled?: boolean /* default true; Pages (contracts/pages.md), the workspace's own flag */; brand_color?: string; timezone?: string; help_center_enabled?: boolean; help_center_title?: string; csat_enabled?: boolean;
@@ -86,14 +89,16 @@ type SnoozePreset = { kind: "hours"; hours: number /* 1..168: the top of the hou
   | { kind: "days"; days: number /* 1..365 */; time: string /* "HH:mm", 24-hour: that many days from today at this time */ }
   | { kind: "week"; time: string /* "HH:mm": next Monday (a week on, on a Monday) at this time */ };
 type DisplayOverride = { label?: string /* 1..40, no < > */; color?: LabelColor; hidden?: boolean /* status_labels only: left out of the menus agents pick a status from (a ticket in it keeps it; the API, automations and snooze still set it); never open or solved; finishing always sets solved, including when its display label is Closed */ };
-type Membership = { workspace: Workspace; role: Role; suspended: boolean /* an instance admin suspended it: its routes answer 403 workspace_suspended (contracts/admin.md) */ };
+type Membership = { workspace: Workspace; role: Role; suspended: boolean /* an instance admin suspended it: its routes answer 403 workspace_suspended (contracts/admin.md) */;
+  two_factor_required: boolean /* the workspace requires two-factor authentication and this account has none yet: its routes answer 403 two_factor_required ("Workspace security") */ };
 type Role = "owner" | "admin" | "agent" | "viewer";
 type Member = { user: UserRef & { avatar_source: AvatarSource | null }; role: Role;
   availability: Availability /* what the member set */; presence: Availability /* availability, or "away" when auto-away applies */;
   max_open_tickets: number | null /* auto-assignment cap on open + pending tickets; null = no cap */; open_tickets: number;
   message_delete: "off" | "own" | "all" | null /* an agent's own delete rule over settings.message_delete (an admin may grant "all", replies included); null follows the workspace */;
   profile: MemberProfile /* title, phone, pronouns, personal signature (contracts/templates.md) */;
-  last_seen_at: string | null; created_at: string };
+  last_seen_at: string | null; created_at: string;
+  two_factor?: boolean /* the member's account has TOTP or a passkey. Only GET /v1/members for an admin or owner carries it; agents, viewers, API keys and member events leave it out */ };
 type Availability = "online" | "away" | "offline";
 type Invitation = { id: string; email: string; role: Role; expires_at: string; created_at: string; invited_by: UserRef | null };
 type Team = { id: string; name: string; member_ids: string[]; created_at: string }; // full shape, brands, widgets, routing and private teams: contracts/teams.md
@@ -435,8 +440,9 @@ answers the person (a principal for that workspace alone: their role there, its 
 
 ```jsonc
 { "id": "<wid>", "name": "Acme", "slug": "acme", "avatar_url": "", "role": "agent", "suspended": false,
+  "two_factor_required": false,            // Membership.two_factor_required
   "unread_notifications": 3,
-  "ticket_counts": TicketCounts | null,   // GET /v1/tickets/counts there; null while suspended
+  "ticket_counts": TicketCounts | null,   // GET /v1/tickets/counts there; null while suspended or two_factor_required
   "mail_counts": CollabCounts | null }    // GET /v1/collab/counts there; null while effective Mail is unavailable
 ```
 
@@ -449,6 +455,7 @@ A suspended workspace is listed with its name and nothing else.
 | GET/PATCH | `/v1/workspace` | current workspace (`OD-Workspace`); GET → `Workspace`, including effective `mail_available` and optional `mail_disabled_reason`; PATCH admin `{name?, settings?}` → `Workspace`, merges only supplied settings keys, audits `workspace.updated` and publishes `workspace.updated` in the write transaction. `settings.tickets_enabled`, `settings.mail_enabled` and `settings.pages_enabled` default to true when absent and may be changed by workspace admins/owners only. At least one available product must remain enabled (Tickets, Mail while available, or Pages): a patch that would leave none is `422 at_least_one_product_required`. Effective Mail reason is `instance_disabled` when Collab is off on the instance, `plan` when this workspace lacks Collab entitlement, or `workspace_disabled` when its Mail setting is off; otherwise `mail_available` is true and the reason is omitted. |
 | DELETE | `/v1/workspace` | owner + MFA, `{confirm_name}` → 204, removes all workspace data |
 | POST | `/v1/workspace/transfer` | owner + MFA, `{user_id}` |
+| PATCH | `/v1/workspace/security` | owner + MFA, `{require_two_factor?: boolean}` → `Workspace` ("Workspace security") |
 | POST | `/v1/workspace/widget-secret/rotate` | admin → `{secret}` (shown once): the default brand's first widget. Any widget: `POST /v1/widgets/{id}/secret/rotate` (contracts/teams.md) |
 | GET | `/v1/members` · PATCH/DELETE `/v1/members/{user_id}` | `{role}` |
 | PATCH | `/v1/members/{user_id}/profile` | `{title?, phone?, pronouns?, signature_html?}` → `Member`. `user_id` may be `me`; members edit their own; the owner edits anyone's, an admin those of agents and viewers (`403` otherwise). One line each (80, 40, 40 characters, no markup); `signature_html` is the personal signature (design allowlist, template variables except itself, contracts/templates.md). Publishes `member.updated` |
@@ -513,9 +520,21 @@ Core notes:
   Callback errors: `access_denied`, `invalid_state`, `invalid_request`, `provider_error`, `provider_unavailable`,
   `email_unverified`, `signup_disabled`, `server_error`. A first sign-in needs a provider-verified email (GitHub: verified
   primary; Microsoft: personal account or the `xms_edov` claim).
-- Owner-level operations (`DELETE /v1/workspace`, `/v1/workspace/transfer`, `/v1/workspace/widget-secret/rotate`, `/v1/widgets/{id}/secret/rotate`,
+- Owner-level operations (`DELETE /v1/workspace`, `/v1/workspace/transfer`, `PATCH /v1/workspace/security`, `/v1/workspace/widget-secret/rotate`, `/v1/widgets/{id}/secret/rotate`,
   `/v1/auth/totp/disable`) answer `403 mfa_required` when 2FA is on but this session did not pass it, and
   `403 reauth_required` when the session is older than 12 hours (sign in again).
+- Workspace security: `PATCH /v1/workspace/security` is the owner's alone (`403 forbidden` for everyone else, an
+  OAuth grant and the assistant included), with the second factor when the owner has one and a sign-in within 12 hours
+  (`403 mfa_required` / `reauth_required`). `require_two_factor` is off by default. Turning it on needs the owner's
+  own account to have TOTP or a passkey (`422 owner_two_factor_required`). A change is audit-logged as
+  `workspace.security_updated {require_two_factor}` and publishes `workspace.updated`. While it is on, a member's own
+  sign-in (a session, or an AI client connected with OAuth) to an account with neither TOTP nor a passkey gets
+  `403 two_factor_required` from every workspace route, `/v1/realtime/token` included; turning it on closes their
+  sockets. Account routes (`/v1/me`, `/v1/auth/totp/*`, `/v1/me/passkeys*`, sessions) keep answering, so they can set
+  it up there, and their `Membership.two_factor_required` is true until they do. Their realtime token for another
+  workspace leaves this one out. API keys and widget visitors are not affected. The policy is per workspace: the same
+  account opens its other workspaces as before. Removing a factor that leaves the account without one closes its
+  sockets.
 - Passkeys: the relying party ID is the host of `APP_URL` and the accepted origin is `APP_URL`'s scheme and host. Options and
   responses use the WebAuthn JSON forms (base64url without padding), as `@simplewebauthn/browser` sends and expects. The
   user handle is the user id's 16 bytes. Passkey ids from other accounts answer `404`. Adding and removing a passkey is
