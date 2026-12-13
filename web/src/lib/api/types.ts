@@ -2325,6 +2325,21 @@ export type WidgetSettings = {
   voice_messages: boolean;
   /** The longest voice message, 5 to 300 seconds. */
   voice_max_seconds: number;
+  /** The texts in other languages, by locale; a field left out shows the default text. Older servers omit it. */
+  texts?: Record<string, WidgetTexts>;
+};
+/** A widget's own texts in one language (WidgetSettings.texts), with the default texts' limits. */
+export type WidgetTexts = {
+  greeting?: string;
+  intro?: string;
+  title?: string;
+  subtitle?: string;
+  launcher_label?: string;
+  offline_message?: string;
+  /** Replaces the default suggestions in this language. */
+  suggestions?: string[];
+  /** Topic labels by topic id. */
+  topics?: Record<string, string>;
 };
 /** GET /v1/widget/config: what the widget renders. */
 export type WidgetConfig = {
@@ -2370,6 +2385,8 @@ export type WidgetConfig = {
   /** The widget's fixed language; "" or missing: the visitor's browser. */
   language?: string;
   brand?: { name: string; color: string | null };
+  /** The texts in other languages, by locale; the widget shows the visitor's, else the defaults. */
+  texts?: Record<string, WidgetTexts>;
 };
 
 /** POST /v1/public/csat/survey {token}. `locale` is the workspace default ("" when not set). */

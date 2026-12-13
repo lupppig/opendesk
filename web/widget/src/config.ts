@@ -4,7 +4,8 @@
 
 import { OLLIE_LOOK, readLook, type BotLook } from "../../src/lib/botlook";
 import { contrastText, isHex } from "./html";
-import type { BotIdentity, BotRef, WidgetConfig, WidgetRadius } from "./types";
+import { matchLocale } from "./i18n";
+import type { BotIdentity, BotRef, WidgetConfig, WidgetRadius, WidgetTexts } from "./types";
 
 export const BOT_NAME = "Ollie";
 
@@ -58,15 +59,78 @@ export function botShown(seen: BotSeen | null | undefined, bot: BotRef): BotRef 
   };
 }
 
-/** Fill in every key with its default and keep values in their documented ranges. */
-export function resolveConfig(raw: Partial<WidgetConfig> | null | undefined): WidgetConfig {
-  const r = raw ?? {};
-  const suggestions = Array.isArray(r.suggestions)
-    ? r.suggestions
+const suggestionsOf = (v: unknown): string[] =>
+  Array.isArray(v)
+    ? v
         .map((s) => str(s, 60))
         .filter((s) => s.length >= 2)
         .slice(0, 4)
     : [];
+const multiline = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/** WidgetConfig.texts, read like the defaults: supported locales only, each field in its range, empty fields left out. */
+export function readTexts(v: unknown): Record<string, WidgetTexts> {
+  const out: Record<string, WidgetTexts> = {};
+  if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+  for (const [tag, raw] of Object.entries(v as Record<string, unknown>)) {
+    const lang = matchLocale(tag);
+    if (!lang || lang.toLowerCase() !== tag.toLowerCase() || !raw || typeof raw !== "object") continue;
+    const o = raw as Record<string, unknown>;
+    const x: WidgetTexts = {};
+    const put = (k: Exclude<keyof WidgetTexts, "suggestions" | "topics">, val: string) => val && (x[k] = val);
+    put("greeting", multiline(o.greeting, 300));
+    put("intro", multiline(o.intro, 200));
+    put("offline_message", multiline(o.offline_message, 300));
+    put("title", str(o.title, 40));
+    put("subtitle", str(o.subtitle, 80));
+    put("launcher_label", str(o.launcher_label, 24));
+    const sg = suggestionsOf(o.suggestions);
+    if (sg.length) x.suggestions = sg;
+    if (o.topics && typeof o.topics === "object" && !Array.isArray(o.topics)) {
+      const labels = Object.entries(o.topics as Record<string, unknown>)
+        .map(([id, l]) => [id, str(l, 40)] as const)
+        .filter(([, l]) => l.length >= 2);
+      if (labels.length) x.topics = Object.fromEntries(labels);
+    }
+    if (Object.keys(x).length) out[lang] = x;
+  }
+  return out;
+}
+
+const localizedCache = new WeakMap<WidgetConfig, Map<string, WidgetConfig>>();
+
+/**
+ * The config with the texts of `lang`: each field the workspace wrote in that language,
+ * else the default one (which, left empty, is the widget's own translated text).
+ */
+export function localized(c: WidgetConfig, lang: string): WidgetConfig;
+export function localized(c: WidgetConfig | null, lang: string): WidgetConfig | null;
+export function localized(c: WidgetConfig | null, lang: string): WidgetConfig | null {
+  const x = c?.texts?.[lang];
+  if (!c || !x) return c;
+  let byLang = localizedCache.get(c);
+  const hit = byLang?.get(lang);
+  if (hit) return hit;
+  const out: WidgetConfig = {
+    ...c,
+    greeting: x.greeting || c.greeting,
+    intro: x.intro || c.intro,
+    title: x.title || c.title,
+    subtitle: x.subtitle || c.subtitle,
+    launcher_label: x.launcher_label || c.launcher_label,
+    offline_message: x.offline_message || c.offline_message,
+    suggestions: x.suggestions?.length ? x.suggestions : c.suggestions,
+    topics: c.topics?.map((tp) => ({ ...tp, label: x.topics?.[tp.id] || tp.label })),
+  };
+  if (!byLang) localizedCache.set(c, (byLang = new Map()));
+  byLang.set(lang, out);
+  return out;
+}
+
+/** Fill in every key with its default and keep values in their documented ranges. */
+export function resolveConfig(raw: Partial<WidgetConfig> | null | undefined): WidgetConfig {
+  const r = raw ?? {};
+  const suggestions = suggestionsOf(r.suggestions);
   const team = Array.isArray(r.team)
     ? r.team
         .filter((m) => m && typeof m.name === "string")
@@ -126,6 +190,7 @@ export function resolveConfig(raw: Partial<WidgetConfig> | null | undefined): Wi
     chat_welcome: r.chat_welcome !== false,
     language: typeof r.language === "string" ? r.language.trim() : "",
     brand,
+    texts: readTexts(r.texts),
   };
 }
 

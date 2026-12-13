@@ -1375,6 +1375,18 @@ interface WidgetSettings {
   attachment_types: string[]            // ids of the file type catalog below visitors may send; default [] = any file but programs and scripts
   voice_messages: boolean               // visitors may record voice messages; default false
   voice_max_seconds: number             // 5..300 (422 otherwise); default 60
+  texts: Record<string, WidgetTexts>    // the texts in other languages, by locale (below); default {}
+}
+
+// The widget's texts in one language. Every field is optional: one left out, or "", shows the
+// default text above (and an empty default, the widget's own translated text). The limits are the
+// default's, per language: greeting 300, intro 200, offline_message 300 (plain text with newlines),
+// title 40, subtitle 80, launcher_label 24, suggestions at most 4 of 2..60, topic labels 2..40.
+interface WidgetTexts {
+  greeting?: string; intro?: string; title?: string; subtitle?: string
+  launcher_label?: string; offline_message?: string
+  suggestions?: string[]                // replaces the default suggestions in this language
+  topics?: Record<string, string>       // labels by topic id; ids of no topic are dropped
 }
 
 // GET /v1/widget/config. Public; Origin checked against the widget's allowed_origins.
@@ -1405,6 +1417,7 @@ interface WidgetConfig {
   topics: { id: string; label: string }[]  // ask before the first message; send the pick as topic_id
   open: boolean                         // within the business hours of the widget's team (when it has its own), else the workspace's; true without hours
   offline_message: string               // shown while closed; "" = the translated default
+  texts: Record<string, WidgetTexts>    // every language's own texts: the widget shows the language it picked for the visitor (data-lang or opendesk("locale"), language, the browser, locale), field by field, else the defaults above
   brand: { name: string; color: string /* the brand's colour, else the workspace brand_color */ }
 }
 ```
@@ -1428,6 +1441,13 @@ only those takes no file.
 
 Text settings (`launcher_label`, `title`, `subtitle`, `suggestions`) are trimmed, have
 runs of whitespace collapsed, and refuse `<`, `>` and control characters (`422 validation_failed`).
+`texts` is replaced whole by a PATCH that gives it (`{}` removes every language). Its keys are the
+supported locales (`en`, `es`, `fr`, `de`, `pt`, `it`, `nl`, `pl`, `cs`, `ja`, `zh-CN`, `ko`, `tr`, `az`,
+`ar`, in any case, stored as written here); any other key, the same locale twice, or a field past its
+limit is `422 validation_failed`. Fields are cleaned like their defaults; a language left with nothing of
+its own is dropped. Removing a topic drops its labels in every language. The config carries every
+language, not only the visitor's: the widget may switch language on the page (`opendesk("locale")`)
+without asking again, and the texts are a few kilobytes at most.
 `color` must be `#rrggbb` or "". Names in `team` are first names only; no email or id is exposed.
 
 ### Email (owner: backend-email)

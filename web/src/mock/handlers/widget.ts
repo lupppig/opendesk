@@ -1,6 +1,7 @@
 // Widget settings (admin) and the public widget config (contracts/api.md "Widget").
 
-import type { Widget, WidgetConfig, WidgetSettings } from "@/lib/api/types";
+import type { Widget, WidgetConfig, WidgetSettings, WidgetTexts } from "@/lib/api/types";
+import { SUPPORTED } from "@/i18n";
 import { db, userRef, type WsData } from "../db";
 import { publish } from "../gateway";
 import { HttpError, forbidden, get, invalid, patch } from "../router";
@@ -100,6 +101,50 @@ const CHECKS: Partial<Record<keyof WidgetSettings, Check>> = {
   },
 };
 
+/** Multi-line text: trimmed, newlines kept, no markup or control characters. */
+function cleanArea(key: string, v: unknown, max: number): string {
+  if (typeof v !== "string") throw invalid(`${key} must be text`);
+  const s = v.replace(/\r\n/g, "\n").trim();
+  if (s.length > max) throw invalid(`${key} can be at most ${max} characters`);
+  if (/[<>]/.test(s) || hasControl(s, true)) throw invalid(`${key} must be plain text, without < or >`);
+  return s;
+}
+
+/** settings.texts: supported locales only, each field with its default's limits; empty languages are dropped. */
+CHECKS.texts = (v) => {
+  if (!isRecord(v)) throw invalid("texts must be an object of languages");
+  const out: Record<string, WidgetTexts> = {};
+  for (const [tag, raw] of Object.entries(v)) {
+    const lang = SUPPORTED.find((l) => l.toLowerCase() === tag.toLowerCase());
+    if (!lang) throw invalid(`texts: "${tag}" is not a supported language`);
+    if (out[lang]) throw invalid(`texts: ${lang} is given twice`);
+    if (!isRecord(raw)) throw invalid(`texts.${lang} must be an object`);
+    const k = (f: string) => `texts.${lang}.${f}`;
+    const x: WidgetTexts = {};
+    const put = (f: keyof WidgetTexts, val: string) => val && ((x as Record<string, unknown>)[f] = val);
+    if (raw.greeting !== undefined) put("greeting", cleanArea(k("greeting"), raw.greeting, 300));
+    if (raw.intro !== undefined) put("intro", cleanArea(k("intro"), raw.intro, 200));
+    if (raw.offline_message !== undefined) put("offline_message", cleanArea(k("offline_message"), raw.offline_message, 300));
+    if (raw.title !== undefined) put("title", cleanText(k("title"), raw.title, 40));
+    if (raw.subtitle !== undefined) put("subtitle", cleanText(k("subtitle"), raw.subtitle, 80));
+    if (raw.launcher_label !== undefined) put("launcher_label", cleanText(k("launcher_label"), raw.launcher_label, 24));
+    if (raw.suggestions !== undefined) {
+      const list = CHECKS.suggestions!(raw.suggestions) as string[];
+      if (list.length) x.suggestions = list;
+    }
+    if (raw.topics !== undefined) {
+      if (!isRecord(raw.topics)) throw invalid(`${k("topics")} must be an object`);
+      const labels = Object.entries(raw.topics)
+        .map(([id, l]) => [id, cleanText(k("topics"), l, 40)] as const)
+        .filter(([, l]) => l);
+      if (labels.some(([, l]) => l.length < 2)) throw invalid(`${k("topics")} labels are 2 to 40 characters`);
+      if (labels.length) x.topics = Object.fromEntries(labels);
+    }
+    if (Object.keys(x).length) out[lang] = x;
+  }
+  return out;
+};
+
 function requireAdmin(ws: WsData) {
   const r = ws.members.find((m) => m.user_id === db.meId)?.role;
   if (r !== "owner" && r !== "admin") throw forbidden("Only admins can change the widget");
@@ -185,6 +230,7 @@ export function widgetConfig(ws: WsData, widget?: Widget): WidgetConfig {
     chat_welcome: w.chat_welcome ?? true,
     language: wsSettings.locale_fixed ? brand?.locale || wsSettings.locale || "" : "",
     brand: { name: brand?.name ?? ws.workspace.name, color: brand?.color || wsSettings.brand_color || null },
+    texts: w.texts ?? {},
   };
 }
 

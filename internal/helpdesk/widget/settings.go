@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -20,37 +21,51 @@ import (
 	"github.com/useopendesk/opendesk/internal/db"
 	"github.com/useopendesk/opendesk/internal/helpdesk/brands"
 	"github.com/useopendesk/opendesk/internal/helpdesk/hd"
+	"github.com/useopendesk/opendesk/internal/helpdesk/helpsite"
 	"github.com/useopendesk/opendesk/internal/httpx"
 )
 
 type widgetSettingsPatch struct {
-	Greeting        *string    `json:"greeting,omitempty" maxLength:"2000"`
-	Intro           *string    `json:"intro,omitempty" maxLength:"1000" doc:"Up to 200 characters; \"\" = the translated default"`
-	ChatWelcome     *bool      `json:"chat_welcome,omitempty"`
-	RequireEmail    *bool      `json:"require_email,omitempty"`
-	Enabled         *bool      `json:"enabled,omitempty"`
-	AllowedOrigins  *[]string  `json:"allowed_origins,omitempty" maxItems:"50"`
-	Color           *string    `json:"color,omitempty" maxLength:"7" doc:"#rrggbb, or empty for the workspace brand colour"`
-	Theme           *string    `json:"theme,omitempty" enum:"auto,light,dark"`
-	Position        *string    `json:"position,omitempty" enum:"right,left"`
-	OffsetX         *int       `json:"offset_x,omitempty" minimum:"0" maximum:"200"`
-	OffsetY         *int       `json:"offset_y,omitempty" minimum:"0" maximum:"200"`
-	ZIndex          *int       `json:"z_index,omitempty" minimum:"0" maximum:"2147483647" doc:"0 = the default, above the page"`
-	Launcher        *string    `json:"launcher,omitempty" enum:"icon,label"`
-	LauncherLabel   *string    `json:"launcher_label,omitempty" maxLength:"200"`
-	Radius          *string    `json:"radius,omitempty" enum:"square,soft,round"`
-	Title           *string    `json:"title,omitempty" maxLength:"200"`
-	Subtitle        *string    `json:"subtitle,omitempty" maxLength:"400"`
-	ShowTeam        *bool      `json:"show_team,omitempty"`
-	Suggestions     *[]string  `json:"suggestions,omitempty" maxItems:"10"`
-	Sound           *bool      `json:"sound,omitempty"`
-	Topics          *[]topicIn `json:"topics,omitempty" maxItems:"20" doc:"At most 8; asked before the first message, the pick routes the conversation"`
-	OfflineMessage  *string    `json:"offline_message,omitempty" maxLength:"1000" doc:"Up to 300 characters; \"\" = the translated default"`
-	EmailFollowUp   *bool      `json:"email_follow_up,omitempty"`
-	Attachments     *bool      `json:"attachments,omitempty"`
-	AttachmentTypes *[]string  `json:"attachment_types,omitempty" maxItems:"50" doc:"Ids of the file type catalog (contracts/api.md); [] takes any file but a program or a script"`
-	VoiceMessages   *bool      `json:"voice_messages,omitempty"`
-	VoiceMaxSeconds *int       `json:"voice_max_seconds,omitempty" minimum:"5" maximum:"300" doc:"The longest voice message, in seconds"`
+	Greeting        *string             `json:"greeting,omitempty" maxLength:"2000"`
+	Intro           *string             `json:"intro,omitempty" maxLength:"1000" doc:"Up to 200 characters; \"\" = the translated default"`
+	ChatWelcome     *bool               `json:"chat_welcome,omitempty"`
+	RequireEmail    *bool               `json:"require_email,omitempty"`
+	Enabled         *bool               `json:"enabled,omitempty"`
+	AllowedOrigins  *[]string           `json:"allowed_origins,omitempty" maxItems:"50"`
+	Color           *string             `json:"color,omitempty" maxLength:"7" doc:"#rrggbb, or empty for the workspace brand colour"`
+	Theme           *string             `json:"theme,omitempty" enum:"auto,light,dark"`
+	Position        *string             `json:"position,omitempty" enum:"right,left"`
+	OffsetX         *int                `json:"offset_x,omitempty" minimum:"0" maximum:"200"`
+	OffsetY         *int                `json:"offset_y,omitempty" minimum:"0" maximum:"200"`
+	ZIndex          *int                `json:"z_index,omitempty" minimum:"0" maximum:"2147483647" doc:"0 = the default, above the page"`
+	Launcher        *string             `json:"launcher,omitempty" enum:"icon,label"`
+	LauncherLabel   *string             `json:"launcher_label,omitempty" maxLength:"200"`
+	Radius          *string             `json:"radius,omitempty" enum:"square,soft,round"`
+	Title           *string             `json:"title,omitempty" maxLength:"200"`
+	Subtitle        *string             `json:"subtitle,omitempty" maxLength:"400"`
+	ShowTeam        *bool               `json:"show_team,omitempty"`
+	Suggestions     *[]string           `json:"suggestions,omitempty" maxItems:"10"`
+	Sound           *bool               `json:"sound,omitempty"`
+	Topics          *[]topicIn          `json:"topics,omitempty" maxItems:"20" doc:"At most 8; asked before the first message, the pick routes the conversation"`
+	OfflineMessage  *string             `json:"offline_message,omitempty" maxLength:"1000" doc:"Up to 300 characters; \"\" = the translated default"`
+	EmailFollowUp   *bool               `json:"email_follow_up,omitempty"`
+	Attachments     *bool               `json:"attachments,omitempty"`
+	AttachmentTypes *[]string           `json:"attachment_types,omitempty" maxItems:"50" doc:"Ids of the file type catalog (contracts/api.md); [] takes any file but a program or a script"`
+	VoiceMessages   *bool               `json:"voice_messages,omitempty"`
+	VoiceMaxSeconds *int                `json:"voice_max_seconds,omitempty" minimum:"5" maximum:"300" doc:"The longest voice message, in seconds"`
+	Texts           *map[string]textsIn `json:"texts,omitempty" doc:"The texts in other languages, by supported locale; replaces every language's texts, {} removes them. Each field has its default's limits; empty = the default text"`
+}
+
+// textsIn is the widget's texts in one language; checked like the default ones.
+type textsIn struct {
+	Greeting       string            `json:"greeting,omitempty" maxLength:"2000"`
+	Intro          string            `json:"intro,omitempty" maxLength:"1000"`
+	Title          string            `json:"title,omitempty" maxLength:"200"`
+	Subtitle       string            `json:"subtitle,omitempty" maxLength:"400"`
+	LauncherLabel  string            `json:"launcher_label,omitempty" maxLength:"200"`
+	OfflineMessage string            `json:"offline_message,omitempty" maxLength:"1000"`
+	Suggestions    []string          `json:"suggestions,omitempty" maxItems:"10" doc:"Replaces the default suggestions in this language; empty = the default ones"`
+	Topics         map[string]string `json:"topics,omitempty" doc:"Topic labels by topic id; ids of no topic are dropped"`
 }
 
 type topicIn struct {
@@ -76,17 +91,126 @@ func cleanLabel(field, s string, minLen, maxLen int) (string, error) {
 	return s, nil
 }
 
-func cleanGreeting(s string) (string, error) {
+func cleanGreeting(field, s string) (string, error) {
 	s = strings.TrimSpace(strings.ReplaceAll(s, "\r\n", "\n"))
 	if utf8.RuneCountInString(s) > 300 {
-		return "", httpx.Validation("greeting must be 300 characters or less")
+		return "", httpx.Validation(field + " must be 300 characters or less")
 	}
 	for _, r := range s {
 		if (unicode.IsControl(r) && r != '\n') || unicode.In(r, unicode.Cf) {
-			return "", httpx.Validation("greeting contains characters that are not allowed")
+			return "", httpx.Validation(field + " contains characters that are not allowed")
 		}
 	}
 	return s, nil
+}
+
+// cleanSuggestions checks home screen suggestions: at most 4 distinct ones of 2..60 characters.
+func cleanSuggestions(field string, in []string) ([]string, error) {
+	out := []string{}
+	for _, sg := range in {
+		v, err := cleanLabel(field, sg, 2, 60)
+		if err != nil {
+			return nil, err
+		}
+		if !contains(out, v) {
+			out = append(out, v)
+		}
+	}
+	if len(out) > 4 {
+		return nil, httpx.Validation("at most 4 suggestions")
+	}
+	return out, nil
+}
+
+// cleanTexts checks the texts per language: supported locales only, each field held to its
+// default's limits, topic labels only for the widget's topics. A language with nothing
+// of its own is dropped.
+func cleanTexts(in map[string]textsIn, topics []hd.WidgetTopic) (map[string]hd.WidgetTexts, error) {
+	out := map[string]hd.WidgetTexts{}
+	for tag, t := range in {
+		lang := helpsite.MatchLocale(tag)
+		if lang == "" || !strings.EqualFold(lang, strings.TrimSpace(tag)) {
+			return nil, httpx.Validation(fmt.Sprintf("texts: %q is not a supported language", tag))
+		}
+		if _, dup := out[lang]; dup {
+			return nil, httpx.Validation(fmt.Sprintf("texts: %s is given twice", lang))
+		}
+		var w hd.WidgetTexts
+		var err error
+		f := func(name string) string { return "texts." + lang + "." + name }
+		if w.Greeting, err = cleanGreeting(f("greeting"), t.Greeting); err != nil {
+			return nil, err
+		}
+		if w.Intro, err = cleanText(f("intro"), t.Intro, 200); err != nil {
+			return nil, err
+		}
+		if w.OfflineMessage, err = cleanText(f("offline_message"), t.OfflineMessage, 300); err != nil {
+			return nil, err
+		}
+		if w.Title, err = cleanLabel(f("title"), t.Title, 0, 40); err != nil {
+			return nil, err
+		}
+		if w.Subtitle, err = cleanLabel(f("subtitle"), t.Subtitle, 0, 80); err != nil {
+			return nil, err
+		}
+		if w.LauncherLabel, err = cleanLabel(f("launcher_label"), t.LauncherLabel, 0, 24); err != nil {
+			return nil, err
+		}
+		if w.Suggestions, err = cleanSuggestions(f("suggestions"), t.Suggestions); err != nil {
+			return nil, err
+		}
+		if len(w.Suggestions) == 0 {
+			w.Suggestions = nil
+		}
+		for id, label := range t.Topics {
+			if !slices.ContainsFunc(topics, func(x hd.WidgetTopic) bool { return x.ID == id }) {
+				continue
+			}
+			v, err := cleanLabel(f("topics"), label, 0, 40)
+			if err != nil {
+				return nil, err
+			}
+			if utf8.RuneCountInString(v) == 1 {
+				return nil, httpx.Validation(f("topics") + " labels are 2 to 40 characters")
+			}
+			if v != "" {
+				if w.Topics == nil {
+					w.Topics = map[string]string{}
+				}
+				w.Topics[id] = v
+			}
+		}
+		if !textsEmpty(w) {
+			out[lang] = w
+		}
+	}
+	return out, nil
+}
+
+func textsEmpty(w hd.WidgetTexts) bool {
+	return w.Greeting == "" && w.Intro == "" && w.Title == "" && w.Subtitle == "" && w.LauncherLabel == "" &&
+		w.OfflineMessage == "" && len(w.Suggestions) == 0 && len(w.Topics) == 0
+}
+
+// pruneTopicTexts drops the labels of topics the widget no longer has.
+func pruneTopicTexts(texts map[string]hd.WidgetTexts, topics []hd.WidgetTopic) map[string]hd.WidgetTexts {
+	out := make(map[string]hd.WidgetTexts, len(texts))
+	for lang, w := range texts {
+		labels := map[string]string{}
+		for id, label := range w.Topics {
+			if slices.ContainsFunc(topics, func(x hd.WidgetTopic) bool { return x.ID == id }) {
+				labels[id] = label
+			}
+		}
+		w.Topics = labels
+		if len(labels) == 0 {
+			w.Topics = nil
+		}
+		if !textsEmpty(w) {
+			out[lang] = w
+		}
+	}
+	return out
 }
 
 // cleanOrigin accepts https://host[:port], or http:// for localhost only, with no path.
@@ -123,7 +247,7 @@ func cleanOrigin(raw string) (string, error) {
 func applyPatch(ctx context.Context, q db.Querier, wid uuid.UUID, w hd.WidgetSettings, b widgetSettingsPatch) (hd.WidgetSettings, []string, error) {
 	var fields []string
 	if b.Greeting != nil {
-		g, err := cleanGreeting(*b.Greeting)
+		g, err := cleanGreeting("greeting", *b.Greeting)
 		if err != nil {
 			return w, nil, err
 		}
@@ -239,18 +363,9 @@ func applyPatch(ctx context.Context, q db.Querier, wid uuid.UUID, w hd.WidgetSet
 		fields = append(fields, "offline_message")
 	}
 	if b.Suggestions != nil {
-		out := []string{}
-		for _, sg := range *b.Suggestions {
-			v, err := cleanLabel("each suggestion", sg, 2, 60)
-			if err != nil {
-				return w, nil, err
-			}
-			if !contains(out, v) {
-				out = append(out, v)
-			}
-		}
-		if len(out) > 4 {
-			return w, nil, httpx.Validation("at most 4 suggestions")
+		out, err := cleanSuggestions("each suggestion", *b.Suggestions)
+		if err != nil {
+			return w, nil, err
 		}
 		w.Suggestions = out
 		fields = append(fields, "suggestions")
@@ -261,7 +376,16 @@ func applyPatch(ctx context.Context, q db.Querier, wid uuid.UUID, w hd.WidgetSet
 			return w, nil, err
 		}
 		w.Topics = topics
+		w.Texts = pruneTopicTexts(w.Texts, topics)
 		fields = append(fields, "topics")
+	}
+	if b.Texts != nil {
+		texts, err := cleanTexts(*b.Texts, w.Topics)
+		if err != nil {
+			return w, nil, err
+		}
+		w.Texts = texts
+		fields = append(fields, "texts")
 	}
 	if b.AllowedOrigins != nil {
 		if len(*b.AllowedOrigins) > 20 {

@@ -221,6 +221,7 @@ export function defaultWidget(): WidgetSettings {
     attachment_types: [],
     voice_messages: false,
     voice_max_seconds: 60,
+    texts: {},
   };
 }
 

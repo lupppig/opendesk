@@ -188,9 +188,10 @@ type widgetConfig struct {
 			Look      bots.Look  `json:"look" doc:"Drawn with the shared renderer (contracts/bots.md)"`
 			Greeting  string     `json:"greeting" doc:"The bot's opening message; empty = the widget's greeting"`
 		} `json:"bot" doc:"The bot the AI agent answers as here (contracts/bots.md)"`
-		Topics         []configTopic `json:"topics" doc:"Asked before the first message; send the pick as topic_id"`
-		Open           bool          `json:"open" doc:"Within the business hours of the widget's team, else the workspace's; true without hours"`
-		OfflineMessage string        `json:"offline_message" doc:"Shown while closed; empty = the translated default"`
+		Topics         []configTopic             `json:"topics" doc:"Asked before the first message; send the pick as topic_id"`
+		Open           bool                      `json:"open" doc:"Within the business hours of the widget's team, else the workspace's; true without hours"`
+		OfflineMessage string                    `json:"offline_message" doc:"Shown while closed; empty = the translated default"`
+		Texts          map[string]hd.WidgetTexts `json:"texts" doc:"The texts in other languages, by locale: the widget shows the visitor's language's own, field by field, else the default texts above"`
 		Brand          struct {
 			Name  string `json:"name"`
 			Color string `json:"color" doc:"#rrggbb, the brand's colour, else the workspace brand_color"`
@@ -380,6 +381,7 @@ func (h *handler) registerPublic(api huma.API) {
 				return nil, httpx.Wrap(err)
 			}
 			b.Intro, b.ChatWelcome, b.OfflineMessage = ws.Intro, ws.ChatWelcome, ws.OfflineMessage
+			b.Texts = ws.Texts
 			return out, nil
 		})
 

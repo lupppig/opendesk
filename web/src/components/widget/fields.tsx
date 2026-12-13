@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { TextInput } from "@/components/ui/input";
 import { Tooltip } from "@/components/ui/tooltip";
 import { SortableList } from "@/components/settings2/Sortable";
-import type { Bot, Member, WidgetBot, WidgetConfig, WidgetSettings, Workspace } from "@/lib/api/types";
+import type { Bot, Member, WidgetBot, WidgetConfig, WidgetSettings, WidgetTexts, Workspace } from "@/lib/api/types";
 import { OLLIE_LOOK } from "@/lib/botlook";
 import { cn } from "@/lib/cn";
 import { fileTypeExtensions } from "./fileTypes";
@@ -119,7 +119,7 @@ export function suggestionProblem(s: string): "short" | "long" | "markup" | null
 }
 
 /** Up to four prompts on the home screen, edited in place and reordered by drag or keyboard. */
-export function SuggestionsEditor({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+export function SuggestionsEditor({ value, onChange, empty }: { value: string[]; onChange: (v: string[]) => void; empty?: string }) {
   const { t } = useTranslation("settingsDev");
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -194,7 +194,7 @@ export function SuggestionsEditor({ value, onChange }: { value: string[]; onChan
             {error}
           </p>
         ) : (
-          <p className="text-[12px] text-fg-4">{!value.length ? t("widget.suggestionsEmpty") : null}</p>
+          <p className="text-[12px] text-fg-4">{!value.length ? (empty ?? t("widget.suggestionsEmpty")) : null}</p>
         )}
         <span className="mono shrink-0 text-[11px] tabular-nums text-fg-4">
           {value.length} / {LIMITS.suggestions}
@@ -202,6 +202,43 @@ export function SuggestionsEditor({ value, onChange }: { value: string[]; onChan
       </div>
     </div>
   );
+}
+
+/** The settings as a visitor reading `lang` sees them: its own texts, field by field, else the default ones. */
+export function withTexts(s: WidgetSettings, lang: string): WidgetSettings {
+  const x = lang ? s.texts?.[lang] : undefined;
+  if (!x) return s;
+  const pick = (own: string | undefined, def: string) => (own?.trim() ? own : def);
+  const suggestions = (x.suggestions ?? []).map(tidy).filter((v) => v.length >= 2);
+  return {
+    ...s,
+    greeting: pick(x.greeting, s.greeting),
+    intro: pick(x.intro, s.intro),
+    title: pick(x.title, s.title),
+    subtitle: pick(x.subtitle, s.subtitle),
+    launcher_label: pick(x.launcher_label, s.launcher_label),
+    offline_message: pick(x.offline_message, s.offline_message),
+    suggestions: suggestions.length ? suggestions : s.suggestions,
+    topics: s.topics.map((tp) => ({ ...tp, label: pick(x.topics?.[tp.id], tp.label) })),
+  };
+}
+
+/** What goes up for settings.texts: trimmed like the server stores them, empty fields and languages left out. */
+export function textsForSave(texts: Record<string, WidgetTexts>): Record<string, WidgetTexts> {
+  const out: Record<string, WidgetTexts> = {};
+  for (const [lang, x] of Object.entries(texts)) {
+    const y: WidgetTexts = {};
+    for (const k of ["greeting", "intro", "offline_message"] as const) if (x[k]?.trim()) y[k] = x[k]!.replace(/\r\n/g, "\n").trim();
+    for (const k of ["title", "subtitle", "launcher_label"] as const) if (x[k]?.trim()) y[k] = tidy(x[k]!);
+    const sg = (x.suggestions ?? []).map(tidy).filter(Boolean);
+    if (sg.length) y.suggestions = sg;
+    const topics = Object.entries(x.topics ?? {})
+      .map(([id, l]) => [id, tidy(l)] as const)
+      .filter(([id, l]) => l && !id.startsWith("new_"));
+    if (topics.length) y.topics = Object.fromEntries(topics);
+    if (Object.keys(y).length) out[lang] = y;
+  }
+  return out;
 }
 
 /** The default bot before the bots load. */

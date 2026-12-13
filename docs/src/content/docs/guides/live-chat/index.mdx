@@ -180,6 +180,14 @@ An email address a visitor types in the chat proves nothing on its own: anyone c
 - **Intro**: the line under the greeting when a visitor starts a new chat. Empty shows a translated default. Turn off **Welcome text in a new chat** to open new chats empty.
 - **Sound for new replies**: a soft chime while the visitor's tab is in the background.
 
+### Texts in more languages
+
+The widget's own words (buttons, hints, the empty-chat line) follow each visitor's language: the page's `data-lang` or `opendesk("locale", "nl")`, else their browser, else the brand's language. The texts you write follow it too once you write them in that language.
+
+Under **Languages**, click **Add language** and pick one. The tabs, and the switch beside each text section, pick the language the fields edit: the launcher label, the title and subtitle, the greeting, the intro, the suggestions, the topic labels and the away message. Each field shows the default text as its hint; a field left empty shows the default text to visitors in that language. A visitor whose language you have not added sees the default texts. The preview shows the language you are editing.
+
+The limits are the same in every language. Remove a language with its **×**; its texts go when you save. A greeting you never changed, and an empty intro, subtitle or away message, already show in the visitor's language without adding one.
+
 ### Change it from your own CSS
 
 The settings above apply to every screen size. To change the position or colour for one of them, set these CSS variables from your site's stylesheet. They win over the widget's settings, and need no `!important`:

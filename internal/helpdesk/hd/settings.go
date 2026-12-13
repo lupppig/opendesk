@@ -20,6 +20,19 @@ type WidgetTopic struct {
 	TeamID *uuid.UUID `json:"team_id"`
 }
 
+// WidgetTexts is a widget's texts in one language (WidgetSettings.Texts). An empty field,
+// or a topic with no label here, shows the default text.
+type WidgetTexts struct {
+	Greeting       string            `json:"greeting,omitempty"`
+	Intro          string            `json:"intro,omitempty"`
+	Title          string            `json:"title,omitempty"`
+	Subtitle       string            `json:"subtitle,omitempty"`
+	LauncherLabel  string            `json:"launcher_label,omitempty"`
+	OfflineMessage string            `json:"offline_message,omitempty"`
+	Suggestions    []string          `json:"suggestions,omitempty" doc:"Replaces the default suggestions in this language; empty = the default ones"`
+	Topics         map[string]string `json:"topics,omitempty" doc:"Topic labels by topic id"`
+}
+
 // WidgetSettings lives in widgets.settings. The default brand's first widget is also
 // mirrored to workspaces.settings.widget, where workspace-wide readers (the AI agent's
 // name) find it.
@@ -57,6 +70,9 @@ type WidgetSettings struct {
 	// VoiceMessages lets visitors record voice messages of up to VoiceMaxSeconds.
 	VoiceMessages   bool `json:"voice_messages"`
 	VoiceMaxSeconds int  `json:"voice_max_seconds"`
+	// Texts holds the widget's texts in other languages, by supported locale; the fields
+	// above are the default for every language without its own.
+	Texts map[string]WidgetTexts `json:"texts" doc:"The texts in other languages, by locale (contracts/api.md \"Widget\"); a field left out shows the default text"`
 }
 
 // The range of a widget's longest voice message, in seconds.
@@ -70,7 +86,7 @@ func DefaultWidgetSettings() WidgetSettings {
 	return WidgetSettings{Greeting: "Hi! How can we help?", Enabled: true, AllowedOrigins: []string{},
 		Theme: "auto", Position: "right", OffsetX: 20, OffsetY: 20, Launcher: "icon", Radius: "soft",
 		ChatWelcome: true, ShowTeam: true, Suggestions: []string{}, Topics: []WidgetTopic{}, EmailFollowUp: true, Attachments: true,
-		AttachmentTypes: []string{}, VoiceMaxSeconds: 60}
+		AttachmentTypes: []string{}, VoiceMaxSeconds: 60, Texts: map[string]WidgetTexts{}}
 }
 
 // UnmarshalJSON fills keys missing from a stored document with their defaults.
@@ -110,6 +126,9 @@ func (w *WidgetSettings) normalize() {
 	}
 	if w.Topics == nil {
 		w.Topics = []WidgetTopic{}
+	}
+	if w.Texts == nil {
+		w.Texts = map[string]WidgetTexts{}
 	}
 	if w.VoiceMaxSeconds < MinVoiceSeconds || w.VoiceMaxSeconds > MaxVoiceSeconds {
 		w.VoiceMaxSeconds = d.VoiceMaxSeconds

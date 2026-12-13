@@ -4,7 +4,7 @@
 import { Fragment, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { aiHandling, isAiAnswer, latestAiAnswer, teamReplied } from "./ai";
-import { canAttach, fileProblem, readBot } from "./config";
+import { canAttach, fileProblem, localized, readBot } from "./config";
 import { homeConversations, isFinished, sortConversations } from "./conversations";
 import { NEW, type Controller } from "./controller";
 import { canRecord, clock, useRecorder, VoicePlayer, type Recording } from "./voice";
@@ -60,7 +60,7 @@ export function App({ c }: { c: Controller }) {
   // The panel stays mounted for its exit, so closing eases out instead of vanishing.
   const [shown, setShown] = useState(s.open);
   const [leaving, setLeaving] = useState(false);
-  const cfg = s.config;
+  const cfg = localized(s.config, s.lang);
 
   useEffect(() => {
     c.announce = (text) => {
@@ -243,7 +243,8 @@ function greeting(g: string | null | undefined) {
   const v = g?.trim();
   return !v || STOCK_GREETINGS.has(v.toLowerCase()) ? t("greeting") : v;
 }
-const STOCK_GREETINGS = new Set(["hi there. how can we help?", "hi there! how can we help?"]);
+// The greetings opendesk wrote, the server's default among them (DefaultWidgetSettings).
+const STOCK_GREETINGS = new Set(["hi there. how can we help?", "hi there! how can we help?", "hi! how can we help?"]);
 
 function Logo({ cfg }: { cfg: WidgetConfig | null }) {
   const name = titleOf(cfg);
@@ -256,7 +257,7 @@ function Logo({ cfg }: { cfg: WidgetConfig | null }) {
 
 function Home({ c }: { c: Controller }) {
   const s = useStore(c.store);
-  const cfg = s.config;
+  const cfg = localized(s.config, s.lang);
   const convs = s.conversations;
   // The home screen lists the conversations that matter now; "See older conversations" swaps in all of them.
   const [allConvs, setAllConvs] = useState(false);
@@ -386,7 +387,7 @@ function Thread({
   setFileNote: (note: string) => void;
 }) {
   const s = useStore(c.store);
-  const cfg = s.config;
+  const cfg = localized(s.config, s.lang);
   const bot = botOf(cfg);
   const key = s.active ?? NEW;
   const msgs = s.messages[key];
@@ -609,7 +610,7 @@ function TopicPicker({ c }: { c: Controller }) {
       <b id="od-pick-h">{t("topicsTitle")}</b>
       <p>{t("topicsHint")}</p>
       <div class="card">
-        <Topics topics={s.config?.topics ?? []} labelledBy="od-pick-h" disabled={!s.session} onPick={(id) => void c.pickTopic(id)} />
+        <Topics topics={localized(s.config, s.lang)?.topics ?? []} labelledBy="od-pick-h" disabled={!s.session} onPick={(id) => void c.pickTopic(id)} />
       </div>
     </div>
   );
