@@ -288,7 +288,7 @@ func (s *Service) ftsKB(ctx context.Context, wid uuid.UUID, brand *uuid.UUID, sl
 			rows.Close()
 			return nil, err
 		}
-		text := hd.HTMLToText(body)
+		text := hd.ArticleText(body)
 		capWords := 8
 		if forAnswer {
 			capWords = len(words)
@@ -336,7 +336,7 @@ func (s *Service) document(ctx context.Context, q db.Querier, wid uuid.UUID, kin
 		if err != nil {
 			return "", false, err
 		}
-		return strings.TrimSpace(title + "\n\n" + excerpt + "\n\n" + hd.HTMLToText(body)), true, nil
+		return strings.TrimSpace(title + "\n\n" + excerpt + "\n\n" + hd.ArticleText(body)), true, nil
 	case "ticket":
 		tc, err := s.loadTicketCtx(ctx, q, wid, id, true)
 		if err != nil {

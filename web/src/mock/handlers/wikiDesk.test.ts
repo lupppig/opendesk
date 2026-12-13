@@ -90,9 +90,9 @@ describe("mock wiki desk", () => {
     expect(r.body.left_out).toBe(2);
     expect(a).toMatchObject({ title: "Refunds runbook", status: "draft", collection_id: collection.id });
     expect(a.body_html).toContain(`See #${t.number} ${t.subject} and Other.`);
-    expect(a.body_html).toContain("<blockquote><p>Be kind.</p></blockquote>");
+    expect(a.body_html).toMatch(/<div [^>]*data-type="callout"[^>]*><p>Be kind\.<\/p><\/div>/);
     expect(a.body_html).toContain('<a href="https://example.com/a.pdf">Policy</a>');
-    expect(a.body_html).not.toContain("data-type");
+    expect(a.body_html).not.toMatch(/data-type="(ticket|page|database|file)"/);
     expect((await json("GET", `/v1/kb/articles/${a.id}`)).body.id).toBe(a.id);
   });
 

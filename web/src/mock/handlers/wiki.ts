@@ -2140,12 +2140,9 @@ export function articleFromWiki(html: string): { html: string; leftOut: number }
     el.replaceWith(a);
   });
   doc.querySelectorAll("img").forEach((el) => !/^https:/.test(el.getAttribute("src") ?? "") && (el.remove(), leftOut++));
-  doc.querySelectorAll('div[data-type="callout"]').forEach((el) => {
-    const q = doc.createElement("blockquote");
-    q.append(...el.childNodes);
-    el.replaceWith(q);
-  });
-  doc.querySelectorAll('div[data-type="toc"], div[data-type="tickets"], hr').forEach((el) => el.remove());
+  // Callouts, toggles, tables, columns, to-dos and dividers are article blocks too (hd.SanitizeArticle).
+  doc.querySelectorAll('div[data-type="toc"], div[data-type="tickets"]').forEach((el) => el.remove());
+  doc.querySelectorAll("[data-block-id]").forEach((el) => el.removeAttribute("data-block-id"));
   return { html: doc.body.innerHTML, leftOut };
 }
 

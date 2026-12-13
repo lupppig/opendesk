@@ -381,10 +381,11 @@ func (p *page) ShortDate(t time.Time) string {
 func (p *page) QueryLen() int { return utf8.RuneCountInString(strings.TrimSpace(p.Query)) }
 
 // articleBody is an article's or changelog entry's stored HTML for the page of the help
-// center at base: sanitized again, with every link to one of our files (a plain path, or a
-// signed link an older body kept) at the help center's own /_help/files/<id>.
+// center at base: sanitized again, laid out (captioned images, scrolling tables), with every
+// link to one of our files (a plain path, or a signed link an older body kept) at the help
+// center's own /_help/files/<id>.
 func articleBody(raw, base string) template.HTML {
-	return template.HTML(kb.PublicBody(hd.SanitizeRich(raw), base))
+	return template.HTML(kb.PublicBody(hd.ArticleLayout(hd.SanitizeArticle(raw)), base))
 }
 
 // render executes the page into a buffer.

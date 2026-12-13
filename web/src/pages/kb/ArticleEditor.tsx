@@ -4,7 +4,8 @@ import type { Editor } from "@tiptap/react";
 import { Check, ChevronDown, ChevronRight, ExternalLink, Eye, Folder, MoreHorizontal, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { BackLink } from "@/components/layout";
-import { RichEditor, Toolbar, type RichEditorHandle } from "@/components/editor/RichEditor";
+import { Toolbar, type RichEditorHandle } from "@/components/editor/RichEditor";
+import { ArticleBodyEditor } from "@/components/kb/ArticleBodyEditor";
 import { Avatar } from "@/components/ui/avatar";
 import { ArticleStatus } from "@/components/kb/ArticleStatus";
 import { Button } from "@/components/ui/button";
@@ -202,18 +203,23 @@ function EditorScreen({ article }: { article: KbArticle | null }) {
 
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  const upload = async (file: File) => {
+  const uploadAll = async (files: File[]) => {
     setUploading(true);
     try {
-      const a = await api.attachments.upload(file);
-      // The signed URL shows the image while editing; saving stores it as its plain path and
-      // makes the file the article's own, served from the help center once published.
-      // Only escape it for the attribute.
-      const src = a.url.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
-      const alt = file.name.replace(/\.[^.]+$/, "").replace(/[<>"]/g, "");
-      editorRef.current?.insertHtml(`<img src="${src}" alt="${alt}">`);
-    } catch (e) {
-      toast.error(e, t("editor.uploadFailed"));
+      for (const file of files.slice(0, 10)) {
+        try {
+          const a = await api.attachments.upload(file);
+          // The signed URL shows the image while editing; saving stores it as its plain path and
+          // makes the file the article's own, served from the help center once published.
+          editorRef.current?.editor
+            ?.chain()
+            .focus()
+            .setImage({ src: a.url, alt: file.name.replace(/\.[^.]+$/, "") })
+            .run();
+        } catch (e) {
+          toast.error(e, t("editor.uploadFailed"));
+        }
+      }
     } finally {
       setUploading(false);
     }
@@ -455,26 +461,28 @@ function EditorScreen({ article }: { article: KbArticle | null }) {
               <Toolbar editor={editor} full onImage={() => fileRef.current?.click()} end={uploading ? <span className="pr-2 text-xs text-fg-4">{t("editor.uploading")}</span> : undefined} />
             </div>
           )}
-          <RichEditor
+          <ArticleBodyEditor
             ref={editorRef}
             value={draft.body_html}
             onChange={(html) => set({ body_html: html })}
-            toolbar="none"
             editable={canEdit}
             placeholder={t("editor.bodyPlaceholder")}
             ariaLabel="Article body"
+            onPickImage={() => fileRef.current?.click()}
+            onImages={(files) => void uploadAll(files)}
             className="mt-6"
-            contentClassName="prose-lg min-h-[360px] px-0"
+            contentClassName="prose-lg"
           />
           <input
             ref={fileRef}
             type="file"
             accept="image/*"
             hidden
+            multiple
             onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void upload(f);
+              const files = [...(e.target.files ?? [])];
               e.target.value = "";
+              if (files.length) void uploadAll(files);
             }}
           />
         </div>

@@ -410,6 +410,18 @@
     "print": {
       "menu": "Vytisknout nebo uložit jako PDF",
       "shortcut": "Mod+P"
+    },
+    "table": {
+      "rowAbove": "Přidat řádek nad",
+      "rowBelow": "Přidat řádek pod",
+      "columnLeft": "Přidat sloupec vlevo",
+      "columnRight": "Přidat sloupec vpravo",
+      "headerRow": "Řádek záhlaví",
+      "mergeOrSplit": "Sloučit nebo rozdělit buňky",
+      "delete": "Smazat",
+      "deleteRow": "Smazat řádek",
+      "deleteColumn": "Smazat sloupec",
+      "deleteTable": "Smazat tabulku"
     }
   },
   "cover": {

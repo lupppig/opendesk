@@ -400,6 +400,18 @@
     "print": {
       "menu": "Print or save as PDF",
       "shortcut": "Mod+P"
+    },
+    "table": {
+      "rowAbove": "Add a row above",
+      "rowBelow": "Add a row below",
+      "columnLeft": "Add a column to the left",
+      "columnRight": "Add a column to the right",
+      "headerRow": "Header row",
+      "mergeOrSplit": "Merge or split cells",
+      "delete": "Delete",
+      "deleteRow": "Delete row",
+      "deleteColumn": "Delete column",
+      "deleteTable": "Delete table"
     }
   },
   "cover": {

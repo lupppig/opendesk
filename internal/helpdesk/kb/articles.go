@@ -55,7 +55,7 @@ func cleanTitle(s string) (string, error) {
 	return hd.Truncate(s, 200), nil
 }
 
-func deriveExcerpt(body string) string { return hd.Excerpt(hd.HTMLToText(body), excerptDerived) }
+func deriveExcerpt(body string) string { return hd.Excerpt(hd.ArticleText(body), excerptDerived) }
 
 func cleanExcerpt(s string) string {
 	return hd.Truncate(strings.Join(strings.Fields(hd.HTMLToText(s)), " "), excerptMax)
@@ -267,7 +267,7 @@ func registerArticles(d *deps.Deps, api huma.API) {
 				// A derived excerpt follows the body; one written by hand stays until replaced.
 				wasDerived := cur.Excerpt == deriveExcerpt(cur.BodyHTML)
 				if b.BodyHTML != nil {
-					cur.BodyHTML = hd.SanitizeRich(*b.BodyHTML)
+					cur.BodyHTML = hd.SanitizeArticle(*b.BodyHTML)
 				}
 				cur.BodyHTML = hd.PlainFiles(cur.BodyHTML)
 				switch {
@@ -369,7 +369,7 @@ func createArticle(ctx context.Context, d *deps.Deps, p *auth.Principal, b kbArt
 	if status == "" {
 		status = "draft"
 	}
-	body := hd.PlainFiles(hd.SanitizeRich(b.BodyHTML))
+	body := hd.PlainFiles(hd.SanitizeArticle(b.BodyHTML))
 	excerpt := ""
 	if b.Excerpt != nil {
 		excerpt = cleanExcerpt(*b.Excerpt)

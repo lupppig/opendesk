@@ -33,10 +33,10 @@ func TestArticleFromWiki(t *testing.T) {
 		t.Fatalf("%+v left %d", a, out.LeftOut)
 	}
 	if !strings.Contains(a.BodyHTML, "<h2>Refunds</h2>") || !strings.Contains(a.BodyHTML, "Ask Anna Agent first.") ||
-		!strings.Contains(a.BodyHTML, "<blockquote><p>Careful</p></blockquote>") {
+		!strings.Contains(a.BodyHTML, `<div data-type="callout" data-tone="blue"><p>Careful</p></div>`) {
 		t.Fatalf("body %s", a.BodyHTML)
 	}
-	for _, gone := range []string{"mention", "data-", "/v1/attachments"} {
+	for _, gone := range []string{"mention", "data-id", "/v1/attachments"} {
 		if strings.Contains(a.BodyHTML, gone) {
 			t.Fatalf("%q in %s", gone, a.BodyHTML)
 		}

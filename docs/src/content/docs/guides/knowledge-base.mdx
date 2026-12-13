@@ -38,7 +38,7 @@ Click **New collection**, give it a **Name**, and a **Description** that shows u
 </Step>
 <Step title="Write the article">
 
-Click **New article**. Pick its collection at the top, then write a title, a one-line summary for search results, and the body. Use headings so readers can scan, and drop images straight into the text.
+Click **New article**. Pick its collection at the top, then write a title, a one-line summary for search results, and the body. Use headings so readers can scan, drop or paste images straight into the text, and press `/` for tables, callouts and the other blocks in [Format an article](#format-an-article).
 
 <Screenshot src="/guides/kb/editor" alt="The article editor: the collection picker ringed as 1, the title and summary as 2, the formatting toolbar as 3, the article's URL as 4, Save with the more actions menu as 5, and the Brand picker as 6" />
 
@@ -46,7 +46,7 @@ Click **New article**. Pick its collection at the top, then write a title, a one
 
 1. **Collection**: where it appears in the help center.
 2. **Title and summary**: the summary shows in search results and collection lists.
-3. **Toolbar**: headings, bold, italic, strikethrough, links, lists, quotes, code and images.
+3. **Toolbar**: headings, bold, italic, strikethrough, links, lists, quotes, code and images. Everything else is a `/` away.
 4. **URL**: the article's address in the help center. It sits under its collection's, such as `/c/billing/update-payment-method`, so two collections can each have an article called `getting-started`. When you change it, move the article to another collection or rename a collection, the old address keeps working and leads to the new one.
 5. **Save** and **more actions**: a new article has **Save draft** and **Publish** instead.
 6. **Brand**: which help centers show the article. It follows its collection when the collection belongs to a brand.
@@ -71,6 +71,28 @@ Click **Publish** and the article is live in the help center and its search. To 
 
 </Callout>
 
+## Format an article
+
+Articles are written with the same editor as the [wiki](/guides/wiki/), with the blocks that make sense for customers. Type `/` on an empty line, or anywhere in the text, and pick one:
+
+| Block | What readers see |
+| --- | --- |
+| Headings 1 to 3, text, bulleted and numbered lists | The article's structure. Paste Markdown and it becomes blocks. |
+| To-do list | Steps with a box each, ticked or not. Readers can't tick them. |
+| Toggle list, toggle heading | A line that opens to show what's under it, such as a long answer or an FAQ. |
+| Quote, callout | A quote, or a tinted box with an icon for a tip, a note or a warning. Click the icon to change it, and pick its colour from the block's handle. |
+| Table | Rows and columns. With the cursor in a table, the bar above it adds rows and columns, turns the header row on or off, merges or splits cells and deletes a row, a column or the table. Wide tables scroll sideways on a phone. |
+| Columns | Two or three columns side by side. They stack on a phone. |
+| Code | A code block with its language, picked from the list on the block. |
+| Image | An uploaded image or one from the web. Drag its edges to resize it, pick its alignment, and select it to write a caption. |
+| Divider | A line between sections. |
+
+Select text for the toolbar over it: bold, italic, underline, strikethrough, inline code, a link and colour. Text colours and highlights use the same nine tones as the wiki, and the handle beside a block turns it into another kind, colours it, moves it, duplicates it or deletes it.
+
+The help center shows every block the way the editor does, in light and dark. Ollie and search read tables row by row and to-dos with their state, so answers drawn from an article keep its meaning.
+
+Wiki blocks that point at your team's own things don't exist in articles: mentions of teammates, links to wiki pages, tickets and contacts, synced blocks, databases, files, embeds and buttons.
+
 ## Draft an article from tickets
 
 When the same question keeps coming in, let Ollie turn the answers into an article. Click **Draft from tickets**, add up to 10 tickets that answer the question, or describe the topic, then click **Draft article**.
@@ -83,7 +105,7 @@ Ollie writes the draft in your help center's language: the default brand's, else
 
 When your team already explained something in the [wiki](/guides/wiki/), open the page's **More actions** menu and choose **Publish to help center**. Pick a title, a collection and, with several brands, a brand, then **Create draft**. The article starts as a draft copy of the page: check it here and publish it when it is ready.
 
-Mentions of teammates, tickets and contacts keep only their text, and the wiki's own files and databases stay in the wiki. Nothing stays linked, so later edits of the page don't change the article. See [Publish a page to the help center](/guides/wiki-desk/#publish-a-page-to-the-help-center).
+Tables, callouts, toggles, columns and the other blocks articles have come across as they are. Mentions of teammates, tickets and contacts keep only their text, and the wiki's own files and databases stay in the wiki. Nothing stays linked, so later edits of the page don't change the article. See [Publish a page to the help center](/guides/wiki-desk/#publish-a-page-to-the-help-center).
 
 ## The help center
 

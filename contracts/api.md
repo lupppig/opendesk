@@ -721,7 +721,7 @@ Each value is overridable: `NOTIFY_EMAIL_DELAY`, `NOTIFY_EMAIL_COOLDOWNS` (e.g. 
 | GET/PATCH | `/v1/triage` | GET members → `TriageSettings`; PATCH admin `{auto_triage?, fields?, assign_after_triage?, threshold?}` → `TriageSettings` (stored in `settings.ai`, contracts/ai.md). Audit `triage.updated` |
 | CRUD | `/v1/automations` | |
 | CRUD | `/v1/imports`, `/v1/imports/{id}` | admin users only (reads also API keys with `settings:read`). History imports from Zendesk, Help Scout, Freshdesk, Intercom, Front, FreeScout and CSV files: check, CSV upload, start, pause, resume, cancel, sync, undo and credential removal; see `contracts/imports.md` |
-| CRUD | `/v1/kb/collections`, `/v1/kb/articles` | articles list supports `collection_id`, `status`, `q` and `for_brand_id` (what that brand shows: its own articles and those of every brand; the composer's and assistant's scope for a ticket's brand); both lists `brand_id` (a brand id, or `none` for what every brand shows; an article's brand is its collection's when that has one). Create and PATCH take `brand_id` (a brand of the workspace, or null). An article's `slug` is unique among the articles of its collection (or of none), so two collections may each have `getting-started`: a taken slug is `409`, and so is moving an article (`collection_id`) into a collection where its slug is taken without a new `slug`. Changing an article's slug or collection, a collection's slug, or deleting a collection (its articles leave it, each keeping its slug where it is free among articles in no collection, else taking `<slug>-2` and so on) keeps the old help-center address leading to the new one (`kb_redirects`, contracts/teams.md "Serving"). Images: see "Article and changelog files" below |
+| CRUD | `/v1/kb/collections`, `/v1/kb/articles` | articles list supports `collection_id`, `status`, `q` and `for_brand_id` (what that brand shows: its own articles and those of every brand; the composer's and assistant's scope for a ticket's brand); both lists `brand_id` (a brand id, or `none` for what every brand shows; an article's brand is its collection's when that has one). Create and PATCH take `brand_id` (a brand of the workspace, or null). An article's `slug` is unique among the articles of its collection (or of none), so two collections may each have `getting-started`: a taken slug is `409`, and so is moving an article (`collection_id`) into a collection where its slug is taken without a new `slug`. Changing an article's slug or collection, a collection's slug, or deleting a collection (its articles leave it, each keeping its slug where it is free among articles in no collection, else taking `<slug>-2` and so on) keeps the old help-center address leading to the new one (`kb_redirects`, contracts/teams.md "Serving"). What a body may hold: "Article body" below. Images: see "Article and changelog files" below |
 | POST | `/v1/kb/articles/from-wiki` | `{page_id, title?, collection_id?, brand_id?}` → 201 `{article: KbArticle, left_out: number}`: a draft copy of a wiki page the caller can see (agent; `kb:write` and `wiki:read`). Wiki blocks become their article equivalents (callouts as quotes, toggles as a bold line and their text, tables as lines, math as code); mentions of teammates and links to wiki pages keep only their text; the workspace's own files and images, databases, ticket lists and subpage links stay in the wiki and are counted in `left_out`. A page without a title needs `title`. Nothing stays linked (`contracts/wiki.md` "Publishing") |
 | CRUD | `/v1/changelog/entries` | Changelog ("Changelog" below). Reads: members and `changelog:read`; writes: agents and `changelog:write`. List: newest first by `published_at`, else `updated_at` (drafts); `status` (`draft`; `published`: live, dated now or earlier; `scheduled`: published with a future date), `category`, `q`, `brand_id` (a brand, or `none`), `for_brand_id`. Create `{title, slug?, body_html?, excerpt?, categories?, status?, published_at?, brand_id?}`; PATCH the same, where `published_at: null` dates it when it is next published. Events `changelog_entry.created` / `.updated` / `.deleted`. Images: see "Article and changelog files" below |
 | GET | `/v1/changelog/categories` | members and `changelog:read` → `{name, count}[]`: the categories the workspace's entries use, most used first |
@@ -1244,11 +1244,41 @@ Product updates a workspace publishes on its help centers (contracts/teams.md "S
 - `categories` are free names (up to 5 per entry, 32 characters each, whitespace collapsed); a second spelling
   of one already on the entry is dropped. Filters match them without case. Pages and the app colour each by its
   name (`toneFor`).
-- Body HTML goes through the same sanitizer as articles; images are `/v1/attachments/...` uploads or https URLs
-  ("Article and changelog files").
+- Body HTML is the rich-text allowlist (`hd.SanitizeRich`, without the article blocks of "Article body");
+  images are `/v1/attachments/...` uploads or https URLs ("Article and changelog files").
 - A brand's entries go with it when it is deleted (`changelog_entry.deleted` each); null is every brand.
 - The slug is taken from the title unless given; a slug in use is `409 conflict`. Entries and articles have
   separate slugs.
+
+#### Article body
+
+An article's `body_html` is sanitized with `hd.SanitizeArticle` as it is created, edited, imported or published
+from the wiki, and again as the help center shows it: the rich-text allowlist (paragraphs, headings, lists,
+quotes, code, links, images from https or our attachments) and the wiki blocks that read the same for anyone,
+each value checked as the wiki's are (contracts/wiki.md "Blocks"):
+
+| block | HTML |
+| --- | --- |
+| alignment | `style="text-align: left\|center\|right\|justify"` on `p`, `h1`..`h3`; no other style |
+| block colour | `data-color` and `data-bg` on `p`, `h1`..`h3`, `li`, lists, `blockquote`, `details`: the wiki's nine tones |
+| inline colour | `<span data-color>`, `<mark data-bg>` |
+| to-do list | `<ul data-type="taskList"><li data-type="taskItem" data-checked="true\|false">`; the checkbox is drawn, never stored |
+| toggle, toggle heading | `<details data-heading="1\|2\|3"><summary>…</summary><div data-type="detailsContent">…</div></details>` |
+| callout | `<div data-type="callout" data-icon="<emoji>" data-tone="<tone>">blocks</div>` |
+| columns | `<div data-type="columns">` holding `<div data-type="column">` |
+| code | `<pre><code class="language-<name>">` |
+| image | `<img src alt data-width="1..100" data-align="left\|center\|right" data-caption>` |
+| table | `table`, `thead`, `tbody`, `tr`, `th`/`td` (`colspan`, `rowspan`, `colwidth`), `colgroup`/`col` (`style` width or min-width in px) |
+| divider, figure | `hr`; `figure` and `figcaption` (imported articles) |
+
+The wiki's own blocks never reach an article: mentions of people, links to pages, tickets and contacts, dates,
+comments, footnotes, equations, files, media, bookmarks, embeds, synced blocks, buttons, databases, ticket lists,
+subpages, the table of contents and block ids are dropped (from the wiki they keep their text, "Publishing" in
+contracts/wiki.md). Nothing runs, loads a frame or styles freely: no `script`, `style`, `iframe`, event handler or
+class but a code block's language survives. The help center draws the blocks in its own style sheet, light and
+dark, without inline styles (`hd.ArticleLayout`: a captioned, sized or aligned image becomes a `figure`, a table
+scrolls in a wrapper, an alignment becomes `data-align`). Excerpts, search snippets and what Ollie reads take the
+text with each table row on a line (`Plan | Price`) and each to-do as `[x]` or `[ ]` (`hd.ArticleText`).
 
 #### Article and changelog files
 

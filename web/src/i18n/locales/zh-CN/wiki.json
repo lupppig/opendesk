@@ -395,6 +395,18 @@
     "print": {
       "menu": "打印或保存为 PDF",
       "shortcut": "Mod+P"
+    },
+    "table": {
+      "rowAbove": "在上方插入行",
+      "rowBelow": "在下方插入行",
+      "columnLeft": "在左侧插入列",
+      "columnRight": "在右侧插入列",
+      "headerRow": "标题行",
+      "mergeOrSplit": "合并或拆分单元格",
+      "delete": "删除",
+      "deleteRow": "删除行",
+      "deleteColumn": "删除列",
+      "deleteTable": "删除表格"
     }
   },
   "cover": {

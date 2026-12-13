@@ -409,3 +409,43 @@ func TestHelpCenterPerBrand(t *testing.T) {
 	e.Do("GET", "/v1/public/help/"+slug, none, nil).Want(t, 404)
 	e.Do("GET", "/v1/public/help/"+ws.Slug, none, nil).Want(t, 200)
 }
+
+// An article keeps the blocks a public page reads the same (contracts/api.md "Article
+// body") and drops the wiki's own; its excerpt reads a table row by row.
+func TestArticleBlocks(t *testing.T) {
+	e := hdtest.New(t, kb.Register)
+	ws := e.NewWorkspace()
+	agent := ws.Agent.As(ws)
+
+	body := `<table><tbody><tr><th><p>Plan</p></th><th><p>Price</p></th></tr><tr><td><p>Pro</p></td><td><p>$10</p></td></tr></tbody></table>` +
+		`<div data-type="callout" data-icon="💡" data-tone="blue" style="position: fixed"><p>Tip</p></div>` +
+		`<details><summary>More</summary><div data-type="detailsContent"><p>Hidden</p></div></details>` +
+		`<p data-color="red">Red <mark data-bg="yellow">marked</mark></p>` +
+		`<div data-type="embed" data-url="https://www.youtube.com/watch?v=x"></div>` +
+		`<div data-type="transclusion" data-id="` + uuid.NewString() + `"></div>`
+	a := createArticle(t, e, agent, map[string]any{"title": "Plans", "body_html": body})
+	for _, want := range []string{
+		`<table><tbody><tr><th><p>Plan</p></th>`,
+		`<div data-type="callout" data-icon="💡" data-tone="blue"><p>Tip</p></div>`,
+		`<details><summary>More</summary><div data-type="detailsContent"><p>Hidden</p></div></details>`,
+		`<p data-color="red">Red <mark data-bg="yellow">marked</mark></p>`,
+	} {
+		if !strings.Contains(a.BodyHTML, want) {
+			t.Errorf("lost %s in %s", want, a.BodyHTML)
+		}
+	}
+	for _, gone := range []string{"position", "embed", "youtube", "transclusion"} {
+		if strings.Contains(a.BodyHTML, gone) {
+			t.Errorf("kept %q in %s", gone, a.BodyHTML)
+		}
+	}
+	if !strings.HasPrefix(a.Excerpt, "Plan | Price Pro | $10 Tip") {
+		t.Errorf("excerpt %q", a.Excerpt)
+	}
+
+	var p article
+	e.Do("PATCH", "/v1/kb/articles/"+a.ID, agent, map[string]any{"body_html": `<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><label><input type="checkbox" checked></label><div><p>Done</p></div></li></ul><hr>`}).Want(t, 200).JSON(t, &p)
+	if p.BodyHTML != `<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><div><p>Done</p></div></li></ul><hr>` {
+		t.Errorf("patched %s", p.BodyHTML)
+	}
+}

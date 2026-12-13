@@ -1,6 +1,7 @@
-// The wiki editor's extension set: the app's starter kit (as articles and notes write)
-// with every Notion and Obsidian block added on top. Old pages load unchanged: each new
-// block only reads its own data-type, and the KB's editor (RichEditor) is left as it is.
+// The wiki editor's extension set: the app's starter kit (as notes write) with every Notion
+// and Obsidian block added on top. Old pages load unchanged: each new block only reads its
+// own data-type. Knowledge base articles write with a part of it (articleExtensions): the
+// blocks that read the same for a customer as for the team.
 
 import { Extension, type Extensions } from "@tiptap/core";
 import type { TFunction } from "i18next";
@@ -46,7 +47,7 @@ import { parseBlockLink } from "./transclude";
 import { WikiCodeBlock } from "./code";
 import { CommentMark, copyOfBlock, type CommentOptions } from "./comment";
 import { moveBlock, blockAt } from "./handle";
-import { embedItems, emojiItems, linkItems, mentionItems, mentionSearch, slashItems, ticketSearch, type MenuSources } from "./items";
+import { ARTICLE_BLOCKS, embedItems, emojiItems, linkItems, mentionItems, mentionSearch, slashItems, ticketSearch, type MenuSources } from "./items";
 import { typedMenu } from "./menu";
 import { OllieExtension } from "./ollie";
 import { parseTicketQuery } from "@/lib/wiki/desk";
@@ -193,9 +194,11 @@ const BlockColor = Extension.create({
 });
 
 /** Notion's keys for blocks: move, duplicate, turn into. */
-const BlockKeys = Extension.create({
+const BlockKeys = Extension.create<{ print: boolean }>({
   name: "blockKeys",
+  addOptions: () => ({ print: true }),
   addKeyboardShortcuts() {
+    const print = this.options.print;
     const current = () => {
       const { view, state } = this.editor;
       const coords = view.coordsAtPos(state.selection.from);
@@ -228,6 +231,7 @@ const BlockKeys = Extension.create({
       "Mod-Alt-8": () => this.editor.chain().focus().setCodeBlock().run(),
       // The page as paper: just its cover, title and text, light (print.ts).
       "Mod-p": () => {
+        if (!print) return false;
         printWikiPage(printRootOf(this.editor.view.dom));
         return true;
       },
@@ -242,10 +246,12 @@ const BlockKeys = Extension.create({
 });
 
 /** Pasting: a link alone becomes an embed or stays a link; Markdown becomes blocks. */
-const SmartPaste = Extension.create({
+const SmartPaste = Extension.create<{ embeds: boolean }>({
   name: "smartPaste",
+  addOptions: () => ({ embeds: true }),
   addProseMirrorPlugins() {
     const editor = this.editor;
+    const embeds = this.options.embeds;
     return [
       new Plugin({
         key: new PluginKey("wiki-smart-paste"),
@@ -258,13 +264,13 @@ const SmartPaste = Extension.create({
             const trimmed = text.trim();
             const onEmptyLine = editor.state.selection.empty && editor.state.selection.$from.parent.content.size === 0;
             // A link to a block of this wiki on an empty line: that block, synced.
-            const block = onEmptyLine && editor.state.selection.$from.parent.type.name === "paragraph" ? parseBlockLink(trimmed, location.origin) : null;
+            const block = embeds && onEmptyLine && editor.state.selection.$from.parent.type.name === "paragraph" ? parseBlockLink(trimmed, location.origin) : null;
             if (block) {
               editor.chain().focus().insertContent({ type: "transclusion", attrs: block }).run();
               return true;
             }
             // A link pasted on an empty line: a player when one plays it.
-            if (/^https:\/\/\S+$/.test(trimmed) && editor.state.selection.empty && editor.state.selection.$from.parent.content.size === 0 && embedFor(trimmed)) {
+            if (embeds && /^https:\/\/\S+$/.test(trimmed) && editor.state.selection.empty && editor.state.selection.$from.parent.content.size === 0 && embedFor(trimmed)) {
               editor.chain().focus().insertContent({ type: "embed", attrs: { url: trimmed } }).run();
               return true;
             }
@@ -283,6 +289,32 @@ const SmartPaste = Extension.create({
 export function looksLikeMarkdown(text: string): boolean {
   if (!text.includes("\n")) return /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:)/.test(text);
   return /^(#{1,6} |[-*+] |\d+\. |> |```|- \[[ xX]\] |\|.+\|)/m.test(text);
+}
+
+/** The blocks and marks articles have too: images, to-dos, toggles, tables, code, callouts, columns, colours. */
+function sharedBlocks(): Extensions {
+  return [
+    Image.extend({
+      addAttributes() {
+        return { ...this.parent?.(), ...imageAttributes };
+      },
+      addNodeView: imageView,
+    }).configure({ inline: false, allowBase64: false }),
+    TaskList,
+    TaskItem.configure({ nested: true }),
+    WikiDetails.configure({ persist: false, HTMLAttributes: { class: "wiki-toggle" } }),
+    DetailsSummary,
+    DetailsContent,
+    TableKit.configure({ table: { resizable: true, cellMinWidth: 80, allowTableNodeSelection: true } }),
+    TextAlign.configure({ types: ["heading", "paragraph"] }),
+    WikiCodeBlock,
+    Callout,
+    Columns,
+    Column,
+    TextTone,
+    HighlightTone,
+    BlockColor,
+  ];
 }
 
 export function wikiExtensions(opts: { placeholder: () => string; sources: MenuSources; onOpenTag: (tag: string) => void; comments: CommentOptions }): Extensions {
@@ -312,25 +344,9 @@ export function wikiExtensions(opts: { placeholder: () => string; sources: MenuS
       },
       showOnlyCurrent: true,
     }),
-    Image.extend({
-      addAttributes() {
-        return { ...this.parent?.(), ...imageAttributes };
-      },
-      addNodeView: imageView,
-    }).configure({ inline: false, allowBase64: false }),
-    TaskList,
-    TaskItem.configure({ nested: true }),
-    WikiDetails.configure({ persist: false, HTMLAttributes: { class: "wiki-toggle" } }),
-    DetailsSummary,
-    DetailsContent,
-    TableKit.configure({ table: { resizable: true, cellMinWidth: 80, allowTableNodeSelection: true } }),
-    TextAlign.configure({ types: ["heading", "paragraph"] }),
+    ...sharedBlocks(),
     Mathematics.configure({ katexOptions: { throwOnError: false, strict: false } }),
     PersonMention,
-    WikiCodeBlock,
-    Callout,
-    Columns,
-    Column,
     FileBlock,
     VideoBlock,
     AudioBlock,
@@ -349,9 +365,6 @@ export function wikiExtensions(opts: { placeholder: () => string; sources: MenuS
     ContactMention,
     PageLink,
     DateMention,
-    TextTone,
-    HighlightTone,
-    BlockColor,
     BlockKeys,
     SmartPaste,
     TagMarks.configure({ onOpen: (tag) => opts.onOpenTag(tag) }),
@@ -412,4 +425,55 @@ export function readerExtensions(opts: { t: TFunction<"wiki">; onOpenTag: (tag: 
       askOllie: () => {},
     },
   });
+}
+
+/**
+ * A knowledge base article's extensions: the wiki's blocks that read the same for anyone
+ * (hd.SanitizeArticle keeps them, the help center draws them), with "/" offering only those.
+ * Nothing that points at the team's own pages, people or tickets, and no embeds or files.
+ */
+export function articleExtensions(opts: { t: TFunction<"wiki">; placeholder: () => string; pickImage: () => void }): Extensions {
+  const none = () => [];
+  const s: MenuSources = {
+    t: opts.t,
+    untitled: opts.t("untitled"),
+    pages: none,
+    members: none,
+    pageId: () => "",
+    createSubpage: async () => null,
+    openSubpage: () => {},
+    pickImage: opts.pickImage,
+    createDatabase: async () => null,
+    search: async () => ({ tickets: [], contacts: [], articles: [] }),
+    ticket: async () => null,
+    ollie: () => false,
+    askOllie: () => {},
+  };
+  return [
+    StarterKit.configure({
+      heading: { levels: [1, 2, 3] },
+      codeBlock: false,
+      link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: "noopener noreferrer nofollow", target: "_blank" } },
+      dropcursor: { color: "var(--tone-blue-solid)", width: 2 },
+    }),
+    Placeholder.configure({
+      includeChildren: true,
+      placeholder: ({ node, editor, pos }) => {
+        if (node.type.name === "heading") return opts.t(`editor.placeholder.h${node.attrs.level as 1 | 2 | 3}`);
+        if (node.type.name === "detailsSummary") return opts.t("editor.placeholder.toggle");
+        if (editor.isEmpty) return opts.placeholder();
+        const doc = editor.state.doc;
+        const parent = pos <= doc.content.size ? doc.resolve(pos).parent.type.name : "doc";
+        if (node.type.name !== "paragraph" || !LINE_HINT_PARENTS.has(parent)) return "";
+        return opts.t("editor.placeholder.line");
+      },
+      showOnlyCurrent: true,
+    }),
+    ...sharedBlocks(),
+    BlockKeys.configure({ print: false }),
+    SmartPaste.configure({ embeds: false }),
+    Markdown,
+    typedMenu({ name: "slash", char: "/", items: (q) => slashItems(q, s, ARTICLE_BLOCKS), labels: () => ({ title: opts.t("editor.menu.blocks"), empty: opts.t("editor.menu.noBlocks") }) }),
+    typedMenu({ name: "emoji", char: ":", items: (q) => emojiItems(q), labels: () => ({ title: opts.t("editor.block.emoji"), empty: opts.t("editor.menu.noMatches") }) }),
+  ];
 }

@@ -26,7 +26,7 @@ var (
 
 	richPolicy = newRichPolicy()
 	textPolicy = bluemonday.StrictPolicy().SkipElementsContent(skipContent...)
-	blockBreak = regexp.MustCompile(`(?i)<(br|/p|/div|/tr|/li|/h[1-6]|/blockquote|/pre)\s*/?>`)
+	blockBreak = regexp.MustCompile(`(?i)<(br|/p|/div|/tr|/li|/h[1-6]|/blockquote|/pre|/summary|/figcaption)\s*/?>`)
 	tagPattern = regexp.MustCompile(`(?i)<(!doctype|/?[a-z][a-z0-9]*)(\s|>|/>)`)
 )
 

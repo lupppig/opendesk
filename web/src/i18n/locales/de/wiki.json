@@ -400,6 +400,18 @@
     "print": {
       "menu": "Drucken oder als PDF speichern",
       "shortcut": "Mod+P"
+    },
+    "table": {
+      "rowAbove": "Zeile darüber einfügen",
+      "rowBelow": "Zeile darunter einfügen",
+      "columnLeft": "Spalte links einfügen",
+      "columnRight": "Spalte rechts einfügen",
+      "headerRow": "Kopfzeile",
+      "mergeOrSplit": "Zellen verbinden oder teilen",
+      "delete": "Löschen",
+      "deleteRow": "Zeile löschen",
+      "deleteColumn": "Spalte löschen",
+      "deleteTable": "Tabelle löschen"
     }
   },
   "cover": {

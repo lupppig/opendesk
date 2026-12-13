@@ -405,6 +405,18 @@
     "print": {
       "menu": "Imprimer ou enregistrer en PDF",
       "shortcut": "Mod+P"
+    },
+    "table": {
+      "rowAbove": "Ajouter une ligne au-dessus",
+      "rowBelow": "Ajouter une ligne en dessous",
+      "columnLeft": "Ajouter une colonne à gauche",
+      "columnRight": "Ajouter une colonne à droite",
+      "headerRow": "Ligne d’en-tête",
+      "mergeOrSplit": "Fusionner ou scinder les cellules",
+      "delete": "Supprimer",
+      "deleteRow": "Supprimer la ligne",
+      "deleteColumn": "Supprimer la colonne",
+      "deleteTable": "Supprimer le tableau"
     }
   },
   "cover": {

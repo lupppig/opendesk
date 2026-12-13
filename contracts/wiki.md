@@ -426,7 +426,9 @@ scopes do not reach the wiki, nor `wiki:*` the knowledge base.
 `body_html` is sanitized before it is stored with `hd.SanitizeWiki`: the rich-text allowlist the
 knowledge base uses (`hd.SanitizeRich`: paragraphs, headings, lists, quotes, code, links, images from
 https or our attachments, mentions) and the wiki's blocks below. Pages written before the blocks
-existed are valid as they are. The knowledge base keeps its own allowlist: no block reaches an article.
+existed are valid as they are. A knowledge base article has the blocks that read the same for anyone
+(`hd.SanitizeArticle`, contracts/api.md "Article body"), written with this editor's extensions
+(`articleExtensions`): no block that points at the team's pages, people, tickets or files reaches an article.
 Images and files are uploaded as attachments (`POST /v1/attachments`) and become the page's own as
 it is saved (see "Files").
 People are mentioned with `<span data-type="mention" data-id="<user id>">`, tickets and contacts with a
@@ -458,8 +460,10 @@ uploads they name). A page's files:
 
 The app writes pages with a block editor (`web/src/components/wiki/editor`): "/" offers every block,
 "[[" links a page, "@" mentions a person, a page, a date, a ticket or a contact, "#" a ticket, ":" an emoji; a handle beside each block
-drags it or opens its menu (turn into, colour, duplicate, copy a link to it, move, delete), and a
-toolbar shows over selected text. The page's formatting bar stays available (page menu, "Formatting
+drags it or opens its menu (turn into, colour, duplicate, copy a link to it, move, delete), a
+toolbar shows over selected text, and a bar over a table the cursor is in adds rows above or below and
+columns to either side, turns the header row on or off, merges or splits cells and deletes a row, a
+column or the table. The page's formatting bar stays available (page menu, "Formatting
 bar", kept per browser). Every block is a plain element with data attributes, each value checked:
 
 | block | HTML |
@@ -834,8 +838,10 @@ app refetches them on `wiki_page.created`, `wiki_page.updated` and `wiki_page.de
 
 `POST /v1/kb/articles/from-wiki` (contracts/api.md) copies a page the caller may see into a new draft
 article of the help center (agent; `kb:write` and `wiki:read`; `internal/helpdesk/kb/from_wiki.go`,
-`internal/helpdesk/wikiconv`). Blocks become their article equivalents; mentions of teammates,
-tickets and contacts and links to pages keep only their text; the workspace's own files and images,
+`internal/helpdesk/wikiconv`). The blocks articles have (contracts/api.md "Article body": tables,
+callouts, toggles, columns, to-dos, dividers, colours, code, captioned images) stay as they are, the
+others become their article equivalents; mentions of teammates, tickets and contacts and links to
+pages keep only their text; the workspace's own files and images,
 databases and subpage links stay in the wiki and are counted in `left_out`. Nothing stays linked: later
 edits of the page never reach the article. The app offers it from the page menu ("Publish to help
 center") to members who may write articles, except on templates, the journal and databases: a title, a

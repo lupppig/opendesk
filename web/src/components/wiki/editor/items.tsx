@@ -270,8 +270,33 @@ export function emojiItems(query: string): MenuItem[] {
   }));
 }
 
-/** "/": every block, grouped, and the colours. */
-export function slashItems(query: string, s: MenuSources): MenuItem[] {
+/** The "/" blocks a knowledge base article offers: those that read the same for a customer. */
+export const ARTICLE_BLOCKS: ReadonlySet<string> = new Set([
+  "text",
+  "h1",
+  "h2",
+  "h3",
+  "toggleH1",
+  "toggleH2",
+  "toggleH3",
+  "bullet",
+  "ordered",
+  "todo",
+  "toggle",
+  "quote",
+  "callout",
+  "divider",
+  "image",
+  "table",
+  "col2",
+  "col3",
+  "code",
+  "emoji",
+  "color",
+]);
+
+/** "/": every block, grouped, and the colours; with `only`, just those (a colour is "color"). */
+export function slashItems(query: string, s: MenuSources, only?: ReadonlySet<string>): MenuItem[] {
   const t = s.t;
   const basic = t("editor.menu.basic");
   const media = t("editor.menu.media");
@@ -430,7 +455,8 @@ export function slashItems(query: string, s: MenuSources): MenuItem[] {
         s.askOllie();
       },
     });
+  const offered = only ? defs.filter((d) => only.has(d.group === colors ? "color" : d.id)) : defs;
   // The colours only show for a query: twenty swatches would bury the blocks.
-  const list = query.trim() ? defs : defs.filter((d) => d.group !== colors);
+  const list = query.trim() ? offered : offered.filter((d) => d.group !== colors);
   return rank(query, list, (d) => [d.label, `${d.words ?? ""} ${d.id}`]).map((d) => ({ ...d, group: query.trim() ? undefined : d.group }));
 }

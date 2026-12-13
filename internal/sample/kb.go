@@ -54,7 +54,7 @@ func (g *gen) seedKB(ctx context.Context) error {
 		window := time.Duration(max(g.vol.days, 60)) * day
 		for i, a := range list {
 			title := hd.Truncate(strings.Join(strings.Fields(g.fill(a.title, false, nil)), " "), 200)
-			body := hd.SanitizeRich(g.fill(a.body, true, nil))
+			body := hd.SanitizeArticle(g.fill(a.body, true, nil))
 			slug, err := hd.UniqueSlug(ctx, tx, "kb_articles", g.wid, hd.Slugify(title), nil)
 			if err != nil {
 				return err

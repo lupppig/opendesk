@@ -4,6 +4,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/useopendesk/opendesk/internal/helpdesk/hd"
 )
 
 const page = `<h2>Refunds</h2><p>Ask <span data-type="mention" data-id="3dcb61fa-abc6-47ac-9916-06acf5b7fdf7" class="mention">@Maya Chen</span> before <time data-type="date" datetime="2026-11-06">Nov 6</time>, see <a data-type="page" data-id="11111111-1111-4111-8111-111111111111" href="/wiki/11111111-1111-4111-8111-111111111111">Escalation process</a> and <a href="https://example.com/a b">the docs</a> for <a data-type="ticket" data-id="55555555-5555-4555-8555-555555555555" href="/tickets/1042">#1042</a>. <strong>Never</strong> <em>promise</em> <mark data-bg="yellow">dates</mark>, <code>a*b</code>, <span data-comment="22222222-2222-4222-8222-222222222222">2 * 3_x</span>.</p>` +
@@ -67,17 +69,21 @@ func TestArticle(t *testing.T) {
 	for _, want := range []string{
 		"<h2>Refunds</h2>",
 		"Ask Maya Chen before Nov 6, see Escalation process and",
-		"<blockquote><p>Careful</p></blockquote>",
-		"<p><strong>More</strong></p><p>Hidden</p>",
-		"<p><strong>Plan</strong> | <strong>Price</strong></p><p>Pro | team | $10</p>",
-		`<img src="https://example.com/a.png" alt="A"/><p><em>The form</em></p>`,
+		`<mark data-bg="yellow">dates</mark>`,
+		`<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><div><p>done</p></div></li>`,
+		`<div data-type="callout" data-tone="orange" data-icon="⚠️"><p>Careful</p></div>`,
+		`<details><summary>More</summary><div data-type="detailsContent"><p>Hidden</p></div></details>`,
+		`<pre><code class="language-go">`,
+		"<table><tbody><tr><th><p>Plan</p></th><th><p>Price</p></th></tr><tr><td><p>Pro | team</p></td><td><p>$10</p></td></tr></tbody></table>",
+		`<img src="https://example.com/a.png" alt="A" data-caption="The form"/>`,
 		`href="https://example.com/post"`,
+		"<hr/>",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
 	}
-	for _, gone := range []string{"data-", "/wiki/", "/tickets/", "/v1/attachments", "mention", "<table", "<hr", "<details", "checkbox", "Known issues"} {
+	for _, gone := range []string{"data-type=\"mention\"", "data-id", "data-comment", "<time", "/wiki/", "/tickets/", "/v1/attachments", "class=\"mention\"", "checkbox", "<label", "Known issues"} {
 		if strings.Contains(out, gone) {
 			t.Errorf("%q left in:\n%s", gone, out)
 		}
@@ -95,7 +101,7 @@ func TestEditorFixture(t *testing.T) {
 		t.Errorf("markdown:\n%s", md)
 	}
 	out, _ := Article(string(raw))
-	if strings.Contains(out, "data-") || strings.TrimSpace(out) == "" {
+	if out != hd.SanitizeArticle(out) || strings.Contains(out, "data-block-id") || strings.TrimSpace(out) == "" {
 		t.Errorf("article:\n%s", out)
 	}
 }
@@ -141,7 +147,7 @@ func TestNewBlocks(t *testing.T) {
 	}
 	for _, want := range []string{
 		"<p>Claim[1] and another[2], again[1].</p>",
-		"<h2>Folded section</h2><p>Inside</p>",
+		`<details data-heading="2"><summary>Folded section</summary><div data-type="detailsContent"><p>Inside</p></div></details>`,
 		`<a href="https://status.example.com"`, ">Status page</a>",
 		"<p>[2] Second <strong>source</strong></p><p>[1] First source</p><p>[3] Nobody cites me</p>",
 	} {
@@ -149,7 +155,7 @@ func TestNewBlocks(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
 	}
-	for _, gone := range []string{"data-", "<sup", "Add a to-do", "<details"} {
+	for _, gone := range []string{"data-note", "data-type=\"footnote", "<sup", "Add a to-do", "transclusion"} {
 		if strings.Contains(out, gone) {
 			t.Errorf("%q left in:\n%s", gone, out)
 		}

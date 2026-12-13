@@ -406,3 +406,28 @@ func TestChangelogPages(t *testing.T) {
 		t.Fatal("entry structured data")
 	}
 }
+
+// An article's blocks render on the help center: a captioned image as a figure, a table in a
+// wrapper that scrolls, an alignment as an attribute (the page allows no inline style).
+func TestArticleBlocksRender(t *testing.T) {
+	s := newSite(t, func(s *site) { s.D.Cfg.ServeWeb = true })
+	s.Exec(`UPDATE kb_articles SET body_html = $2 WHERE id = $1`, s.article,
+		`<h2 style="text-align: center">Plans</h2><div data-type="callout" data-icon="💡" data-tone="blue"><p>Tip</p></div>`+
+			`<img src="https://example.com/a.png" alt="Form" data-width="50" data-caption="The form">`+
+			`<table style="min-width: 160px"><tbody><tr><td><p>Pro</p></td></tr></tbody></table>`+
+			`<div data-type="embed" data-url="https://www.youtube.com/watch?v=x"></div>`)
+	art := s.get(t, "app.test", "/help/"+s.slug+s.articlePath(t))
+	for _, want := range []string{
+		`<h2 data-align="center">Plans</h2>`,
+		`<div data-type="callout" data-icon="💡" data-tone="blue"><p>Tip</p></div>`,
+		`<figure class="od-figure"><span class="od-figure-box" data-w="50"><img src="https://example.com/a.png" alt="Form" data-width="50" data-caption="The form"></span><figcaption>The form</figcaption></figure>`,
+		`<div class="od-table"><table><tbody><tr><td><p>Pro</p></td></tr></tbody></table></div>`,
+	} {
+		if !strings.Contains(art.body, want) {
+			t.Errorf("missing %s in\n%s", want, art.body)
+		}
+	}
+	if strings.Contains(art.body, "youtube") || strings.Contains(art.body, `style="`) {
+		t.Errorf("article body kept an embed or a style:\n%s", art.body)
+	}
+}

@@ -1225,7 +1225,7 @@ func (w *writer) writeArticle(ctx context.Context, a source.Article) error {
 		if title == "" {
 			title = "Untitled article"
 		}
-		body := hd.SanitizeRich(a.HTML)
+		body := hd.SanitizeArticle(a.HTML)
 		status := "draft"
 		if a.Published && !w.x.Options.ArticlesAsDrafts {
 			status = "published"

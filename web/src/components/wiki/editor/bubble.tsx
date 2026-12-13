@@ -1,6 +1,6 @@
 // The toolbar over selected text: Ollie (where AI is on), what the block is (and turning it
 // into another), the inline marks, a link (to a page of the wiki or the web), colour and
-// inline code. It only shows for a text selection someone made, never for a selected image
+// inline code. A knowledge base article has it without equations or links to wiki pages. It only shows for a text selection someone made, never for a selected image
 // or inside code, and steps aside while Ollie works on the selection.
 
 import type { Editor } from "@tiptap/core";
@@ -62,7 +62,20 @@ function currentKind(editor: Editor): TurnId {
 const BUBBLE_OPTIONS = { placement: "top", offset: 8, flip: true, shift: { padding: 8 } } as const;
 const BUBBLE_KEY = new PluginKey("wikiBubble");
 
-export function BubbleToolbar({ editor, canComment, onAskOllie, ollieOpen }: { editor: Editor; canComment: boolean; onAskOllie?: () => void; ollieOpen?: boolean }) {
+export function BubbleToolbar({
+  editor,
+  canComment,
+  onAskOllie,
+  ollieOpen,
+  article,
+}: {
+  editor: Editor;
+  canComment: boolean;
+  onAskOllie?: () => void;
+  ollieOpen?: boolean;
+  /** A knowledge base article's: no equations, links only to addresses. */
+  article?: boolean;
+}) {
   const { t } = useTranslation("wiki");
   const [linking, setLinking] = useState(false);
   const linkingRef = useRef(linking);
@@ -149,18 +162,20 @@ export function BubbleToolbar({ editor, canComment, onAskOllie, ollieOpen }: { e
       <Btn label={t("editor.mark.code")} shortcut="mod e" active={editor.isActive("code")} onClick={() => editor.chain().focus().toggleCode().run()}>
         <Code />
       </Btn>
-      <Btn
-        label={t("editor.mark.math")}
-        onClick={() => {
-          const { from, to } = editor.state.selection;
-          const latex = editor.state.doc.textBetween(from, to);
-          editor.chain().focus().deleteSelection().insertInlineMath({ latex }).run();
-        }}
-      >
-        <Sigma />
-      </Btn>
+      {!article && (
+        <Btn
+          label={t("editor.mark.math")}
+          onClick={() => {
+            const { from, to } = editor.state.selection;
+            const latex = editor.state.doc.textBetween(from, to);
+            editor.chain().focus().deleteSelection().insertInlineMath({ latex }).run();
+          }}
+        >
+          <Sigma />
+        </Btn>
+      )}
       {sep}
-      <LinkPopover editor={editor} open={linking} onOpenChange={setLinking} />
+      {article ? <LinkPopover editor={editor} open={linking} onOpenChange={setLinking} /> : <WikiLinkPopover editor={editor} open={linking} onOpenChange={setLinking} />}
       <ColorPopover editor={editor} />
       {canComment && (
         <>
@@ -182,13 +197,21 @@ export function BubbleToolbar({ editor, canComment, onAskOllie, ollieOpen }: { e
   );
 }
 
-function LinkPopover({ editor, open, onOpenChange }: { editor: Editor; open: boolean; onOpenChange: (o: boolean) => void }) {
-  const { t } = useTranslation("wiki");
+type LinkProps = { editor: Editor; open: boolean; onOpenChange: (o: boolean) => void };
+
+/** The link field offering the wiki's pages that match what is typed. */
+function WikiLinkPopover(props: LinkProps) {
   const title = useTitle();
   const { tree } = useWikiTree();
+  const find = (v: string) => (v.trim() && !/^(https?:|mailto:|www\.)/i.test(v.trim()) ? rank(v, [...tree.byId.values()], (n) => [bestName(v, title(n.title), n.aliases)]).slice(0, 5) : []);
+  return <LinkPopover {...props} findPages={find} title={title} />;
+}
+
+function LinkPopover({ editor, open, onOpenChange, findPages, title = (s) => s }: LinkProps & { findPages?: (v: string) => WikiNode[]; title?: (s: string) => string }) {
+  const { t } = useTranslation("wiki");
   const [v, setV] = useState("");
   const active = editor.isActive("link");
-  const pages = v.trim() && !/^(https?:|mailto:|www\.)/i.test(v.trim()) ? rank(v, [...tree.byId.values()], (n) => [bestName(v, title(n.title), n.aliases)]).slice(0, 5) : [];
+  const pages = findPages?.(v) ?? [];
   const apply = (href: string) => {
     const url = /^(https?:|mailto:|tel:|\/)/i.test(href) ? href : `https://${href}`;
     editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
@@ -231,7 +254,7 @@ function LinkPopover({ editor, open, onOpenChange }: { editor: Editor; open: boo
           if (v.trim()) apply(v.trim());
         }}
       >
-        <TextInput autoFocus inputSize="sm" value={v} onChange={(e) => setV(e.target.value)} placeholder={t("editor.linkPlaceholder")} aria-label={t("editor.mark.link")} />
+        <TextInput autoFocus inputSize="sm" value={v} onChange={(e) => setV(e.target.value)} placeholder={findPages ? t("editor.linkPlaceholder") : "https://"} aria-label={t("editor.mark.link")} />
         {active && (
           <Tooltip content={t("editor.unlink")}>
             <Button

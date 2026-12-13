@@ -27,6 +27,7 @@ import { wikiExtensions } from "./extensions";
 import { BlockHandle } from "./handle";
 import { WikiMenuPopup } from "./menu";
 import { OllieWriter, targetOf } from "./ollie";
+import { TableMenu } from "./table";
 import "./wiki-editor.css";
 
 export type WikiEditorProps = {
@@ -201,6 +202,7 @@ export const WikiEditor = forwardRef<RichEditorHandle, WikiEditorProps>(function
           <>
             <BlockHandle editor={editor} onCopyLink={props.onCopyBlockLink} />
             <BubbleToolbar editor={editor} canComment={!!props.onStartComment} onAskOllie={ai ? askOllie : undefined} ollieOpen={!!ollie} />
+            <TableMenu editor={editor} />
           </>
         )}
         {editor && ai && <OllieWriter editor={editor} target={ollie} onClose={closeOllie} pageTitle={pageTitle} />}

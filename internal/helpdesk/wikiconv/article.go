@@ -10,13 +10,14 @@ import (
 	"github.com/useopendesk/opendesk/internal/helpdesk/hd"
 )
 
-// Article is the page body as help center HTML (hd.SanitizeRich): wiki blocks become the
-// article's plain equivalents, and what belongs to the team stays behind. Teammates'
-// mentions and links to wiki pages keep only their text; comment anchors, dates and tones
-// their words. The workspace's own files and images, databases, ticket lists and subpage
-// links are left out, and so are synced blocks and buttons that do more than open a link;
-// leftOut counts them so the app can say so. Links to tickets and contacts keep their text.
-// Footnotes become [1] in the text and a paragraph each at the end; a toggle heading a heading.
+// Article is the page body as help center HTML (hd.SanitizeArticle): the blocks articles
+// have (tables, callouts, toggles, columns, to-dos, dividers, colours, code, captioned
+// images) stay as they are, the others become their plain equivalents, and what belongs to
+// the team stays behind. Teammates' mentions and links to wiki pages keep only their text;
+// comment anchors and dates their words. The workspace's own files and images, databases,
+// ticket lists and subpage links are left out, and so are synced blocks and buttons that do
+// more than open a link; leftOut counts them so the app can say so. Links to tickets and
+// contacts keep their text. Footnotes become [1] in the text and a paragraph each at the end.
 func Article(body string) (out string, leftOut int) {
 	root := parse(body)
 	leftOut = article{notes: footnoteNumbers(root)}.rewriteAll(root)
@@ -24,7 +25,7 @@ func Article(body string) (out string, leftOut int) {
 	for c := root.FirstChild; c != nil; c = c.NextSibling {
 		_ = html.Render(&b, c)
 	}
-	return hd.SanitizeRich(b.String()), leftOut
+	return hd.SanitizeArticle(b.String()), leftOut
 }
 
 func element(tag string, a atom.Atom, children ...*html.Node) *html.Node {
@@ -89,26 +90,6 @@ func (a article) rewrite(n *html.Node) int {
 		replace(n, element("code", atom.Code, textNode(attr(n, "data-latex"))))
 	case "block-math":
 		replace(n, element("pre", atom.Pre, element("code", atom.Code, textNode(attr(n, "data-latex")))))
-	case "callout":
-		q := element("blockquote", atom.Blockquote)
-		for c := n.FirstChild; c != nil; {
-			next := c.NextSibling
-			n.RemoveChild(c)
-			q.AppendChild(c)
-			c = next
-		}
-		replace(n, q)
-	case "summary":
-		switch attr(n.Parent, "data-heading") {
-		case "1":
-			replace(n, element("h1", atom.H1, textNode(text(n))))
-		case "2":
-			replace(n, element("h2", atom.H2, textNode(text(n))))
-		case "3":
-			replace(n, element("h3", atom.H3, textNode(text(n))))
-		default:
-			replace(n, element("p", atom.P, element("strong", atom.Strong, textNode(text(n)))))
-		}
 	case "footnote":
 		mark := textNode(fmt.Sprintf("[%d]", a.notes[attr(n, "data-note")]))
 		if n.Data == "sup" {
@@ -141,47 +122,9 @@ func (a article) rewrite(n *html.Node) int {
 		}
 		n.Parent.RemoveChild(n)
 		return 1
-	case "details", "detailsContent", "columns", "column", "label":
-		if n.Data == "label" {
-			n.Parent.RemoveChild(n)
-			return 0
-		}
-		unwrap(n)
-	case "table":
-		var rows []*html.Node
-		var walk func(*html.Node)
-		walk = func(x *html.Node) {
-			if x.Type == html.ElementNode && x.Data == "tr" {
-				p := element("p", atom.P)
-				first := true
-				for c := x.FirstChild; c != nil; c = c.NextSibling {
-					if c.Type != html.ElementNode || (c.Data != "td" && c.Data != "th") {
-						continue
-					}
-					if !first {
-						p.AppendChild(textNode(" | "))
-					}
-					first = false
-					cell := textNode(strings.TrimSpace(text(c)))
-					if c.Data == "th" {
-						p.AppendChild(element("strong", atom.Strong, cell))
-					} else {
-						p.AppendChild(cell)
-					}
-				}
-				rows = append(rows, p)
-				return
-			}
-			for c := x.FirstChild; c != nil; c = c.NextSibling {
-				walk(c)
-			}
-		}
-		walk(n)
-		for _, r := range rows {
-			n.Parent.InsertBefore(r, n)
-		}
+	case "label":
 		n.Parent.RemoveChild(n)
-	case "hr", "toc":
+	case "toc":
 		n.Parent.RemoveChild(n)
 	case "subpage", "database", "tickets":
 		n.Parent.RemoveChild(n)
@@ -190,14 +133,6 @@ func (a article) rewrite(n *html.Node) int {
 		if internal(attr(n, "src")) {
 			n.Parent.RemoveChild(n)
 			return 1
-		}
-		if c := attr(n, "data-caption"); c != "" {
-			cap := element("p", atom.P, element("em", atom.Em, textNode(c)))
-			if n.NextSibling != nil {
-				n.Parent.InsertBefore(cap, n.NextSibling)
-			} else {
-				n.Parent.AppendChild(cap)
-			}
 		}
 	case "file", "video", "audio":
 		src := attr(n, "data-src")

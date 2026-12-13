@@ -47,28 +47,15 @@ var (
 
 func newWikiPolicy() *bluemonday.Policy {
 	p := newRichPolicy()
-	// A to-do's checkbox is the app's to draw: its <label> goes with what is in it.
-	p.SkipElementsContent("label")
+	// The blocks articles have too (articlehtml.go), then the wiki's own.
+	allowArticleBlocks(p)
 	blocks := []string{"p", "h1", "h2", "h3", "ul", "ol", "li", "blockquote", "pre", "table", "img", "div", "details", "hr"}
-	p.AllowElements("hr", "div", "details", "summary", "mark", "time", "table", "thead", "tbody", "tr", "th", "td", "colgroup", "col")
+	p.AllowElements("time")
 	p.AllowAttrs("data-block-id").Matching(uuidAttr).OnElements(blocks...)
 
-	// Colours of a block or of a run of text.
-	p.AllowAttrs("data-color").Matching(wikiTone).OnElements("p", "h1", "h2", "h3", "li", "ul", "ol", "blockquote", "details", "span")
-	p.AllowAttrs("data-bg").Matching(wikiTone).OnElements("p", "h1", "h2", "h3", "li", "ul", "ol", "blockquote", "details", "mark")
-	p.AllowStyles("text-align").MatchingEnum("left", "center", "right", "justify").OnElements("p", "h1", "h2", "h3")
-
-	// To-do lists.
-	p.AllowAttrs("data-type").Matching(regexp.MustCompile(`^taskList$`)).OnElements("ul")
-	p.AllowAttrs("data-type").Matching(regexp.MustCompile(`^taskItem$`)).OnElements("li")
-	p.AllowAttrs("data-checked").Matching(regexp.MustCompile(`^(true|false)$`)).OnElements("li")
-
-	// Blocks drawn by the app: callouts, columns, files, media, bookmarks, embeds, the
-	// table of contents, subpages, equations, toggles' content, synced blocks, buttons and
-	// the footnotes list.
+	// Blocks drawn by the app: files, media, bookmarks, embeds, the table of contents,
+	// subpages, equations, synced blocks, buttons and the footnotes list.
 	p.AllowAttrs("data-type").Matching(wikiDivTypes).OnElements("div")
-	p.AllowAttrs("data-icon").Matching(emojiText).OnElements("div")
-	p.AllowAttrs("data-tone").Matching(wikiTone).OnElements("div")
 	p.AllowAttrs("data-src").Matching(wikiSrc).OnElements("div")
 	p.AllowAttrs("data-name", "data-title", "data-description").Matching(shortText).OnElements("div")
 	p.AllowAttrs("data-size", "data-height").Matching(integer).OnElements("div")
@@ -90,11 +77,9 @@ func newWikiPolicy() *bluemonday.Policy {
 	// Footnotes: a reference in the text and its note in the list at the page's end.
 	p.AllowAttrs("data-type").Matching(regexp.MustCompile(`^footnote$`)).OnElements("sup")
 	p.AllowAttrs("data-note").Matching(uuidAttr).OnElements("sup", "div")
-	// A toggle heading: a toggle whose summary is a heading of that level.
-	p.AllowAttrs("data-heading").Matching(regexp.MustCompile(`^[123]$`)).OnElements("details")
 
 	// Inline: people (the rich policy's), equations, links to pages, tickets and contacts,
-	// dates, highlights. A ticket or contact link is reduced further by mentionLinks.
+	// dates. A ticket or contact link is reduced further by mentionLinks.
 	p.AllowAttrs("data-type").Matching(wikiSpanType).OnElements("span")
 	p.AllowAttrs("data-type").Matching(regexp.MustCompile(`^(page|ticket|contact)$`)).OnElements("a")
 	p.AllowAttrs("data-id", "data-block").Matching(uuidAttr).OnElements("a")
@@ -104,17 +89,6 @@ func newWikiPolicy() *bluemonday.Policy {
 	// comment thread is on, and a date that reminds someone.
 	p.AllowAttrs("data-comment").Matching(uuidAttr).OnElements("span")
 	p.AllowAttrs("data-reminder").Matching(uuidAttr).OnElements("time")
-
-	// Images: width (percent of the column), alignment, caption.
-	p.AllowAttrs("data-width").Matching(integer).OnElements("img")
-	p.AllowAttrs("data-align").Matching(regexp.MustCompile(`^(left|center|right)$`)).OnElements("img")
-	p.AllowAttrs("data-caption").Matching(shortText).OnElements("img")
-
-	// Code blocks keep their language; tables their spans and column widths.
-	p.AllowAttrs("class").Matching(codeLang).OnElements("code")
-	p.AllowAttrs("colspan", "rowspan").Matching(integer).OnElements("th", "td")
-	p.AllowAttrs("colwidth").Matching(colWidths).OnElements("th", "td")
-	p.AllowStyles("width", "min-width").Matching(pixels).OnElements("col", "table")
 	return p
 }
 
