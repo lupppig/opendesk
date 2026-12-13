@@ -48,6 +48,7 @@
   "col": {
     "name": "Name",
     "email": "E-Mail",
+    "phone": "Telefon",
     "company": "Unternehmen",
     "labels": "Labels",
     "tickets": "Tickets",
@@ -174,6 +175,7 @@
     "domains": "Unternehmen gruppieren Kontakte nach ihrer E-Mail-Domain"
   },
   "callWith": "Mit {{provider}} anrufen",
+  "call": "Anrufen",
   "filter": {
     "labels": "Label",
     "label": "Label: {{name}}",

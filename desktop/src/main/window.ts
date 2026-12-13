@@ -70,9 +70,9 @@ export function applyTheme(pref: ThemePref, win: BrowserWindow | null) {
   }
 }
 
-/** Opens a link outside the app in the default browser: https only (mailto for addresses). */
+/** Opens a link outside the app in the default browser: https only (mailto for addresses, tel for dialable numbers). */
 export function openOutside(url: string) {
-  if (url.startsWith("mailto:") && url.length < 2048) {
+  if ((url.startsWith("mailto:") && url.length < 2048) || /^tel:\+?\d{3,15}$/.test(url)) {
     void shell.openExternal(url);
     return;
   }

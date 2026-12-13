@@ -46,6 +46,7 @@
   "col": {
     "name": "姓名",
     "email": "邮箱",
+    "phone": "电话",
     "company": "公司",
     "labels": "标签",
     "tickets": "工单",
@@ -172,6 +173,7 @@
     "domains": "公司按联系人的邮箱域名分组"
   },
   "callWith": "使用 {{provider}} 通话",
+  "call": "拨打",
   "filter": {
     "labels": "标签",
     "label": "标签：{{name}}",

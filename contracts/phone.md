@@ -246,10 +246,13 @@ labels and ticket statuses are in the workspace's language, like a call's ticket
 
 ### Click to call
 
-With a connection, phone numbers on contacts and in the ticket sidebar are `tel:` links
-(a `00` prefix becomes `+`). The operating system hands them to the default phone app:
-Aircall Workspace, the Voys app or a Placetel-compatible phone app, once it is set as
-the handler for phone links. opendesk does not initiate a provider API call.
+Phone numbers on contacts, in the People list and in the ticket sidebar are `tel:` links
+whenever they are dialable (a `00` prefix becomes `+`), with or without a connection. The
+operating system hands them to the default phone app: with a connection, Aircall Workspace,
+the Voys app or a Placetel-compatible phone app once it is set as the handler for phone
+links, and the link says "Call with" the provider; without one, the computer's own phone
+app or a softphone. The desktop app passes them to the operating system the same way.
+opendesk does not initiate a provider API call.
 
 ## Aircall
 

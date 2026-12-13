@@ -50,6 +50,7 @@
   "col": {
     "name": "Nom",
     "email": "E-mail",
+    "phone": "Téléphone",
     "company": "Entreprise",
     "labels": "Étiquettes",
     "tickets": "Tickets",
@@ -176,6 +177,7 @@
     "domains": "Les entreprises regroupent les contacts par domaine de messagerie"
   },
   "callWith": "Appeler avec {{provider}}",
+  "call": "Appeler",
   "filter": {
     "labels": "Label",
     "label": "Label : {{name}}",

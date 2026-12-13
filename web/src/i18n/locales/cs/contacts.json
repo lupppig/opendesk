@@ -52,6 +52,7 @@
   "col": {
     "name": "Jméno",
     "email": "E-mail",
+    "phone": "Telefon",
     "company": "Firma",
     "labels": "Štítky",
     "tickets": "Tikety",
@@ -178,6 +179,7 @@
     "domains": "Firmy sdružují kontakty podle jejich e-mailové domény"
   },
   "callWith": "Volat přes {{provider}}",
+  "call": "Volat",
   "filter": {
     "labels": "Štítek",
     "label": "Štítek: {{name}}",

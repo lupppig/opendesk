@@ -23,6 +23,7 @@ import { useSelection } from "@/components/contacts/useSelection";
 import { isFiltered, NO_COMPANY, peopleFilter } from "@/lib/directorySort";
 import { DirectoryNav } from "@/components/contacts/DirectoryNav";
 import { ContactDrawer } from "@/components/contacts/ContactDrawer";
+import { PhoneNumber } from "@/components/contacts/PhoneNumber";
 import { CompanyPicker } from "@/components/contacts/CompanyPicker";
 import { CompanyGlyph, Labels, labelsOf } from "@/components/contacts/bits";
 import { useDebounced, useSentinel } from "@/components/contacts/hooks";
@@ -36,14 +37,21 @@ import { atLeast, useRole } from "@/lib/session";
 
 const route = getRouteApi("/app/contacts/{-$contactId}");
 
-// Name and tickets always; email, company and updated from md; labels and created from xl.
-const colsLabels =
-  "grid items-center gap-4 grid-cols-[24px_minmax(0,1fr)_64px] md:grid-cols-[24px_minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1fr)_64px_72px] xl:grid-cols-[24px_minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_64px_88px_72px]";
-const colsPlain =
-  "grid items-center gap-4 grid-cols-[24px_minmax(0,1fr)_64px] md:grid-cols-[24px_minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1fr)_64px_72px] xl:grid-cols-[24px_minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1fr)_64px_88px_72px]";
+// Name and tickets always; email, company and updated from md; labels and created from xl. Phone
+// sits beside email from md while someone listed has a number, as labels do while someone has one.
+const base = "grid items-center gap-4 grid-cols-[24px_minmax(0,1fr)_64px]";
+const colsBy = {
+  plain: `${base} md:grid-cols-[24px_minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1fr)_64px_72px] xl:grid-cols-[24px_minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1fr)_64px_88px_72px]`,
+  labels: `${base} md:grid-cols-[24px_minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1fr)_64px_72px] xl:grid-cols-[24px_minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_64px_88px_72px]`,
+  phone: `${base} md:grid-cols-[24px_minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_64px_72px] xl:grid-cols-[24px_minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_64px_88px_72px]`,
+  phoneLabels: `${base} md:grid-cols-[24px_minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_64px_72px] xl:grid-cols-[24px_minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_64px_88px_72px]`,
+};
+const colsFor = (phone: boolean, labels: boolean) => colsBy[phone ? (labels ? "phoneLabels" : "phone") : labels ? "labels" : "plain"];
+const colsPlain = colsBy.plain;
 const md = "hidden md:block";
 const xl = "hidden xl:flex";
 const xlLabels = (on: boolean) => (on ? "hidden xl:flex" : "hidden");
+const mdPhone = (on: boolean) => (on ? "hidden md:block" : "hidden");
 
 export default function ContactsPage() {
   const { t } = useTranslation("contacts");
@@ -81,7 +89,8 @@ export default function ContactsPage() {
   const more = list.hasNextPage ? "+" : "";
   const canEdit = atLeast(role, "agent");
   const hasLabels = rows.some((r) => labelsOf(r).length > 0);
-  const cols = hasLabels ? colsLabels : colsPlain;
+  const hasPhones = rows.some((r) => !!r.phone);
+  const cols = colsFor(hasPhones, hasLabels);
 
   const exportAll = useMutation({
     mutationFn: () => exportContacts({ query: filter }),
@@ -131,6 +140,7 @@ export default function ContactsPage() {
           </span>
           <span className="label-caps">{t("col.name")}</span>
           <span className={`label-caps ${md}`}>{t("col.email")}</span>
+          <span className={`label-caps ${mdPhone(hasPhones)}`}>{t("col.phone")}</span>
           <span className={`label-caps ${md}`}>{t("col.company")}</span>
           <span className={`label-caps ${xlLabels(hasLabels)}`}>{t("col.labels")}</span>
           <span className="label-caps text-right">{t("col.tickets")}</span>
@@ -194,6 +204,9 @@ export default function ContactsPage() {
                     </span>
                     <span className={`mono truncate text-xs text-fg-2 ${md}`} data-ph-mask>
                       {c.email ?? <span className="text-fg-4">–</span>}
+                    </span>
+                    <span className={`mono truncate text-xs text-fg-2 ${mdPhone(hasPhones)}`}>
+                      {c.phone ? <PhoneNumber phone={c.phone} inLink /> : <span className="text-fg-4">–</span>}
                     </span>
                     <span className={`min-w-0 ${md}`}>
                       {c.company ? (
