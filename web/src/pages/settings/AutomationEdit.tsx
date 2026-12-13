@@ -50,7 +50,7 @@ import { useAI } from "@/lib/ai";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/api/client";
-import type { Action, ActionType, Automation, AutomationTrigger, Condition, ConditionField } from "@/lib/api/types";
+import type { Action, ActionType, Automation, AutomationMatch, AutomationTrigger, Condition, ConditionField } from "@/lib/api/types";
 import {
   FieldValueInput,
   useAutomationFields,
@@ -69,6 +69,7 @@ const automationFields = (trigger: AutomationTrigger, severity: boolean) => (f: 
 type Draft = {
   name: string;
   trigger: AutomationTrigger;
+  match: AutomationMatch;
   conditions: Rule[];
   actions: Action[];
   enabled: boolean;
@@ -77,6 +78,7 @@ type Draft = {
 const blank: Draft = {
   name: "",
   trigger: "ticket_created",
+  match: "all",
   conditions: [{ field: "subject", op: "contains", value: "" }],
   actions: [{ type: "add_tag", value: "" }],
   enabled: true,
@@ -138,6 +140,7 @@ export default function AutomationEdit() {
     return {
       name: existing.name,
       trigger: existing.trigger,
+      match: existing.match ?? "all",
       conditions: existing.conditions as Rule[],
       actions: existing.actions,
       enabled: existing.enabled,
@@ -184,6 +187,7 @@ export default function AutomationEdit() {
         setDraft({
           name: a.name,
           trigger: a.trigger,
+          match: a.match ?? "all",
           conditions: a.conditions as Rule[],
           actions: a.actions,
           enabled: a.enabled,
@@ -377,7 +381,27 @@ export default function AutomationEdit() {
         <Step
           n={2}
           hue="amber"
-          title={draft.conditions.length ? t("edit.ifAll") : t("edit.everyTicket")}
+          title={
+            draft.conditions.length ? (
+              <span className="flex items-center gap-1.5">
+                {t("edit.matchBefore")}
+                <Select
+                  size="sm"
+                  value={draft.match}
+                  onChange={(match) => set({ match })}
+                  options={[
+                    { value: "all", label: t("edit.matchAll") },
+                    { value: "any", label: t("edit.matchAny") },
+                  ]}
+                  className="w-auto font-semibold"
+                  aria-label={t("edit.matchLabel")}
+                />
+                {t("edit.matchAfter")}
+              </span>
+            ) : (
+              t("edit.everyTicket")
+            )
+          }
           hint={draft.conditions.length ? undefined : t("edit.noConditions")}
         >
           <AnimatePresence initial={false}>
@@ -386,6 +410,7 @@ export default function AutomationEdit() {
                 <ConditionRow
                   c={c}
                   first={i === 0}
+                  any={draft.match === "any"}
                   allow={automationFields(draft.trigger, display.severity)}
                   invalid={showErrors && condInvalid(c)}
                   onChange={(nc) =>
@@ -449,7 +474,7 @@ export default function AutomationEdit() {
 }
 
 /** One card in the flow, hung on a thin vertical rail with a step dot. */
-function Step({ n, title, hint, children, last, hue }: { n: number; title: string; hint?: string; children: ReactNode; last?: boolean; hue: Tone }) {
+function Step({ n, title, hint, children, last, hue }: { n: number; title: ReactNode; hint?: string; children: ReactNode; last?: boolean; hue: Tone }) {
   return (
     <div className="relative pb-5 pl-9 last:pb-0">
       {!last && <span aria-hidden className="absolute bottom-0 left-[11px] top-7 w-px bg-line" />}

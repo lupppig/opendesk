@@ -315,6 +315,30 @@ func TestAutomationPhraseLists(t *testing.T) {
 	}
 }
 
+func TestAutomationMatchAny(t *testing.T) {
+	e, ws := newEnv(t)
+	labels := []map[string]string{{"field": "tag", "op": "equals", "value": "Request"}, {"field": "tag", "op": "equals", "value": "Bug"}}
+	anyOf := addAutomation(t, e, ws, jobs.TriggerTicketCreated, 0, labels, []map[string]string{{"type": "set_priority", "value": "high"}})
+	e.Exec(`UPDATE automations SET match = 'any' WHERE id = $1`, anyOf)
+	addAutomation(t, e, ws, jobs.TriggerTicketCreated, 1, labels, []map[string]string{{"type": "set_severity", "value": "sev1"}})
+
+	tk := func(tags ...string) domain.Ticket {
+		t.Helper()
+		x := createTicket(t, e, ws, map[string]any{"subject": "Help", "body_html": "<p>Hi</p>", "tags": tags})
+		runTriggers(t, e, ws.ID)
+		return getTicket(t, e, ws, x.ID)
+	}
+	if got := tk("Bug"); got.Priority != "high" || got.Severity != nil {
+		t.Fatalf("one label: priority %v severity %v", got.Priority, got.Severity)
+	}
+	if got := tk("Request", "Bug"); got.Priority != "high" || got.Severity == nil || *got.Severity != "sev1" {
+		t.Fatalf("both labels: priority %v severity %v", got.Priority, got.Severity)
+	}
+	if got := tk("Other"); got.Priority == "high" || got.Severity != nil {
+		t.Fatalf("no match: priority %v severity %v", got.Priority, got.Severity)
+	}
+}
+
 func TestAutomationLoopGuard(t *testing.T) {
 	e, ws := newEnv(t)
 	// Two ticket_updated automations that flip each other forever without a guard.

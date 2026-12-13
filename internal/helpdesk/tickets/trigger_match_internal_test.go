@@ -68,3 +68,45 @@ func TestMatchPhraseLists(t *testing.T) {
 		t.Error("tag none on a ticket without labels")
 	}
 }
+
+func TestMatchConditionsAllOrAny(t *testing.T) {
+	request := hd.Condition{Field: "tag", Op: "equals", Value: "Request"}
+	bug := hd.Condition{Field: "tag", Op: "equals", Value: "Bug"}
+	both := []hd.Condition{request, bug}
+	cases := []struct {
+		name  string
+		tags  []string
+		all   bool
+		anyOf bool
+	}{
+		{"request", []string{"Request"}, false, true},
+		{"bug", []string{"vip", "Bug"}, false, true},
+		{"both", []string{"Bug", "Request"}, true, true},
+		{"neither", []string{"Feature request"}, false, false},
+		{"no labels", nil, false, false},
+	}
+	for _, c := range cases {
+		f := facts{tags: c.tags}
+		if got := matchConditions(hd.MatchAny, both, f); got != c.anyOf {
+			t.Errorf("%s: any = %v, want %v", c.name, got, c.anyOf)
+		}
+		if got := matchConditions(hd.MatchAll, both, f); got != c.all {
+			t.Errorf("%s: all = %v, want %v", c.name, got, c.all)
+		}
+		// An automation saved before match existed reads as all.
+		if got := matchConditions("", both, f); got != c.all {
+			t.Errorf("%s: unset = %v, want %v", c.name, got, c.all)
+		}
+	}
+	// Conditions of different fields join the same way.
+	mixed := []hd.Condition{request, {Field: "priority", Op: "equals", Value: "high"}}
+	if !matchConditions(hd.MatchAny, mixed, facts{priority: "high"}) || matchConditions(hd.MatchAll, mixed, facts{priority: "high"}) {
+		t.Error("label or priority")
+	}
+	// No conditions: the automation runs whichever way they join.
+	for _, m := range []string{hd.MatchAll, hd.MatchAny} {
+		if !matchConditions(m, nil, facts{}) {
+			t.Errorf("empty list with match %s", m)
+		}
+	}
+}

@@ -112,6 +112,7 @@ export function RemoveButton({ onClick, label }: { onClick: () => void; label: s
 export function ConditionRow({
   c,
   first,
+  any,
   invalid,
   allow,
   onChange,
@@ -119,6 +120,8 @@ export function ConditionRow({
 }: {
   c: Rule;
   first: boolean;
+  /** The conditions join with "or": one of them is enough. */
+  any?: boolean;
   invalid: boolean;
   /** The built-in fields this builder offers. */
   allow: (f: ConditionField) => boolean;
@@ -151,7 +154,7 @@ export function ConditionRow({
   const list = !isFieldRule(c) && isPhraseOp(c.op);
   return (
     <div className={cn("flex flex-wrap gap-2 px-4 py-2.5", list ? "items-start" : "items-center")}>
-      <span className={cn("w-9 shrink-0 text-[12px] text-fg-4", list && "leading-7")}>{first ? t("edit.if") : t("edit.and")}</span>
+      <span className={cn("w-9 shrink-0 text-[12px] text-fg-4", list && "leading-7")}>{first ? t("edit.if") : any ? t("edit.or") : t("edit.and")}</span>
       <SinglePick
         items={fieldItems}
         value={c.field}

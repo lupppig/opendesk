@@ -918,12 +918,16 @@ export type Automation = {
   id: string;
   name: string;
   trigger: AutomationTrigger;
+  /** all: every condition must hold; any: one is enough. */
+  match: AutomationMatch;
   conditions: Condition[];
   actions: Action[];
   enabled: boolean;
   position: number;
   run_count: number;
 };
+
+export type AutomationMatch = "all" | "any";
 
 export type TlsMode = "tls" | "starttls" | "none";
 export type MailboxConfig = {

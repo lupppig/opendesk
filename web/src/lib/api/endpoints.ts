@@ -835,7 +835,7 @@ export const api = {
     update: (b: { section: string; name?: string; icon?: T.ViewIcon | null }) => http.patch<T.ViewSection>("/v1/view-sections", b),
   },
   slaPolicies: crud<T.SlaPolicy, Omit<T.SlaPolicy, "id" | "business_hours"> & { business_hours?: boolean }>("/v1/sla-policies"),
-  automations: crud<T.Automation, Omit<T.Automation, "id" | "run_count">>("/v1/automations"),
+  automations: crud<T.Automation, Omit<T.Automation, "id" | "run_count" | "match"> & { match?: T.AutomationMatch }>("/v1/automations"),
   kb: {
     collections: crud<T.KbCollection, { name: string; slug?: string; description: string; position?: number; brand_id?: string | null }>("/v1/kb/collections"),
     articles: {

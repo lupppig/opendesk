@@ -194,6 +194,7 @@ export function seedPhone(ws: WsData, agent: UserRef) {
     id: uuid(),
     name: "Missed call outside opening hours",
     trigger: "call_ended",
+    match: "all",
     conditions: [
       { field: "call_direction", op: "equals", value: "inbound" },
       { field: "call_outcome", op: "equals", value: "missed" },

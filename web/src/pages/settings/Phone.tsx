@@ -43,7 +43,7 @@ function connectionState(c: PhoneConnection, p?: PhoneProvider): { state: ItemSt
 }
 
 /** The example from the docs (guides/aircall): a missed call outside opening hours reopens the ticket. */
-export function missedCallAutomation(name: string, note: string): Omit<Automation, "id" | "run_count"> {
+export function missedCallAutomation(name: string, note: string): Omit<Automation, "id" | "run_count" | "match"> {
   return {
     name,
     trigger: "call_ended",

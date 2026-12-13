@@ -10,7 +10,7 @@ import Callout from '../../../components/Callout.astro';
 import Legend from '../../../components/Legend.astro';
 import Fold from '../../../components/Fold.astro';
 
-An **automation** is a rule: when something happens to a ticket and every condition matches, its actions run in order. Use automations to route, label, prioritize and acknowledge tickets without anyone touching them. Managing automations needs the admin role; open **Settings**, **Automations**, in the **Inbox** group.
+An **automation** is a rule: when something happens to a ticket and its conditions match, its actions run in order. Use automations to route, label, prioritize and acknowledge tickets without anyone touching them. Managing automations needs the admin role; open **Settings**, **Automations**, in the **Inbox** group.
 
 <Screenshot src="/guides/automations/list" alt="The Automations settings page: the New automation button ringed as 1, an automation's name and summary ringed as 2, its run count and on and off switch ringed as 3, and the Paused badge of a switched off automation ringed as 4" />
 
@@ -50,7 +50,7 @@ Under **When**, pick the trigger.
 </Step>
 <Step title="Add conditions">
 
-Under **If all of these match**, click **Add condition**, pick a field, how to compare it, and a value. Every condition must match. A rule with no conditions runs every time its trigger fires.
+Under **If all of these match**, click **Add condition**, pick a field, how to compare it, and a value. Switch **all** to **any** when one condition is enough (see [All or any](#all-or-any)). A rule with no conditions runs every time its trigger fires.
 
 Besides the ticket's text and sender, a condition can check where a ticket came from and who owns it: the **Address written to**, the **Team**, the **Brand** and the **Chat widget**.
 
@@ -96,6 +96,14 @@ Each rule sees the ticket as the rules above it left it. A rule that sets a team
 | Ticket and contact fields | A [custom field](/guides/labels-and-custom-fields/#custom-fields) of the ticket or of its contact. |
 
 Text fields compare with **contains**, **doesn't contain**, **contains any of**, **contains none of**, **is** and **is not**. **Contains any of** and **contains none of** take a list of phrases, one per line (up to 100), and match when the text holds at least one of them, or none of them. Custom fields use the comparisons of their type, like **is at least** for a number, **is any of** for a select, and **is set** or **is empty**.
+
+### All or any
+
+The line above the conditions says how they join. **If all of these match** (the default) runs the rule only when every condition holds. Pick **any** and it runs when at least one does, and the conditions read "or" in place of "and".
+
+Any suits one set of actions for several cases. For a rule that handles tickets labelled Request and also those labelled Bug, add **Tag is Request** and **Tag is Bug** and pick **any**: a ticket with either label runs it once, and a ticket with both runs it once too. With **all**, the rule would need both labels.
+
+Conditions join one way for the whole rule: there are no groups of conditions.
 
 ## Actions
 
@@ -155,7 +163,7 @@ Put it at the top of the list, so the automations above it do not act on a ticke
 - The question is 3 to 300 characters of plain text. A rule can have at most 3.
 - Ollie decides with the instance's decision model when one is set up, else with the configured AI model.
 - Every question in one run is asked together, in one call, charged once to the AI balance on Cloud. The answers are reused for the rest of the run.
-- When AI is off, the AI balance is too low or the call fails, the condition does not hold and the rule does not run.
+- When AI is off, the AI balance is too low or the call fails, the condition does not hold: a rule on **all** does not run, and a rule on **any** runs only when another of its conditions holds.
 
 [Routing rules](/guides/routing/) do not answer AI questions while a ticket is routed. To route on one, use an automation on **A ticket is created** with this condition and **Assign to team**.
 

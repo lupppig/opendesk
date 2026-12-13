@@ -120,6 +120,7 @@ type Automation struct {
 	ID         uuid.UUID      `json:"id"`
 	Name       string         `json:"name"`
 	Trigger    string         `json:"trigger" enum:"ticket_created,customer_replied,agent_replied,ticket_updated,call_ended"`
+	Match      string         `json:"match" enum:"all,any" doc:"all: every condition must hold; any: one is enough"`
 	Conditions []hd.Condition `json:"conditions"`
 	Actions    []hd.Action    `json:"actions"`
 	Enabled    bool           `json:"enabled"`
@@ -130,6 +131,7 @@ type Automation struct {
 type automationWriteBody struct {
 	Name       *string         `json:"name,omitempty" maxLength:"200"`
 	Trigger    *string         `json:"trigger,omitempty" enum:"ticket_created,customer_replied,agent_replied,ticket_updated,call_ended"`
+	Match      *string         `json:"match,omitempty" enum:"all,any" doc:"all (default): every condition must hold; any: one is enough"`
 	Conditions *[]hd.Condition `json:"conditions,omitempty"`
 	Actions    *[]hd.Action    `json:"actions,omitempty"`
 	Enabled    *bool           `json:"enabled,omitempty"`
@@ -152,6 +154,12 @@ func (b *automationWriteBody) apply(ctx context.Context, q db.Querier, wid uuid.
 	}
 	if !slices.Contains(hd.AutomationTriggers, a.Trigger) {
 		return httpx.Validation("trigger must be one of " + strings.Join(hd.AutomationTriggers, ", "))
+	}
+	if b.Match != nil {
+		a.Match = *b.Match
+	}
+	if !slices.Contains(hd.AutomationMatches, a.Match) {
+		return httpx.Validation("match must be all or any")
 	}
 	var err error
 	if b.Conditions != nil {
@@ -183,12 +191,12 @@ func (b *automationWriteBody) apply(ctx context.Context, q db.Querier, wid uuid.
 	return nil
 }
 
-const automationSelect = `SELECT id, name, trigger, conditions, actions, enabled, position, run_count FROM automations`
+const automationSelect = `SELECT id, name, trigger, match, conditions, actions, enabled, position, run_count FROM automations`
 
 func scanAutomation(r pgx.Row) (Automation, error) {
 	var a Automation
 	var conds, acts []byte
-	if err := r.Scan(&a.ID, &a.Name, &a.Trigger, &conds, &acts, &a.Enabled, &a.Position, &a.RunCount); err != nil {
+	if err := r.Scan(&a.ID, &a.Name, &a.Trigger, &a.Match, &conds, &acts, &a.Enabled, &a.Position, &a.RunCount); err != nil {
 		return a, err
 	}
 	_ = json.Unmarshal(conds, &a.Conditions)
@@ -390,7 +398,7 @@ func registerAutomations(d *deps.Deps, api huma.API) {
 			if err != nil {
 				return nil, httpx.Wrap(err)
 			}
-			a := Automation{ID: ids.New(), Enabled: true, Position: -1}
+			a := Automation{ID: ids.New(), Match: hd.MatchAll, Enabled: true, Position: -1}
 			err = d.DB.Tx(ctx, func(tx pgx.Tx) error {
 				if err := in.Body.apply(ctx, tx, p.WorkspaceID, &a); err != nil {
 					return err
@@ -400,8 +408,8 @@ func registerAutomations(d *deps.Deps, api huma.API) {
 						return err
 					}
 				}
-				if _, err := tx.Exec(ctx, `INSERT INTO automations (id, workspace_id, name, trigger, conditions, actions, enabled, position)
-					VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, a.ID, p.WorkspaceID, a.Name, a.Trigger, a.Conditions, a.Actions, a.Enabled, a.Position); err != nil {
+				if _, err := tx.Exec(ctx, `INSERT INTO automations (id, workspace_id, name, trigger, conditions, actions, enabled, position, match)
+					VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, a.ID, p.WorkspaceID, a.Name, a.Trigger, a.Conditions, a.Actions, a.Enabled, a.Position, a.Match); err != nil {
 					return err
 				}
 				return settingsChanged(ctx, tx, p, "automation", "created", a.ID, map[string]any{"automation": a}, automationAudit(a))
@@ -459,8 +467,8 @@ func registerAutomations(d *deps.Deps, api huma.API) {
 					return err
 				}
 				if _, err := tx.Exec(ctx, `UPDATE automations SET name = $3, trigger = $4, conditions = $5, actions = $6, enabled = $7,
-					position = $8, updated_at = now() WHERE workspace_id = $1 AND id = $2`,
-					p.WorkspaceID, id, a.Name, a.Trigger, a.Conditions, a.Actions, a.Enabled, a.Position); err != nil {
+					position = $8, match = $9, updated_at = now() WHERE workspace_id = $1 AND id = $2`,
+					p.WorkspaceID, id, a.Name, a.Trigger, a.Conditions, a.Actions, a.Enabled, a.Position, a.Match); err != nil {
 					return err
 				}
 				return settingsChanged(ctx, tx, p, "automation", "updated", a.ID, map[string]any{"automation": a}, automationAudit(a))
@@ -483,6 +491,6 @@ func automationAudit(a Automation) map[string]any {
 	for _, x := range a.Actions {
 		types = append(types, x.Type)
 	}
-	return map[string]any{"name": a.Name, "trigger": a.Trigger, "enabled": a.Enabled,
+	return map[string]any{"name": a.Name, "trigger": a.Trigger, "enabled": a.Enabled, "match": a.Match,
 		"condition_count": len(a.Conditions), "action_types": types}
 }

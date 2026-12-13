@@ -189,6 +189,7 @@ func applySLA(ctx context.Context, tx pgx.Tx, wid, tid uuid.UUID, created bool) 
 type automation struct {
 	ID         uuid.UUID
 	Name       string
+	Match      string
 	Conditions []hd.Condition
 	Actions    []hd.Action
 }
@@ -223,7 +224,7 @@ func (r *triggerRun) automations(ctx context.Context, trigger string, messageID 
 	if depth > MaxAutomationDepth {
 		return nil
 	}
-	rows, err := r.tx.Query(ctx, `SELECT id, name, conditions, actions FROM automations
+	rows, err := r.tx.Query(ctx, `SELECT id, name, match, conditions, actions FROM automations
 		WHERE workspace_id = $1 AND trigger = $2 AND enabled ORDER BY position, created_at`, r.wid, trigger)
 	if err != nil {
 		return err
@@ -231,7 +232,7 @@ func (r *triggerRun) automations(ctx context.Context, trigger string, messageID 
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (automation, error) {
 		var a automation
 		var conds, acts []byte
-		if err := row.Scan(&a.ID, &a.Name, &conds, &acts); err != nil {
+		if err := row.Scan(&a.ID, &a.Name, &a.Match, &conds, &acts); err != nil {
 			return a, err
 		}
 		_ = json.Unmarshal(conds, &a.Conditions)
@@ -266,7 +267,7 @@ func (r *triggerRun) automations(ctx context.Context, trigger string, messageID 
 			return err
 		}
 		facts.decided = r.decided
-		if facts.spam || !matchAll(a.Conditions, facts) {
+		if facts.spam || !matchConditions(a.Match, a.Conditions, facts) {
 			continue
 		}
 		r.fired[a.ID] = true
@@ -393,6 +394,20 @@ func Matcher(ctx context.Context, tx pgx.Tx, wid, tid uuid.UUID) (func([]hd.Cond
 		return nil, err
 	}
 	return func(cs []hd.Condition) bool { return matchAll(cs, f) }, nil
+}
+
+// matchConditions reports whether an automation's conditions hold: every one for
+// match all, at least one for match any. An empty list always matches.
+func matchConditions(m string, cs []hd.Condition, f facts) bool {
+	if m != hd.MatchAny || len(cs) == 0 {
+		return matchAll(cs, f)
+	}
+	for _, c := range cs {
+		if match(c, f) {
+			return true
+		}
+	}
+	return false
 }
 
 // matchAll reports whether every condition holds (an empty list always matches).

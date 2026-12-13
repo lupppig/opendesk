@@ -603,6 +603,7 @@ export function registerResources() {
         id,
         name: required(ctx, "name").slice(0, 80),
         trigger,
+        match: automationMatch(ctx.body.match) ?? "all",
         conditions: conditions(ctx.body.conditions),
         actions: acts,
         enabled: ctx.body.enabled !== false,
@@ -614,6 +615,7 @@ export function registerResources() {
       const acts = "actions" in ctx.body ? actions(ctx.body.actions, true) : row.actions;
       checkActionTrigger(ctx.ws, (s(ctx, "trigger") as Automation["trigger"] | undefined) ?? row.trigger, acts);
       assign(row, ctx.body, ["name", "trigger", "enabled", "position"]);
+      row.match = automationMatch(ctx.body.match) ?? row.match ?? "all";
       if ("conditions" in ctx.body) row.conditions = conditions(ctx.body.conditions);
       row.actions = acts;
     },
@@ -1037,6 +1039,13 @@ function mergeAction(value: string, sameSubject: unknown): Action {
 /** A merge joins a new ticket to an earlier one: it runs only when a ticket is created. A procedure
  * is one of the workspace's, and never runs on ticket_updated (contracts/ai.md "Automations"). A
  * webhook an automation sends to is one of the workspace's. */
+/** An automation's match: all or any, as the API takes it; left out keeps what there is. */
+function automationMatch(v: unknown): Automation["match"] | undefined {
+  if (v === undefined) return undefined;
+  if (v !== "all" && v !== "any") throw new HttpError(422, "validation_failed", "match must be all or any");
+  return v;
+}
+
 function checkActionTrigger(ws: WsData, trigger: Automation["trigger"], acts: Action[]) {
   if (trigger !== "ticket_created" && acts.some((a) => a.type === "merge_into_open_ticket")) throw invalid("merge_into_open_ticket runs only on the ticket_created trigger");
   if (trigger === "ticket_updated" && acts.some((a) => a.type === "run_procedure"))

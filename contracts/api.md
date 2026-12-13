@@ -211,7 +211,7 @@ type OAuthRequest = { id: string; client: OAuthClientInfo; scopes: string[]; exp
   workspaces: { id: string; name: string; role: Role; scopes: string[] /* requested ∩ role */ }[] };
 type AIClientConnection = { id: string; client: OAuthClientInfo; user: UserRef; mine: boolean; scopes: string[];
   created_at: string; last_used_at: string | null };
-type Automation = { id: string; name: string; trigger: "ticket_created" | "customer_replied" | "agent_replied" | "ticket_updated" | "call_ended" /* contracts/phone.md "Automations" */; conditions: Condition[]; actions: Action[]; enabled: boolean; position: number; run_count: number };
+type Automation = { id: string; name: string; trigger: "ticket_created" | "customer_replied" | "agent_replied" | "ticket_updated" | "call_ended" /* contracts/phone.md "Automations" */; match: "all" | "any" /* how conditions join: all must hold (default, and what a write without it keeps), or one is enough; no groups; with no conditions the rule always runs */; conditions: Condition[]; actions: Action[]; enabled: boolean; position: number; run_count: number };
 type Condition = {
   field: "subject" | "body" | "from_email" | "channel" | "mailbox_id" | "priority" | "severity" | "status" | "tag" | "sentiment" | "ai_decide" | "assignee_id" | "team_id" | "brand_id" | "widget_id" | "received_at" | `field.${string}` | `contact.field.${string}`
     | "call_outcome" | "call_direction" | "call_missed_reason" | "call_time" | "call_line" | "call_tag"; // call_ended only (contracts/phone.md)

@@ -34,8 +34,15 @@ var (
 	// PhraseFields take the phrase ops any and none: a list of phrases, one per line.
 	PhraseFields = []string{"subject", "body", "from_email", "received_at", "tag"}
 	ActionTypes  = []string{"set_status", "set_priority", "set_severity", "assign_user", "assign_replier", "assign_team", "add_tag", "remove_tag", "send_reply", "add_note", "mark_spam", "delete_ticket", "merge_into_open_ticket", "ai_triage", "set_field", "set_reply_address", "run_procedure", "send_webhook"}
+	// AutomationMatches say how an automation joins its conditions: all must hold, or any one.
+	AutomationMatches = []string{MatchAll, MatchAny}
 	// Sentiments are the values triage writes to custom.ai_sentiment (contracts/ai.md).
 	Sentiments = []string{"positive", "neutral", "negative", "frustrated"}
+)
+
+const (
+	MatchAll = "all"
+	MatchAny = "any"
 )
 
 const (
