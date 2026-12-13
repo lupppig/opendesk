@@ -961,7 +961,8 @@ changes a model; what the client does with the feedback is its own business.
   over), sends it or discards it, the AI's last text stays as it was.
 - **The server sets the outcome**, never the client:
   - `sent_unchanged` or `sent_edited`, with the sent message's id: the draft was sent, and the words
-    a person sent (without the signature block and quoted history) are or are not the AI's;
+    a person sent (without the signature block and quoted history, with the "On … wrote:" line right
+    above the quote, wherever the editor put it) are or are not the AI's;
   - `discarded`: a person discarded it;
   - `replaced`: a person sent another reply in the conversation while the draft waited;
   - `abandoned`: a person marked the conversation done while the draft waited. Putting it back in

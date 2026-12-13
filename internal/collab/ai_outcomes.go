@@ -187,7 +187,8 @@ func reopenAbandoned(ctx context.Context, tx pgx.Tx, threads []uuid.UUID) error 
 }
 
 // draftWords is what a person wrote in a draft's HTML, to tell an edit from a send as
-// saved: its text without the signature block and quoted history, spaces collapsed.
+// saved: its text without the signature block and quoted history (with the "On ... wrote:"
+// line before it, wherever the editor left that line), spaces collapsed.
 func draftWords(html string) string {
 	doc := email.ParseHTML(html)
 	if doc == nil {
@@ -197,8 +198,13 @@ func draftWords(html string) string {
 	strip = func(n *xhtml.Node) {
 		for c := n.FirstChild; c != nil; {
 			next := c.NextSibling
-			if c.Type == xhtml.ElementNode && (c.DataAtom == atom.Blockquote || hasClass(c, "od-signature") ||
-				hasClass(c, "gmail_quote") || hasClass(c, "gmail_signature")) {
+			quote := c.Type == xhtml.ElementNode && (c.DataAtom == atom.Blockquote || hasClass(c, "gmail_quote"))
+			if quote || c.Type == xhtml.ElementNode && (hasClass(c, "od-signature") || hasClass(c, "gmail_signature")) {
+				if quote {
+					if a := email.QuoteAttribution(c); a != nil {
+						n.RemoveChild(a)
+					}
+				}
 				n.RemoveChild(c)
 			} else {
 				strip(c)

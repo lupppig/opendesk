@@ -187,12 +187,8 @@ func stripQuotesHTML(doc *xhtml.Node) bool {
 		return false
 	}
 	// Drop an "On ... wrote:" attribution right before the quote.
-	prev := marker.PrevSibling
-	for prev != nil && isBlank(prev) {
-		prev = prev.PrevSibling
-	}
-	if prev != nil && onWroteRe.MatchString(strings.TrimSpace(nodeText(prev))) {
-		marker = prev
+	if a := QuoteAttribution(marker); a != nil {
+		marker = a
 	}
 	// Everything from marker to the end of the document goes.
 	for n := marker; n != nil && n.DataAtom != atom.Body && n.Parent != nil; n = n.Parent {
@@ -206,6 +202,19 @@ func stripQuotesHTML(doc *xhtml.Node) bool {
 	parent.RemoveChild(marker)
 	trimTrailingBlank(parent)
 	return true
+}
+
+// QuoteAttribution is the "On ... wrote:" line right before quoted history (quote), or
+// nil. A rich editor that drops the Gmail wrapper leaves it as a block of its own.
+func QuoteAttribution(quote *xhtml.Node) *xhtml.Node {
+	prev := quote.PrevSibling
+	for prev != nil && isBlank(prev) {
+		prev = prev.PrevSibling
+	}
+	if prev != nil && onWroteRe.MatchString(strings.TrimSpace(nodeText(prev))) {
+		return prev
+	}
+	return nil
 }
 
 // trimTrailingBlank drops the empty lines and spacer blocks a cut leaves at the end.

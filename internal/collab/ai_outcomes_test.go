@@ -266,11 +266,55 @@ func TestAIDraftAbandonedUndone(t *testing.T) {
 	}
 }
 
+// A quoted AI draft sent as the AI wrote it is sent_unchanged after the composer re-renders
+// it, which drops the Gmail wrapper and leaves the "On ... wrote:" line a paragraph of its
+// own; an edit to the reply's text is still sent_edited (GH#746).
+func TestAIDraftOutcomeQuoted(t *testing.T) {
+	w, _, a, _ := queueWorld(t, 2)
+	bot := w.api(w.key(w.agent, "Local drafter", auth.ScopeCollabDraft))
+	human := w.api(w.agent)
+	const attribution = "On Mon, Dec 7, 2026 at 9:14 AM, Frank &lt;frank@example.com&gt; wrote:"
+	const quoted = `<blockquote class="gmail_quote"><p>What does a case cost?</p></blockquote>`
+	send := func(i int, reply string) string {
+		t.Helper()
+		m := w.messageByRemote(a, "m"+strconv.Itoa(i+1))
+		var d MailMessage
+		if st := doJSON(t, "POST", bot.URL+"/v1/collab/drafts", map[string]any{"account_id": a.ID, "mode": "reply", "message_id": m.ID,
+			"to": []string{"frank@example.com"}, "subject": "",
+			"body_html": `<p>About $2 each.</p><p>Thanks for asking.</p><div class="gmail_quote"><div>` + attribution + `</div>` + quoted + `</div>`},
+			&d); st != 200 || d.AIDraft == nil {
+			t.Fatalf("AI draft %d: %d %+v", i, st, d)
+		}
+		// The composer saves what its editor holds when the person sends.
+		if st := doJSON(t, "PUT", human.URL+"/v1/collab/drafts/"+d.ID.String(), map[string]any{"to": []string{"frank@example.com"},
+			"subject": d.Subject, "body_html": reply + `<p>` + attribution + `</p>` + quoted}, nil); st != 200 {
+			t.Fatalf("composer save %d: %d", i, st)
+		}
+		var sent MailMessage
+		if st := doJSON(t, "POST", human.URL+"/v1/collab/drafts/"+d.ID.String()+"/send", nil, &sent); st != 200 {
+			t.Fatalf("send %d: %d", i, st)
+		}
+		if sent.AIDraft == nil || sent.AIDraft.Outcome == nil {
+			t.Fatalf("sent %d: AI draft %+v", i, sent.AIDraft)
+		}
+		return *sent.AIDraft.Outcome
+	}
+	if o := send(0, `<p>About $2 each.</p><p>Thanks for asking.</p>`); o != OutcomeSentUnchanged {
+		t.Errorf("quoted draft sent as written: %q, want %q", o, OutcomeSentUnchanged)
+	}
+	if o := send(1, `<p>About $1.90 each.</p><p>Thanks for asking.</p>`); o != OutcomeSentEdited {
+		t.Errorf("quoted draft with an edited sentence: %q, want %q", o, OutcomeSentEdited)
+	}
+}
+
 func TestDraftWords(t *testing.T) {
 	for _, c := range []struct{ a, b string }{
 		{"<p>Hello  there</p>", "<div>Hello there</div>"},
 		{"<p>Hi</p>", `<p>Hi</p><div class="od-signature"><p>All the best,<br>Justin</p></div>`},
 		{"<p>Hi</p>", `<p>Hi</p><blockquote>On Monday Frank wrote: price?</blockquote>`},
+		{"<p>Hi</p>", `<p>Hi</p><div class="gmail_quote"><div>On Mon, Dec 7, 2026 at 9:14 AM Frank wrote:</div><blockquote class="gmail_quote"><p>Price?</p></blockquote></div>`},
+		{"<p>Hi</p>", `<p>Hi</p><p>On Mon, Dec 7, 2026 at 9:14 AM Frank wrote:</p><p></p><blockquote><p>Price?</p></blockquote>`},
+		{"<p>Hi</p>", `<p>Hi</p><blockquote class="gmail_quote"><p>----- Original Message -----<br>From: Frank</p><p>Price?</p></blockquote>`},
 	} {
 		if draftWords(c.a) != draftWords(c.b) {
 			t.Errorf("%q vs %q: %q != %q", c.a, c.b, draftWords(c.a), draftWords(c.b))
@@ -278,5 +322,10 @@ func TestDraftWords(t *testing.T) {
 	}
 	if draftWords("<p>$2 each</p>") == draftWords("<p>$1.90 each</p>") {
 		t.Fatal("an edit reads as unchanged")
+	}
+	// Only the line right before the quote is its attribution.
+	if draftWords("<p>Hi</p><blockquote><p>Price?</p></blockquote>") ==
+		draftWords("<p>Hi</p><p>On Monday I wrote: check the price.</p><p>Also see below.</p><blockquote><p>Price?</p></blockquote>") {
+		t.Fatal("an added line above the quote reads as unchanged")
 	}
 }
