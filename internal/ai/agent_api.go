@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -29,6 +30,17 @@ type PlaygroundInput struct {
 	Messages []PlaygroundMessage `json:"messages" minItems:"1" maxItems:"40"`
 	Settings *AgentDraft         `json:"settings,omitempty" doc:"Unsaved drafts of these settings"`
 	Visitor  *PlaygroundVisitor  `json:"visitor,omitempty"`
+	// RunActions runs the tools that change things against the connected systems.
+	RunActions bool `json:"run_actions,omitempty" doc:"Run the tools the agent calls for real, with the visitor given here (an admin signed in as a person); a tool that can write to customers stays a preview"`
+	// Confirm answers the action the reply before asked for.
+	Confirm *PlaygroundConfirm `json:"confirm,omitempty" doc:"The tester's answer to the action a previous reply stopped at; needs run_actions"`
+}
+
+// PlaygroundConfirm is the tester confirming or declining an action, as a visitor would.
+type PlaygroundConfirm struct {
+	Tool     string         `json:"tool" maxLength:"64" doc:"The action's key"`
+	Args     map[string]any `json:"args" doc:"The action's arguments, as the reply gave them"`
+	Decision string         `json:"decision" enum:"confirm,decline"`
 }
 
 // AgentDraft is unsaved agent settings the playground and test runs use instead of the
@@ -63,6 +75,11 @@ type PlaygroundAction struct {
 	Tool    string `json:"tool"`
 	Title   string `json:"title"`
 	Summary string `json:"summary"`
+	// Key and Args let the tester confirm the action (run_actions only).
+	Key  string          `json:"key,omitempty" doc:"With run_actions: the tool to name in confirm"`
+	Args json.RawMessage `json:"args,omitempty" doc:"With run_actions: the arguments the tool would run with"`
+	// Customer marks a tool that can write to customers: it never runs from the playground.
+	Customer bool `json:"customer" doc:"The tool can write to customers, so it stays a preview even with run_actions"`
 }
 
 // PlaygroundOutput is the playground's done event (and the JSON response).
@@ -74,6 +91,8 @@ type PlaygroundOutput struct {
 	// Procedures are the ones the agent read for this reply.
 	Procedures []ProcedureRef `json:"procedures"`
 	USD        float64        `json:"usd" doc:"What the reply cost, in US dollars"`
+	// RanForReal are the tools that changed something in a connected system (run_actions).
+	RanForReal []string `json:"ran_for_real" doc:"Tools that ran for real and could change something, by display name"`
 }
 
 // AgentReport is GET /v1/ai/agent/report.
@@ -143,6 +162,22 @@ func (s *Service) registerAgent(api huma.API) {
 			return &struct{ Body PlaygroundOutput }{*out}, nil
 		})
 
+	huma.Register(api, huma.Operation{OperationID: "ai-agent-playground-email", Method: http.MethodPost, Path: "/v1/ai/agent/playground/email",
+		Summary: "Test the email agent", Description: "Shows what the email agent would do with an email to one of the workspace's mailboxes: " +
+			"the reply as it would be sent or suggested, or why it hands off or stays silent. Nothing is sent and no ticket is created.",
+		Tags: tags},
+		func(ctx context.Context, in *struct{ Body PlaygroundEmailInput }) (*struct{ Body PlaygroundEmailOutput }, error) {
+			p, err := auth.RequireWorkspace(ctx, auth.RoleAdmin, auth.ScopeSettingsWrite)
+			if err != nil {
+				return nil, httpx.Wrap(err)
+			}
+			out, err := s.PlaygroundEmail(ctx, p, in.Body)
+			if err != nil {
+				return nil, apiErr(err)
+			}
+			return &struct{ Body PlaygroundEmailOutput }{*out}, nil
+		})
+
 	huma.Register(api, huma.Operation{OperationID: "ai-agent-report", Method: http.MethodGet, Path: "/v1/ai/agent/report",
 		Summary: "Widget agent report", Description: "Conversations, replies, resolutions, handoffs, ratings, AI usage in US dollars, tool use and unanswered questions.", Tags: tags},
 		func(ctx context.Context, in *struct {
@@ -204,29 +239,97 @@ func (s *Service) Playground(ctx context.Context, p *auth.Principal, in Playgrou
 	if n := len(in.Messages); n < 1 || n > 40 || in.Messages[n-1].Role != "visitor" {
 		return nil, httpx.Validation("messages must be 1 to 40, the last from the visitor")
 	}
-	key := p.WorkspaceID.String()
-	if uid := p.ActorUserID(); uid != nil {
-		key = uid.String()
+	if in.Confirm != nil && !in.RunActions {
+		return nil, httpx.Validation("confirm needs run_actions")
 	}
-	if !s.d.Limiter.Allow("ai:playground:"+key, playgroundPerMinute, time.Minute) {
+	// Running actions for real is a person's choice: an API key cannot make it.
+	if in.RunActions && (p.ActorUserID() == nil || p.ActorAPIKeyID() != nil || !p.Role.AtLeast(auth.RoleAdmin)) {
+		return nil, httpx.E(http.StatusForbidden, "forbidden", "Only an admin signed in to opendesk can run actions for real.")
+	}
+	if !s.playgroundAllowed(p) {
 		return nil, httpx.E(http.StatusTooManyRequests, "rate_limited", "Too many playground runs. Try again in a minute.")
 	}
 	ai, err := s.agentTrial(ctx, p.WorkspaceID, in.Messages, in.Settings, in.Visitor)
 	if err != nil {
 		return nil, err
 	}
+	ai.runActions, ai.actor = in.RunActions, p
 	ctx, cancel := context.WithTimeout(ctx, playgroundTimeout)
 	defer cancel()
+	var ran []string
+	if in.Confirm != nil {
+		result, name, err := s.playgroundConfirm(ctx, ai, *in.Confirm, ev)
+		if err != nil {
+			return nil, err
+		}
+		ai.extra = result
+		if name != "" {
+			ran = append(ran, name)
+		}
+	}
 	res, err := s.runAgent(ctx, ai, ev)
 	if err != nil {
 		return nil, err
 	}
 	body, cited := finishReply(res.Text, res.Passages)
-	out := &PlaygroundOutput{TextHTML: body, Sources: toSources(cited), Handoff: res.Handoff, Procedures: procedureRefs(res.Procedures), USD: res.USD.USD()}
+	for _, n := range res.RanForReal {
+		if !slices.Contains(ran, n) {
+			ran = append(ran, n)
+		}
+	}
+	if ran == nil {
+		ran = []string{}
+	}
+	out := &PlaygroundOutput{TextHTML: body, Sources: toSources(cited), Handoff: res.Handoff, Procedures: procedureRefs(res.Procedures), USD: res.USD.USD(), RanForReal: ran}
 	if a := res.Action; a != nil {
-		out.Action = &PlaygroundAction{Tool: a.Tool.displayName(), Title: firstNonEmpty(a.Tool.Title, a.Tool.displayName()), Summary: a.Summary}
+		out.Action = &PlaygroundAction{Tool: a.Tool.displayName(), Title: firstNonEmpty(a.Tool.Title, a.Tool.displayName()), Summary: a.Summary,
+			Customer: a.Tool.MessagesCustomer}
+		if in.RunActions && !a.Tool.MessagesCustomer {
+			out.Action.Key, out.Action.Args = a.Key, a.Args
+		}
 	}
 	return out, nil
+}
+
+// playgroundConfirm runs (or declines) the action a previous reply stopped at, as a
+// visitor's confirm does (widget.go): the tool must be one this conversation offers and
+// not one that can write to customers. It returns the <action_result> the agent continues
+// with, and the tool's name when it ran.
+func (s *Service) playgroundConfirm(ctx context.Context, ai agentInput, c PlaygroundConfirm, ev agentEvents) (string, string, error) {
+	specs, err := s.agentTools(ctx, ai)
+	if err != nil {
+		return "", "", err
+	}
+	i := slices.IndexFunc(specs, func(sp agentToolSpec) bool { return sp.builtin == "" && sp.spec.Name == c.Tool })
+	if i < 0 {
+		return "", "", httpx.Validation("confirm.tool is not a tool the agent can use here")
+	}
+	t := specs[i].tool
+	if t.MessagesCustomer {
+		return "", "", httpx.E(http.StatusUnprocessableEntity, "customer_action", "This tool can write to customers, so the playground never runs it.")
+	}
+	title := firstNonEmpty(t.Title, t.displayName())
+	if c.Decision != "confirm" {
+		return block("action_result", []string{"tool", attr(title), "status", "declined"}, "The visitor declined; nothing was done."), "", nil
+	}
+	args, err := json.Marshal(c.Args)
+	if err != nil || c.Args == nil {
+		args = []byte("{}")
+	}
+	args, _ = splitSummary(args)
+	name := t.displayName()
+	if ev.tool != nil {
+		ev.tool(name, "running", "")
+	}
+	out, isErr := s.callAgentTool(ctx, ai, t, args)
+	status := "confirmed"
+	if isErr {
+		status = "failed"
+	}
+	if ev.tool != nil {
+		ev.tool(name, map[bool]string{true: "error", false: "done"}[isErr], "")
+	}
+	return block("action_result", []string{"tool", attr(title), "status", status}, untrusted(clip(out, agentToolOutChars))), name, nil
 }
 
 // agentTrial builds the agent's input for a made-up conversation (the playground and

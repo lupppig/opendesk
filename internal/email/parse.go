@@ -16,6 +16,7 @@ import (
 	"github.com/jhillyerd/enmime/v2"
 
 	"github.com/useopendesk/opendesk/internal/db"
+	"github.com/useopendesk/opendesk/internal/helpdesk/hd"
 )
 
 // parsedMail is the part of an inbound message the pipeline uses.
@@ -204,14 +205,7 @@ func noiseReason(pm *parsedMail, ownAddrs []string, mailboxEmail string, null bo
 // looksAutomatic narrows X-Auto-Response-Suppress, which Outlook also sets on some
 // person-sent mail: it counts together with an auto-reply subject or OOF markers.
 func looksAutomatic(pm *parsedMail) bool {
-	s := strings.ToLower(pm.Subject)
-	for _, p := range []string{"automatic reply", "auto reply", "auto-reply", "autoreply", "out of office", "out of the office",
-		"abwesenheit", "réponse automatique", "respuesta automática", "risposta automatica"} {
-		if strings.Contains(s, p) {
-			return true
-		}
-	}
-	return pm.header("X-MS-Exchange-Generated-Message-Source") != "" || pm.header("X-MS-Exchange-Inbox-Rules-Loop") != ""
+	return hd.AutoReplySubject(pm.Subject) || pm.header("X-MS-Exchange-Generated-Message-Source") != "" || pm.header("X-MS-Exchange-Inbox-Rules-Loop") != ""
 }
 
 func ownList(listID, mailboxEmail string) bool {

@@ -20,7 +20,7 @@ func (t toolbox) Tools(ctx context.Context, wid uuid.UUID, verified bool) ([]ai.
 	out := make([]ai.AgentTool, 0, len(tools))
 	for _, tl := range tools {
 		out = append(out, ai.AgentTool{ServerID: tl.ServerID, ServerSlug: tl.ServerSlug, Name: tl.Name, Title: tl.Title,
-			Description: tl.Description, Schema: tl.InputSchema, ReadOnly: tl.ReadOnly, Confirm: tl.Policy == "confirm"})
+			Description: tl.Description, Schema: tl.InputSchema, ReadOnly: tl.ReadOnly, Confirm: tl.Policy == "confirm", MessagesCustomer: tl.MessagesCustomer})
 	}
 	return out, nil
 }

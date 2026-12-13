@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/useopendesk/opendesk/internal/crypto"
+	"github.com/useopendesk/opendesk/internal/helpdesk/hd"
 )
 
 // mailKey derives a key from AUTH_SECRET for values we write into outgoing mail and
@@ -689,13 +690,4 @@ func keepAutomatic(m *mailboxRow, reason string, pm *parsedMail, null bool) bool
 }
 
 // noReplySender reports an address that never reads a reply.
-func noReplySender(addr string) bool {
-	local, _, _ := strings.Cut(strings.ToLower(addr), "@")
-	local, _, _ = strings.Cut(local, "+")
-	for _, n := range noReplyLocals {
-		if local == n || strings.HasPrefix(local, n+"-") || strings.HasPrefix(local, n+".") {
-			return true
-		}
-	}
-	return strings.Contains(local, "noreply") || strings.Contains(local, "no-reply") || strings.Contains(local, "donotreply")
-}
+func noReplySender(addr string) bool { return hd.NoReplySender(addr) }

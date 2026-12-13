@@ -407,7 +407,7 @@
   },
   "playground": {
     "title": "演练场",
-    "description": "像访客一样与 AI 客服对话。这里的内容不会发给客户，也不会创建工单。",
+    "description": "像访客或客户那样，通过聊天或邮件试用智能体。这里的任何内容都不会发给客户，也不会创建工单。",
     "what": "AI 客服演练场",
     "chat": "演练场会话",
     "reset": "重新开始",
@@ -443,7 +443,73 @@
     "verified": "已验证身份",
     "verifiedHint": "相当于你的网站已让访客登录。可解锁仅限已验证访客的工具。",
     "note": "在 AI 客服所用模型上，每次回复约花费 {{cost}}，计入演练场用量。会话更长、模型更贵，花费也更高。",
-    "followed": "已遵循 {{names}}"
+    "followed": "已遵循 {{names}}",
+    "channel": "渠道",
+    "channels": {
+      "chat": "聊天",
+      "email": "邮件"
+    },
+    "actionAsk": "请访客确认",
+    "actionRealNote": "确认后会真正执行",
+    "actionCustomer": "仅为预览：它可能会写信给客户",
+    "actionRun": "确认并执行",
+    "actionDecline": "拒绝",
+    "actionConfirmed": "已确认",
+    "actionDeclined": "已拒绝",
+    "ranForReal": "{{tool}} 已真正执行",
+    "real": {
+      "eyebrow": "操作",
+      "label": "真正执行操作",
+      "hint": "会改动数据的工具将使用上面的访客信息，在你已连接的系统中运行。每次打开测试台时都会关闭。",
+      "warning": "这会作用于你已连接的系统：可能创建问题单、取消订单或修改账户。每次执行都会记入审计日志。任何会写信给客户的操作仍只是预览。",
+      "confirmTitle": "要真正执行操作吗？",
+      "confirmBody": "开启期间，智能体调用的工具会像真实聊天一样，使用本页的访客信息在你已连接的系统中运行。每次执行都会记入审计日志。任何会写信给真实客户的操作仍只是预览。",
+      "confirmLabel": "真正执行"
+    },
+    "email": {
+      "compose": "要试的邮件",
+      "to": "收件人",
+      "from": "发件人",
+      "chooseMailbox": "选择邮箱",
+      "off": "邮件回复已关闭",
+      "fromName": "发件人姓名",
+      "fromEmail": "发件人邮箱",
+      "subject": "主题",
+      "subjectPlaceholder": "我的退款到哪了？",
+      "body": "正文",
+      "bodyPlaceholder": "像客户那样写这封邮件",
+      "nothingSent": "不会发送任何内容，也不会创建工单。",
+      "run": "看看会怎样",
+      "error": "邮件智能体无法运行",
+      "preview": "邮件预览",
+      "botHint": "邮件由该邮箱的机器人按其邮件设计回复。发件人从不经过验证，因此只提供只读工具。",
+      "noMailboxesTitle": "还没有邮箱",
+      "noMailboxes": "连接一个邮箱，试试智能体如何处理邮件。",
+      "openMailboxes": "打开邮箱",
+      "mailboxOff": "{{mailbox}} 的邮件回复已关闭。这是开启后会发生的情况。",
+      "outcome": {
+        "send": "会发送",
+        "draft": "会建议",
+        "handoff": "会转交",
+        "silent": "不会回复"
+      },
+      "sendHint": "该邮箱会立即把这封回复发给客户。",
+      "draftHint": "该邮箱会把这封回复留在工单上，由同事发送、编辑或丢弃。",
+      "handoffAgent": "不会发送任何内容。智能体把邮件转交给了你的团队：{{reason}}",
+      "handoffAgentPlain": "不会发送任何内容。智能体把邮件转交给了你的团队。",
+      "handoffNeedsHuman": "不会发送任何内容。智能体之前的检查判断应由人工回复。",
+      "silent": {
+        "ai_off": "不会发生任何事：此工作区已关闭 AI。",
+        "mailbox_disabled": "不会发生任何事：该邮箱已停用。",
+        "automatic": "不会发生任何事：发件人看起来是自动发送的，例如 no-reply 地址或外出自动回复，智能体从不回复这类邮件。",
+        "own_address": "不会发生任何事：发件人是你的同事或你的某个邮箱。",
+        "business_hours": "不会发生任何事：该邮箱只在工作时间外回复，而现在是工作时间。",
+        "contact_limit": "不会发生任何事：该客户在过去一小时内已收到智能体的 5 封回复。",
+        "monthly_cap": "不会发生任何事：智能体的每月支出上限已用完。",
+        "no_balance": "不会发生任何事：AI 余额已用完。",
+        "no_answer": "不会发生任何事：智能体没有写出回复。"
+      }
+    }
   },
   "procedures": {
     "title": "流程",

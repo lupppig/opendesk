@@ -10,6 +10,8 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/url"
+	"strings"
 	"sync"
 	"time"
 
@@ -40,6 +42,10 @@ type Tool struct {
 	ReadOnly, Destructive    bool
 	Policy                   string // "auto" | "confirm"
 	VerifiedOnly             bool
+	// MessagesCustomer marks a tool that can write to the instance's own customers: a tool
+	// of opendesk's MCP server on this instance that is not read-only (it replies to and
+	// creates tickets). The playground never runs it (contracts/agent.md "Playground").
+	MessagesCustomer bool
 }
 
 // Result is a tool's output: its text content, truncated to MaxOutput characters.
@@ -155,10 +161,25 @@ func (r *Registry) Tools(ctx context.Context, wid uuid.UUID, verified bool) ([]T
 			}
 			out = append(out, Tool{ServerID: s.ID, ServerSlug: s.Slug, ServerName: s.Name, Name: t.Name, Title: t.Title,
 				Description: t.Description, InputSchema: t.InputSchema, ReadOnly: t.ReadOnly, Destructive: t.Destructive,
-				Policy: st.Policy, VerifiedOnly: st.VerifiedOnly})
+				Policy: st.Policy, VerifiedOnly: st.VerifiedOnly, MessagesCustomer: !t.ReadOnly && r.ownInstance(s.URL)})
 		}
 	}
 	return out, nil
+}
+
+// ownInstance reports a server URL on this instance's own API or app host: opendesk's
+// MCP server, which reaches the workspace's tickets and customers.
+func (r *Registry) ownInstance(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || r.d.Cfg == nil {
+		return false
+	}
+	for _, base := range []string{r.d.Cfg.APIURL, r.d.Cfg.AppURL} {
+		if b, err := url.Parse(base); err == nil && b.Host != "" && strings.EqualFold(b.Host, u.Host) {
+			return true
+		}
+	}
+	return false
 }
 
 // Call runs one enabled tool with _meta {"opendesk/visitor": ..., "opendesk/workspace":

@@ -414,7 +414,7 @@
   },
   "playground": {
     "title": "Testbereich",
-    "description": "Chatte mit dem Agenten wie ein Besucher. Nichts hier erreicht einen Kunden oder erstellt ein Ticket.",
+    "description": "Teste den Agenten im Chat oder per E-Mail, wie ein Besucher oder Kunde. Nichts hier erreicht einen Kunden oder legt ein Ticket an.",
     "what": "den Testbereich des Agenten",
     "chat": "Testbereich-Chat",
     "reset": "Neu beginnen",
@@ -450,7 +450,73 @@
     "verified": "Bestätigte Identität",
     "verifiedHint": "Als hätte deine Website den Besucher angemeldet. Schaltet Tools nur für bestätigte Besucher frei.",
     "note": "Jede Antwort kostet etwa {{cost}} auf dem Modell des Agenten und zählt als Nutzung im Testbereich. Längere Unterhaltungen und teurere Modelle kosten mehr.",
-    "followed": "Ist {{names}} gefolgt"
+    "followed": "Ist {{names}} gefolgt",
+    "channel": "Kanal",
+    "channels": {
+      "chat": "Chat",
+      "email": "E-Mail"
+    },
+    "actionAsk": "Fragt den Besucher nach Bestätigung",
+    "actionRealNote": "Läuft echt, wenn du bestätigst",
+    "actionCustomer": "Bleibt eine Vorschau: kann an Kunden schreiben",
+    "actionRun": "Bestätigen und ausführen",
+    "actionDecline": "Ablehnen",
+    "actionConfirmed": "Bestätigt",
+    "actionDeclined": "Abgelehnt",
+    "ranForReal": "{{tool}} lief echt",
+    "real": {
+      "eyebrow": "Aktionen",
+      "label": "Aktionen echt ausführen",
+      "hint": "Tools, die etwas ändern, laufen gegen deine verbundenen Systeme, mit dem Besucher oben. Bei jedem Öffnen des Playgrounds aus.",
+      "warning": "Das wirkt auf deine verbundenen Systeme: Es kann Issues anlegen, Bestellungen stornieren oder Konten ändern. Jeder Lauf steht im Audit-Log. Was an einen Kunden schreiben würde, bleibt eine Vorschau.",
+      "confirmTitle": "Aktionen echt ausführen?",
+      "confirmBody": "Solange das an ist, laufen die Tools, die der Agent aufruft, gegen deine verbundenen Systeme mit den Besucherangaben auf dieser Seite, wie in einem echten Chat. Jeder Lauf wird im Audit-Log festgehalten. Was an einen echten Kunden schreiben würde, bleibt eine Vorschau.",
+      "confirmLabel": "Echt ausführen"
+    },
+    "email": {
+      "compose": "E-Mail zum Testen",
+      "to": "An",
+      "from": "Von",
+      "chooseMailbox": "Postfach wählen",
+      "off": "E-Mail-Antworten aus",
+      "fromName": "Absendername",
+      "fromEmail": "Absender-E-Mail",
+      "subject": "Betreff",
+      "subjectPlaceholder": "Wo bleibt meine Erstattung?",
+      "body": "Nachricht",
+      "bodyPlaceholder": "Schreib die E-Mail, wie ein Kunde sie schreiben würde",
+      "nothingSent": "Nichts wird gesendet und kein Ticket angelegt.",
+      "run": "Ausprobieren",
+      "error": "Der E-Mail-Agent konnte nicht laufen",
+      "preview": "E-Mail-Vorschau",
+      "botHint": "E-Mails beantwortet der Bot des Postfachs, mit seinem E-Mail-Design. Der Absender ist nie verifiziert, daher gibt es nur lesende Tools.",
+      "noMailboxesTitle": "Noch keine Postfächer",
+      "noMailboxes": "Verbinde ein Postfach, um zu sehen, was der Agent mit E-Mails macht.",
+      "openMailboxes": "Postfächer öffnen",
+      "mailboxOff": "E-Mail-Antworten sind für {{mailbox}} aus. So würde es laufen, sobald du sie einschaltest.",
+      "outcome": {
+        "send": "Würde senden",
+        "draft": "Würde vorschlagen",
+        "handoff": "Würde übergeben",
+        "silent": "Würde schweigen"
+      },
+      "sendHint": "Das Postfach sendet diese Antwort sofort an den Kunden.",
+      "draftHint": "Das Postfach legt diese Antwort am Ticket ab, damit ein Teammitglied sie sendet, bearbeitet oder verwirft.",
+      "handoffAgent": "Nichts wird gesendet. Der Agent hat die E-Mail an dein Team übergeben: {{reason}}",
+      "handoffAgentPlain": "Nichts wird gesendet. Der Agent hat die E-Mail an dein Team übergeben.",
+      "handoffNeedsHuman": "Nichts wird gesendet. Die Prüfung vor dem Agenten hat entschieden, dass ein Mensch antworten sollte.",
+      "silent": {
+        "ai_off": "Nichts passiert: KI ist für diesen Workspace aus.",
+        "mailbox_disabled": "Nichts passiert: Das Postfach ist deaktiviert.",
+        "automatic": "Nichts passiert: Der Absender wirkt automatisch, etwa eine No-Reply-Adresse oder eine Abwesenheitsnotiz, und darauf antwortet der Agent nie.",
+        "own_address": "Nichts passiert: Der Absender ist ein Teammitglied oder eines deiner Postfächer.",
+        "business_hours": "Nichts passiert: Dieses Postfach antwortet nur außerhalb der Geschäftszeiten, und die laufen gerade.",
+        "contact_limit": "Nichts passiert: Dieser Kunde hat in der letzten Stunde schon 5 Antworten vom Agenten bekommen.",
+        "monthly_cap": "Nichts passiert: Das monatliche Ausgabenlimit des Agenten ist aufgebraucht.",
+        "no_balance": "Nichts passiert: Das KI-Guthaben ist aufgebraucht.",
+        "no_answer": "Nichts passiert: Der Agent hat keine Antwort geschrieben."
+      }
+    }
   },
   "procedures": {
     "title": "Abläufe",

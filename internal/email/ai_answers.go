@@ -42,10 +42,6 @@ func (s *service) checkAIOn(ctx context.Context, tx pgx.Tx, wid uuid.UUID) error
 	return nil
 }
 
-// noReplyLocals are sender local parts that never read a reply.
-var noReplyLocals = []string{"noreply", "no-reply", "no_reply", "donotreply", "do-not-reply", "do_not_reply",
-	"mailer-daemon", "postmaster", "bounce", "bounces", "notifications", "notification", "alerts", "newsletter"}
-
 // aiAnswerable reports whether an inbound message may be answered by the agent. On top
 // of the noise inbound already drops (bounces, Auto-Submitted, Precedence bulk/junk,
 // auto-replies), it refuses list and bulk mail, no-reply senders and anything that

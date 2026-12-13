@@ -11,8 +11,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/useopendesk/opendesk/internal/ai/bots"
+	"github.com/useopendesk/opendesk/internal/audit"
+	"github.com/useopendesk/opendesk/internal/auth"
 	"github.com/useopendesk/opendesk/internal/helpdesk/hd"
 	"github.com/useopendesk/opendesk/internal/plan"
 )
@@ -89,6 +92,11 @@ type agentInput struct {
 	handRule string
 	// playground runs only read-only tools; any other tool comes back as the action.
 	playground bool
+	// runActions (playground only) runs the tools that change things too, as a real chat
+	// does; a tool that can write to customers stays the action. actor is the admin who
+	// asked, for the audit log.
+	runActions bool
+	actor      *auth.Principal
 	// email answers a customer email (email_agent.go): the email prompt, read-only
 	// tools only (senders are not verified), no confirm actions.
 	email *emailContext
@@ -114,6 +122,7 @@ type agentEvents struct {
 // agentAction is a confirm tool call the loop stopped at.
 type agentAction struct {
 	Tool    AgentTool
+	Key     string // the model-facing name
 	Args    json.RawMessage
 	Summary string
 }
@@ -129,6 +138,9 @@ type agentResult struct {
 	HandoffReason string
 	Action        *agentAction
 	ToolsUsed     []string
+	// RanForReal are the tools that changed something in a connected system from the
+	// playground (run_actions), once each.
+	RanForReal []string
 	// Procedures are the ones the agent read with use_procedure, once each.
 	Procedures []ProcedureRef
 	USD        plan.Micro // charged to the AI balance
@@ -297,9 +309,9 @@ func (s *Service) runAgent(ctx context.Context, in agentInput, ev agentEvents) (
 					ev.sources(res.Passages)
 				}
 				results = append(results, ToolResult{CallID: call.ID, Content: renderPassages(more, start)})
-			case sp.tool.Confirm || (in.playground && !sp.tool.ReadOnly):
+			case sp.tool.Confirm || (in.playground && !sp.tool.ReadOnly && (!in.runActions || sp.tool.MessagesCustomer)):
 				args, summary := splitSummary(call.Input)
-				res.Action = &agentAction{Tool: sp.tool, Args: args, Summary: summary}
+				res.Action = &agentAction{Tool: sp.tool, Key: sp.spec.Name, Args: args, Summary: summary}
 				stop = true
 				results = append(results, ToolResult{CallID: call.ID, Content: "Waiting for the visitor to confirm."})
 			default:
@@ -309,6 +321,9 @@ func (s *Service) runAgent(ctx context.Context, in agentInput, ev agentEvents) (
 				}
 				out, isErr := s.callAgentTool(ctx, in, sp.tool, call.Input)
 				res.ToolsUsed = append(res.ToolsUsed, name)
+				if in.playground && !sp.tool.ReadOnly && !slices.Contains(res.RanForReal, name) {
+					res.RanForReal = append(res.RanForReal, name)
+				}
 				if ev.tool != nil {
 					status := "done"
 					if isErr {
@@ -425,6 +440,9 @@ func (s *Service) callAgentTool(ctx context.Context, in agentInput, t AgentTool,
 	out, isErr, err := tb.Call(ctx, in.wid, t.ServerID, t.Name, args, in.visitor)
 	if err != nil {
 		out, isErr = "The tool could not be reached. Tell the visitor you could not check this right now.", true
+	}
+	if in.playground && in.runActions && (!t.ReadOnly || t.Confirm) {
+		s.auditPlaygroundRun(ctx, in, t, !isErr)
 	}
 	if in.feature != "playground" {
 		if _, err := s.d.DB.Pool.Exec(context.WithoutCancel(ctx), `INSERT INTO ai_tool_calls (workspace_id, ticket_id, tool, ok, ms) VALUES ($1, $2, $3, $4, $5)`,
@@ -684,4 +702,21 @@ func agentQuery(texts []string, burst int) string {
 		q = texts[len(texts)-burst-1] + "\n" + q
 	}
 	return clip(q, 2000)
+}
+
+// auditPlaygroundRun records a tool the playground ran for real (run_actions): which tool,
+// whether it worked, and the admin who ran it, never its arguments.
+func (s *Service) auditPlaygroundRun(ctx context.Context, in agentInput, t AgentTool, ok bool) {
+	status := "ok"
+	if !ok {
+		status = "failed"
+	}
+	server := t.ServerID
+	err := s.d.DB.Tx(context.WithoutCancel(ctx), func(tx pgx.Tx) error {
+		return audit.Log(ctx, tx, in.actor, in.wid, "ai.playground_action", "mcp_server", &server,
+			map[string]any{"tool": t.displayName(), "status": status, "channel": in.channel()})
+	})
+	if err != nil {
+		s.d.Log.Warn("audit playground action", "workspace_id", in.wid, "err", err)
+	}
 }

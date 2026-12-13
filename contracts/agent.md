@@ -182,17 +182,64 @@ the team takes over) and sends one notification `ai_cap_reached` per month to ow
     bot_id?: string /* answer as this bot of the workspace (422 otherwise); default the default bot */;
     bot?: { name?: string; role?: string; language?: string; personality?: Partial<BotPersonality> } /* unsaved edits, validated like PATCH /v1/bots/{id} */
   } /* unsaved drafts */;
-  visitor?: { name?: string; email?: string; verified?: boolean; user_id?: string } }
+  visitor?: { name?: string; email?: string; verified?: boolean; user_id?: string };
+  run_actions?: boolean /* run the tools that change things for real (below) */;
+  confirm?: { tool: string /* the action's key */; args: object; decision: "confirm" | "decline" } /* needs run_actions */ }
 ```
 
 It answers `text/event-stream`: `delta {text}`, `tool {name, status: "running" | "done" | "error",
 summary}`, `sources {sources: Source[]}`, then `done {text_html, sources, handoff: boolean, action:
-{tool, title, summary} | null, procedures: {id, name}[] /* the procedures it read */, usd: number /* what the reply cost, in US dollars */}`, or `error` (problem JSON).
+PlaygroundAction | null, procedures: {id, name}[] /* the procedures it read */, usd: number /* what the reply cost, in US dollars */,
+ran_for_real: string[] /* tools that ran for real and could change something, by display name */}`, or `error` (problem JSON).
+
+```ts
+interface PlaygroundAction { tool: string; title: string; summary: string;
+  key?: string; args?: object   // with run_actions only: what confirm names and runs
+  customer: boolean }           // the tool can write to customers: never run from the playground
+```
+
 The playground answers in the `chat` channel as its bot, with the saved procedures (drafts of
 procedures are not taken). Read-only MCP tools run
 for real (with the given visitor in `_meta`); any other tool is not run and comes back as `action`.
 Metered as feature `playground` (about $0.03 per reply on the default model, counted toward nothing else).
 Rate limited to 30 per user per minute.
+
+**Run actions for real** (`run_actions: true`): only an admin signed in as a person (an API key
+gets `403`). Tools then behave as in a real chat, with the given visitor in `_meta`: a tool set to
+run without asking runs, and a `confirm` tool stops at its action with `key` and `args`; sending
+the same messages (up to the visitor's message the action answered) with `confirm` runs it, or
+declines it, and the agent continues with the result as it does for a visitor (`422` for a tool
+this conversation does not offer). A tool that can write to the workspace's customers (a tool of
+opendesk's own MCP server on this instance that is not read-only) never runs from the playground:
+it comes back as an action with `customer: true` and cannot be confirmed (`422 customer_action`).
+Each tool that runs this way and could change something is audit-logged as `ai.playground_action`
+(the tool and whether it worked, never the arguments). The web app's switch is off every time the
+playground opens and asks for confirmation the first time in a browser session.
+
+**Email channel**: `POST /v1/ai/agent/playground/email` (admin, `settings:write`) shows what the email
+agent ("Email" below) would do with an email to one of the workspace's mailboxes, without sending
+it anything: no ticket, contact, message, suggestion or activity is created.
+
+```ts
+// Body
+{ mailbox_id: string; from_name?: string; from_email: string; subject: string; body: string /* plain text, 1..10,000 */;
+  settings?: AgentDraft /* as above; the bot is the mailbox's */ }
+// Response
+{ outcome: "send" | "draft" | "handoff" | "silent";
+  reason: string        // silent: ai_off | mailbox_disabled | automatic | own_address | business_hours | contact_limit | monthly_cap | no_balance | no_answer; handoff: agent | needs_human
+  handoff_reason: string  // the agent's words to handoff_to_human
+  mode: "draft" | "send"; mailbox_on: boolean /* the playground answers either way */;
+  bot: { id: string | null; name: string };
+  email: { from_name; from_email; to; subject; html /* the whole email in the brand's layout */; text } | null;
+  sources: Source[]; tools: string[]; procedures: { id, name }[]; usd: number }
+```
+
+It takes the email job's checks in their order (a no-reply sender or an automatic reply's subject,
+AI off, a disabled mailbox, open hours on a mailbox that answers only outside them, the team's own
+address, the customer's hourly limit, the monthly cap, then Jev's `needs_human`) and its loop: the
+email prompt, an unverified sender, read-only tools only. The reply is rendered as sending renders
+it: the mailbox's bot in its From name, its brand layout, signature and footer, the tester's email
+quoted when the layout quotes. Metered as feature `playground`, rate limited with the chat playground.
 
 ```ts
 interface Source { kind: "article" | "page" | "file" | "snippet"; id: string; title: string; url: string | null }

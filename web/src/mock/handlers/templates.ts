@@ -376,6 +376,31 @@ function preview(ws: WsData, b: Record<string, unknown>): TemplatePreview {
   return { subject: textOf(subject), html, text: [textOf(content), signature ? `-- \n${textOf(signature)}` : "", textOf(footer)].filter(Boolean).join("\n\n") + "\n", problems: probs };
 }
 
+/**
+ * The AI playground's email reply as it would go out (contracts/agent.md "Playground"): the
+ * mailbox's brand layout, its signature and footer, and the tester's email quoted.
+ */
+export function renderPlaygroundEmail(ws: WsData, mailboxId: string, html: string, sender: { name: string; email: string; body: string }): { html: string; text: string } {
+  const m = ws.mailboxes.find((x) => x.id === mailboxId);
+  const brand = brandOf(ws, m?.brand_id);
+  const vals = valuesFor(ws, { brandId: brand.id, mailboxId, noAuthor: true });
+  const layout = templateOut(ws, brand.id, "layout");
+  const o = layout.options;
+  const signature = m?.signature_html?.trim() ? fill(m.signature_html, vals) : "";
+  const when = new Date().toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const header = (o.history_header || "On {{ message.date }}, {{ message.author }} wrote:").replace(/\{\{\s*message\.(date|author|email)\s*\}\}/g, (_, k: string) =>
+    k === "date" ? when : k === "email" ? sender.email : sender.name || sender.email,
+  );
+  const history =
+    o.history === "none"
+      ? ""
+      : `<div><div style="margin:0 0 6px;font-size:12px;color:#737373">${esc(header)}</div>` +
+        `<blockquote style="margin:0 0 16px;padding:0 0 0 12px;border-left:2px solid #D4D4D4;color:#525252"><p>${esc(sender.body).replace(/\n/g, "<br>")}</p></blockquote></div>`;
+  const footer = o.mode !== "custom" && o.footer_html.trim() ? fill(o.footer_html, vals) : "";
+  const out = renderEmail(o, fill(layout.body_html, vals), { content: html, signature, history, footer }, { name: brand.name, color: brand.color, logo: brand.images.logo ?? "" });
+  return { html: out, text: [textOf(html), signature ? `-- \n${textOf(signature)}` : "", textOf(footer)].filter(Boolean).join("\n\n") + "\n" };
+}
+
 /** The groups a kind reads when it takes only some (a Collab signature: the sender, the address, the workspace and the date). */
 const KIND_GROUPS = (defaults as TemplateCatalog).kind_groups ?? {};
 const groupOf = new Map(defaults.variables.map((v) => [v.key, v.group]));

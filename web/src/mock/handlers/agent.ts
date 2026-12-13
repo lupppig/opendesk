@@ -3,18 +3,19 @@
 // from the last visitor message: order lookups, a confirm-first cancel action,
 // handoffs, blocked topics, else the best KB articles and knowledge sources.
 
-import type { AgentReport, AgentSource, Bot, BotDraft, PlaygroundDone, PlaygroundMessage, PlaygroundToolEvent, ProcedureRef } from "@/lib/api/types";
-import { botsOf, defaultBot } from "../bots";
+import type { AgentReport, AgentSource, Bot, BotDraft, PlaygroundDone, PlaygroundEmailResult, PlaygroundMessage, PlaygroundToolEvent, ProcedureRef } from "@/lib/api/types";
+import { botForMailbox, botsOf, defaultBot } from "../bots";
 import { db, type WsData } from "../db";
 import { articleUrl } from "../teams";
 import { DEFAULT_MODEL, effectiveModels, fromMicro, offersModel, reserve, spend } from "../aiBalance";
-import { chunk, eventStream, get, invalid, post, wantsStream, type Ctx } from "../router";
+import { chunk, eventStream, get, invalid, notFound, post, wantsStream, type Ctx } from "../router";
 import { DAY, htmlToProse, isRecord, markdownToHtml } from "../util";
 import { assertAi, requireAiAdmin, score, terms } from "./ai";
 import { knowledgeDocs } from "./knowledge";
 import { mcpTool } from "./mcp";
 import { channelSplit } from "./emailAnswers";
 import { followedProcedures } from "./procedures";
+import { renderPlaygroundEmail } from "./templates";
 
 // ─── Report ────────────────────────────────────────────────────────────────
 
@@ -268,7 +269,7 @@ function planned(ws: WsData, messages: PlaygroundMessage[], o: Overrides, visito
       ...base,
       tools: lookup ? [{ name: lookup, status: "done", summary: `Order #4821: not shipped yet, $48.00` }] : [],
       text: `${hi}I found order #4821: the paper notebook bundle for $48.00, not shipped yet. I can cancel it and refund the card ending 4242. Please confirm below.`,
-      action: { tool: cancel, title: "Cancel order", summary: "Cancel order #4821 and refund $48.00 to the card ending 4242" },
+      action: { tool: cancel, title: "Cancel order", summary: "Cancel order #4821 and refund $48.00 to the card ending 4242", customer: false },
     };
   }
 
@@ -302,7 +303,69 @@ function planned(ws: WsData, messages: PlaygroundMessage[], o: Overrides, visito
   return { ...base, sources: found.slice(0, second ? 2 : 1).map((f) => f.source), text: parts.join("\n\n") };
 }
 
+/** The agent going on after the tester confirmed or declined the cancel action (run_actions). */
+function confirmed(tool: string, yes: boolean): Plan {
+  if (!/cancel_order$/.test(tool)) throw invalid("confirm.tool is not a tool the agent can use here");
+  const base: Plan = { tools: [], sources: [], text: "", handoff: false, action: null, procedures: [], metered: true };
+  if (!yes) return { ...base, text: "No problem, I left order #4821 as it is. Is there anything else I can help with?" };
+  return {
+    ...base,
+    tools: [{ name: "Cancel order", status: "done", summary: "Order #4821 cancelled, $48.00 refunded" }],
+    text: "Done. I cancelled order #4821 and refunded $48.00 to the card ending 4242. The refund shows on your statement in 5 to 10 business days.",
+  };
+}
+
+const NO_REPLY = /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounces?|notifications?|alerts|newsletter)([.+-]|@)/i;
+const AUTO_SUBJECT = /automatic reply|auto[- ]?reply|out of (the )?office/i;
+
+/** What the email agent would do with a made-up email (contracts/agent.md "Playground"). Nothing is sent. */
+function playgroundEmail(ctx: Ctx): PlaygroundEmailResult {
+  assertAi(ctx.ws);
+  requireAiAdmin(ctx.ws, "Only admins can use the playground");
+  const ws = ctx.ws;
+  const b = ctx.body;
+  const mailbox = ws.mailboxes.find((m) => m.id === b.mailbox_id);
+  if (!mailbox) throw notFound("Mailbox");
+  const from = typeof b.from_email === "string" ? b.from_email.trim().toLowerCase() : "";
+  if (!EMAIL.test(from)) throw invalid("from_email must be an email address");
+  const body = typeof b.body === "string" ? b.body.trim() : "";
+  if (!body || body.length > 10000) throw invalid("body must be 1 to 10000 characters");
+  const subject = typeof b.subject === "string" ? b.subject.trim() : "";
+  const name = typeof b.from_name === "string" ? b.from_name.trim() : "";
+  const bot = botForMailbox(ws, mailbox.id);
+  const out: PlaygroundEmailResult = {
+    outcome: "silent", reason: "", handoff_reason: "", mode: mailbox.ai_answers_mode, mailbox_on: mailbox.ai_answers,
+    bot: { id: bot.id || null, name: bot.name }, email: null, sources: [], tools: [], procedures: [], usd: 0,
+  };
+  const own = new Set([...ws.mailboxes.map((m) => m.email.toLowerCase()), ...ws.members.map((m) => db.users.find((u) => u.id === m.user_id)?.email.toLowerCase() ?? "")]);
+  if (NO_REPLY.test(from) || AUTO_SUBJECT.test(subject)) return { ...out, reason: "automatic" };
+  if (!ws.ai.enabled) return { ...out, reason: "ai_off" };
+  if (mailbox.status === "disabled") return { ...out, reason: "mailbox_disabled" };
+  if (own.has(from)) return { ...out, reason: "own_address" };
+  reserve(ws, "playground");
+  const settings: Overrides = isRecord(b.settings) ? { ...(b.settings as Overrides), bot_id: bot.id || undefined, bot: undefined } : { bot_id: bot.id || undefined };
+  const p = plan(ws, [{ role: "visitor", text: `${subject}\n${body}` }], settings, { name, verified: false });
+  out.usd = p.metered ? spend(ws, "playground", db.meId, widgetModel(ws, settings)) : 0;
+  out.procedures = p.procedures;
+  out.tools = p.tools.filter((t) => t.status === "done" && t.name !== "search_knowledge").map((t) => t.name);
+  if (p.handoff || p.action) return { ...out, outcome: "handoff", reason: "agent", handoff_reason: p.action ? "Needs a change to the customer's order" : "The customer asked for a person" };
+  const first = name.split(/\s+/)[0];
+  const answer = p.text.replace(/^(Hi|Hey|Hello) [^!,]+[!,] /, "").replace(/\s?Anything else I can help with\?$/, "").trim();
+  const md = `${first ? `Hi ${first},` : "Hello,"}\n\n${answer}\n\nBest regards,\n${bot.name}\n${ws.workspace.name}`;
+  const html = markdownToHtml(md.replace(/\s?\[\d+\]/g, ""));
+  const mail = renderPlaygroundEmail(ws, mailbox.id, html, { name, email: from, body });
+  const fromName = (mailbox.from_name_format || "{agent} at {mailbox}").replace("{agent_first}", bot.name.split(" ")[0]).replace("{agent}", bot.name).replace("{mailbox}", mailbox.display_name || mailbox.name).replace(/\{(team|brand)\}/g, ws.workspace.name);
+  return {
+    ...out,
+    outcome: mailbox.ai_answers_mode,
+    sources: p.sources,
+    email: { from_name: fromName, from_email: mailbox.email, to: from, subject: /^re:/i.test(subject) ? subject : `Re: ${subject || "Your request"}`, html: mail.html, text: mail.text },
+  };
+}
+
 export function registerAgent() {
+  post("/v1/ai/agent/playground/email", (ctx) => playgroundEmail(ctx));
+
   get("/v1/ai/agent/report", (ctx) => {
     assertAi(ctx.ws);
     requireAiAdmin(ctx.ws, "Only admins can see the agent report");
@@ -314,16 +377,22 @@ export function registerAgent() {
     assertAi(ctx.ws);
     requireAiAdmin(ctx.ws, "Only admins can use the playground");
     const { messages, settings, visitor } = parseBody(ctx);
+    const real = ctx.body.run_actions === true;
+    const confirm = isRecord(ctx.body.confirm) ? ctx.body.confirm : null;
+    if (confirm && !real) throw invalid("confirm needs run_actions");
     reserve(ctx.ws, "playground");
-    const p = plan(ctx.ws, messages, settings, visitor);
+    const p = confirm ? confirmed(String(confirm.tool), confirm.decision === "confirm") : plan(ctx.ws, messages, settings, visitor);
+    // With run_actions on, a confirm tool comes back with what the tester confirms it with.
+    const action = p.action && real && !p.action.customer ? { ...p.action, key: p.action.tool, args: { order: "4821" } } : p.action;
     const model = widgetModel(ctx.ws, settings);
     const finish = (): PlaygroundDone => ({
       text_html: markdownToHtml(p.text),
       sources: p.sources,
       handoff: p.handoff,
-      action: p.action,
+      action,
       procedures: p.procedures,
       usd: p.metered ? spend(ctx.ws, "playground", db.meId, model) : 0,
+      ran_for_real: confirm?.decision === "confirm" ? ["Cancel order"] : [],
     });
     if (!wantsStream(ctx)) return finish();
     return eventStream(async (emit, wait) => {

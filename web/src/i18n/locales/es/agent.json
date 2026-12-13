@@ -421,7 +421,7 @@
   },
   "playground": {
     "title": "Zona de pruebas",
-    "description": "Habla con el agente como lo haría un visitante. Nada de aquí llega a un cliente ni crea un ticket.",
+    "description": "Prueba el agente por chat o por correo, como lo haría un visitante o un cliente. Nada de aquí llega a un cliente ni crea un ticket.",
     "what": "la zona de pruebas del agente",
     "chat": "Chat de la zona de pruebas",
     "reset": "Empezar de nuevo",
@@ -457,7 +457,73 @@
     "verified": "Identidad verificada",
     "verifiedHint": "Como si tu sitio hubiera iniciado la sesión del visitante. Desbloquea las herramientas solo para verificados.",
     "note": "Cada respuesta cuesta unos {{cost}} en el modelo del agente y cuenta como uso de la zona de pruebas. Las conversaciones más largas y los modelos más caros cuestan más.",
-    "followed": "Siguió {{names}}"
+    "followed": "Siguió {{names}}",
+    "channel": "Canal",
+    "channels": {
+      "chat": "Chat",
+      "email": "Correo"
+    },
+    "actionAsk": "Pide confirmación al visitante",
+    "actionRealNote": "Se ejecuta de verdad al confirmar",
+    "actionCustomer": "Sigue siendo una vista previa: puede escribir a clientes",
+    "actionRun": "Confirmar y ejecutar",
+    "actionDecline": "Rechazar",
+    "actionConfirmed": "Confirmado",
+    "actionDeclined": "Rechazado",
+    "ranForReal": "{{tool}} se ejecutó de verdad",
+    "real": {
+      "eyebrow": "Acciones",
+      "label": "Ejecutar acciones de verdad",
+      "hint": "Las herramientas que cambian algo se ejecutan en tus sistemas conectados, con el visitante de arriba. Se apaga cada vez que abres el playground.",
+      "warning": "Esto actúa sobre tus sistemas conectados: puede crear incidencias, cancelar pedidos o cambiar cuentas. Cada ejecución queda en el registro de auditoría. Lo que escribiría a un cliente sigue siendo una vista previa.",
+      "confirmTitle": "¿Ejecutar acciones de verdad?",
+      "confirmBody": "Mientras esté activado, las herramientas que llama el agente se ejecutan en tus sistemas conectados con los datos del visitante de esta página, como en un chat real. Cada ejecución queda en el registro de auditoría. Lo que escribiría a un cliente real sigue siendo una vista previa.",
+      "confirmLabel": "Ejecutar de verdad"
+    },
+    "email": {
+      "compose": "Correo para probar",
+      "to": "Para",
+      "from": "De",
+      "chooseMailbox": "Elige un buzón",
+      "off": "Respuestas por correo desactivadas",
+      "fromName": "Nombre del remitente",
+      "fromEmail": "Correo del remitente",
+      "subject": "Asunto",
+      "subjectPlaceholder": "¿Dónde está mi reembolso?",
+      "body": "Mensaje",
+      "bodyPlaceholder": "Escribe el correo como lo haría un cliente",
+      "nothingSent": "No se envía nada ni se crea ningún ticket.",
+      "run": "Ver qué pasa",
+      "error": "El agente de correo no pudo ejecutarse",
+      "preview": "Vista previa del correo",
+      "botHint": "Los correos los responde el bot del buzón, con su diseño de correo. El remitente nunca está verificado, así que solo se ofrecen herramientas de lectura.",
+      "noMailboxesTitle": "Aún no hay buzones",
+      "noMailboxes": "Conecta un buzón para ver qué hace el agente con el correo.",
+      "openMailboxes": "Abrir buzones",
+      "mailboxOff": "Las respuestas por correo están desactivadas en {{mailbox}}. Esto es lo que pasaría al activarlas.",
+      "outcome": {
+        "send": "Enviaría",
+        "draft": "Sugeriría",
+        "handoff": "Derivaría",
+        "silent": "No respondería"
+      },
+      "sendHint": "El buzón envía esta respuesta al cliente enseguida.",
+      "draftHint": "El buzón deja esta respuesta en el ticket para que un compañero la envíe, la edite o la descarte.",
+      "handoffAgent": "No se envía nada. El agente pasó el correo a tu equipo: {{reason}}",
+      "handoffAgentPlain": "No se envía nada. El agente pasó el correo a tu equipo.",
+      "handoffNeedsHuman": "No se envía nada. La comprobación previa al agente juzgó que debía responder una persona.",
+      "silent": {
+        "ai_off": "No pasa nada: la IA está desactivada en este espacio.",
+        "mailbox_disabled": "No pasa nada: el buzón está desactivado.",
+        "automatic": "No pasa nada: el remitente parece automático, como una dirección no-reply o una respuesta de fuera de la oficina, y el agente nunca responde a esos.",
+        "own_address": "No pasa nada: el remitente es un compañero o uno de tus buzones.",
+        "business_hours": "No pasa nada: este buzón solo responde fuera del horario laboral, y ahora está abierto.",
+        "contact_limit": "No pasa nada: este cliente ya recibió 5 respuestas del agente en la última hora.",
+        "monthly_cap": "No pasa nada: se agotó el límite mensual de gasto del agente.",
+        "no_balance": "No pasa nada: se agotó el saldo de IA.",
+        "no_answer": "No pasa nada: el agente no escribió ninguna respuesta."
+      }
+    }
   },
   "procedures": {
     "title": "Procedimientos",

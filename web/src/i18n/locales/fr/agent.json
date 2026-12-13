@@ -421,7 +421,7 @@
   },
   "playground": {
     "title": "Espace de test",
-    "description": "Discutez avec l’agent comme un visiteur. Rien ici n’est transmis à un client ni ne crée de ticket.",
+    "description": "Essayez l’agent par chat ou par e-mail, comme un visiteur ou un client. Rien ici n’atteint un client ni ne crée de ticket.",
     "what": "l’espace de test de l’agent",
     "chat": "Conversation de test",
     "reset": "Recommencer",
@@ -457,7 +457,73 @@
     "verified": "Identité vérifiée",
     "verifiedHint": "Comme si votre site avait authentifié le visiteur. Débloque les outils réservés aux visiteurs vérifiés.",
     "note": "Chaque réponse coûte environ {{cost}} avec le modèle de l’agent et est comptabilisée comme consommation de l’espace de test. Les conversations plus longues et les modèles plus chers coûtent davantage.",
-    "followed": "A suivi {{names}}"
+    "followed": "A suivi {{names}}",
+    "channel": "Canal",
+    "channels": {
+      "chat": "Chat",
+      "email": "E-mail"
+    },
+    "actionAsk": "Demande confirmation au visiteur",
+    "actionRealNote": "S’exécute pour de vrai quand vous confirmez",
+    "actionCustomer": "Reste un aperçu : peut écrire à des clients",
+    "actionRun": "Confirmer et exécuter",
+    "actionDecline": "Refuser",
+    "actionConfirmed": "Confirmé",
+    "actionDeclined": "Refusé",
+    "ranForReal": "{{tool}} exécuté pour de vrai",
+    "real": {
+      "eyebrow": "Actions",
+      "label": "Exécuter les actions pour de vrai",
+      "hint": "Les outils qui modifient quelque chose s’exécutent sur vos systèmes connectés, avec le visiteur ci-dessus. Désactivé à chaque ouverture du playground.",
+      "warning": "Cela agit sur vos systèmes connectés : création de tickets, annulation de commandes ou modification de comptes. Chaque exécution figure dans le journal d’audit. Ce qui écrirait à un client reste un aperçu.",
+      "confirmTitle": "Exécuter les actions pour de vrai ?",
+      "confirmBody": "Tant que c’est activé, les outils appelés par l’agent s’exécutent sur vos systèmes connectés avec les informations du visiteur de cette page, comme dans un vrai chat. Chaque exécution est enregistrée dans le journal d’audit. Ce qui écrirait à un vrai client reste un aperçu.",
+      "confirmLabel": "Exécuter pour de vrai"
+    },
+    "email": {
+      "compose": "E-mail à essayer",
+      "to": "À",
+      "from": "De",
+      "chooseMailbox": "Choisir une boîte",
+      "off": "Réponses par e-mail désactivées",
+      "fromName": "Nom de l’expéditeur",
+      "fromEmail": "E-mail de l’expéditeur",
+      "subject": "Objet",
+      "subjectPlaceholder": "Où en est mon remboursement ?",
+      "body": "Message",
+      "bodyPlaceholder": "Écrivez l’e-mail comme un client le ferait",
+      "nothingSent": "Rien n’est envoyé et aucun ticket n’est créé.",
+      "run": "Voir ce qui se passe",
+      "error": "L’agent e-mail n’a pas pu s’exécuter",
+      "preview": "Aperçu de l’e-mail",
+      "botHint": "Les e-mails reçoivent la réponse du bot de la boîte, avec son design d’e-mail. L’expéditeur n’est jamais vérifié, donc seuls les outils en lecture sont proposés.",
+      "noMailboxesTitle": "Aucune boîte pour l’instant",
+      "noMailboxes": "Connectez une boîte pour voir ce que fait l’agent avec les e-mails.",
+      "openMailboxes": "Ouvrir les boîtes",
+      "mailboxOff": "Les réponses par e-mail sont désactivées pour {{mailbox}}. Voici ce qui se passerait une fois activées.",
+      "outcome": {
+        "send": "Enverrait",
+        "draft": "Suggérerait",
+        "handoff": "Transmettrait",
+        "silent": "Ne répondrait pas"
+      },
+      "sendHint": "La boîte envoie cette réponse au client tout de suite.",
+      "draftHint": "La boîte laisse cette réponse sur le ticket pour qu’un coéquipier l’envoie, la modifie ou l’écarte.",
+      "handoffAgent": "Rien n’est envoyé. L’agent a transmis l’e-mail à votre équipe : {{reason}}",
+      "handoffAgentPlain": "Rien n’est envoyé. L’agent a transmis l’e-mail à votre équipe.",
+      "handoffNeedsHuman": "Rien n’est envoyé. La vérification avant l’agent a jugé qu’une personne devait répondre.",
+      "silent": {
+        "ai_off": "Rien ne se passe : l’IA est désactivée pour cet espace.",
+        "mailbox_disabled": "Rien ne se passe : la boîte est désactivée.",
+        "automatic": "Rien ne se passe : l’expéditeur semble automatique, comme une adresse no-reply ou un message d’absence, et l’agent n’y répond jamais.",
+        "own_address": "Rien ne se passe : l’expéditeur est un coéquipier ou l’une de vos boîtes.",
+        "business_hours": "Rien ne se passe : cette boîte ne répond qu’en dehors des heures d’ouverture, et elles sont en cours.",
+        "contact_limit": "Rien ne se passe : ce client a déjà reçu 5 réponses de l’agent dans la dernière heure.",
+        "monthly_cap": "Rien ne se passe : le plafond mensuel de l’agent est atteint.",
+        "no_balance": "Rien ne se passe : le solde IA est épuisé.",
+        "no_answer": "Rien ne se passe : l’agent n’a écrit aucune réponse."
+      }
+    }
   },
   "procedures": {
     "title": "Procédures",

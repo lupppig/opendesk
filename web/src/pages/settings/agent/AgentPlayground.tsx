@@ -1,7 +1,9 @@
 // Settings > AI agent > Playground: chat with the widget agent without a
-// visitor or a ticket (POST /v1/ai/agent/playground, streamed). It uses the
-// Behaviour page's unsaved edits when there are any, or its own quick
-// overrides, and an identity panel to try verified-only tools.
+// visitor or a ticket (POST /v1/ai/agent/playground, streamed), or see what the
+// email agent would do with an email (POST /v1/ai/agent/playground/email). It
+// uses the Behaviour page's unsaved edits when there are any, or its own quick
+// overrides, an identity panel to try verified-only tools, and a switch that
+// runs actions for real.
 
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -16,6 +18,8 @@ import {
   Hand,
   ScrollText,
   Loader2,
+  Mail,
+  MessageSquare,
   MessageSquareQuote,
   RotateCcw,
   ShieldCheck,
@@ -24,6 +28,7 @@ import {
   Wand2,
   Wrench,
   X,
+  Zap,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -32,9 +37,12 @@ import { NoAccess, SettingsPage } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Field, TextInput } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { Segmented } from "@/components/ui/tabs";
 import { Tooltip } from "@/components/ui/tooltip";
 import { ModelPicker } from "@/components/ai/ModelPicker";
 import { AgentOffNotice, Eyebrow } from "@/components/agent/bits";
+import { EmailPlayground } from "@/components/agent/EmailPlayground";
+import { RealActionsPanel, useRealActions } from "@/components/agent/RealActions";
 import { agentSettings, playgroundSettings, useAgentDraft } from "@/components/agent/settings";
 import { BotFace } from "@/components/bots/BotFace";
 import { BotSelect, resolveBot } from "@/components/bots/BotSelect";
@@ -61,6 +69,10 @@ type Turn =
       tools: PlaygroundToolEvent[];
       sources: AgentSource[];
       action: PlaygroundDone["action"];
+      /** The tester's answer to the action (run actions for real). */
+      decided: "confirm" | "decline" | null;
+      /** Tools that ran for real and could change something. */
+      ran: string[];
       handoff: boolean;
       procedures: ProcedureRef[];
       usd: number | null;
@@ -93,6 +105,8 @@ export default function AgentPlayground() {
   const saved = agentSettings(ai.features);
 
   // Quick overrides, used when there is no Behaviour draft.
+  const [channel, setChannel] = useState<"chat" | "email">("chat");
+  const real = useRealActions();
   const [model, setModel] = useState<string | null>(null);
   const [botId, setBotId] = useState<string | null>(null);
   const [visitor, setVisitor] = useState({ name: "", email: "", verified: false });
@@ -104,7 +118,7 @@ export default function AgentPlayground() {
   const defaultModel = ai.features?.model || ai.config?.models.default || models?.default || "";
   const base = draft ? playgroundSettings(draft) : model !== null ? { widget_model: model } : undefined;
   const settings: PlaygroundBody["settings"] = botId ? { ...base, bot_id: botId } : base;
-  const chat = usePlaygroundChat(settings, visitor);
+  const chat = usePlaygroundChat(settings, visitor, real.on);
   const { turns } = chat;
   const suggestions = widget?.suggestions?.length ? widget.suggestions.slice(0, 4) : [t("playground.try1"), t("playground.try2"), t("playground.try3")];
 
@@ -134,16 +148,33 @@ export default function AgentPlayground() {
 
   return (
     <SettingsPage wide title={t("playground.title")} description={t("playground.description")}>
-      {ai.config && !saved.widget_answers && !draft?.ai.widget_answers && <AgentOffNotice className="-mb-3" />}
+      {ai.config && channel === "chat" && !saved.widget_answers && !draft?.ai.widget_answers && <AgentOffNotice className="-mb-3" />}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <Chat chat={chat} bot={chatBot(bot)} suggestions={suggestions} onSaveTest={saveAsTest} onImprove={improve} />
-        <aside className="flex flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-3">
+          <Segmented
+            className="self-start"
+            aria-label={t("playground.channel")}
+            value={channel}
+            onChange={setChannel}
+            options={[
+              { value: "chat", label: t("playground.channels.chat"), icon: <MessageSquare /> },
+              { value: "email", label: t("playground.channels.email"), icon: <Mail /> },
+            ]}
+          />
+          {channel === "chat" ? (
+            <Chat chat={chat} bot={chatBot(bot)} suggestions={suggestions} onSaveTest={saveAsTest} onImprove={improve} />
+          ) : (
+            <EmailPlayground settings={base} bots={bots} />
+          )}
+        </div>
+        <aside className="flex flex-col gap-4 lg:pt-[38px]">
           <SettingsPanel
             hasDraft={!!draft}
             model={model ?? saved.widget_model}
             onModel={setModel}
             botId={botId}
             onBot={setBotId}
+            showBot={channel === "chat"}
             overridden={model !== null || botId !== null}
             onClear={() => {
               setModel(null);
@@ -152,7 +183,14 @@ export default function AgentPlayground() {
             models={models?.data}
             defaultModel={defaultModel}
           />
-          <VisitorPanel value={visitor} onChange={setVisitor} />
+          {channel === "chat" ? (
+            <>
+              <VisitorPanel value={visitor} onChange={setVisitor} />
+              <RealActionsPanel on={real.on} onChange={real.change} />
+            </>
+          ) : (
+            <p className="px-1 text-[11.5px] leading-[17px] text-fg-3">{t("playground.email.botHint")}</p>
+          )}
           <p className="px-1 text-[11.5px] leading-[17px] text-fg-3">{t("playground.note", { cost: formatUsd(ai.cost("playground") ?? 0.03, { precise: true }) })}</p>
         </aside>
       </div>
@@ -167,7 +205,7 @@ export type ChatBot = { name: string; look: unknown; image: string | null };
 export const chatBot = (b: Pick<Bot, "name" | "look" | "image_url"> | undefined): ChatBot => (b ? { name: b.name, look: b.look, image: b.image_url } : { name: "Ollie", look: null, image: null });
 
 /** A playground conversation: POST /v1/ai/agent/playground, streamed, with the given drafts. */
-export function usePlaygroundChat(settings: PlaygroundBody["settings"], visitor: { name: string; email: string; verified: boolean }) {
+export function usePlaygroundChat(settings: PlaygroundBody["settings"], visitor: { name: string; email: string; verified: boolean }, real = false) {
   const { t } = useTranslation("agent");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [text, setText] = useState("");
@@ -186,24 +224,17 @@ export function usePlaygroundChat(settings: PlaygroundBody["settings"], visitor:
       return next;
     });
 
-  const send = async (raw: string) => {
-    const msg = raw.trim().slice(0, 4000);
-    if (!msg || busy) return;
-    setText("");
-    const history = [...turns, { id: nextId(), role: "visitor" as const, text: msg }];
-    const agent: Turn = { id: nextId(), role: "agent", text: "", html: null, tools: [], sources: [], action: null, handoff: false, procedures: [], usd: null, streaming: true, error: null };
-    setTurns([...history, agent]);
+  /** Streams one agent reply to messages, shown after the given turns. */
+  const run = async (messages: PlaygroundMessage[], base: Turn[], extra: Pick<PlaygroundBody, "confirm"> = {}) => {
+    const agent: Turn = { id: nextId(), role: "agent", text: "", html: null, tools: [], sources: [], action: null, decided: null, ran: [], handoff: false, procedures: [], usd: null, streaming: true, error: null };
+    setTurns([...base, agent]);
     setBusy(true);
     const ctl = new AbortController();
     abort.current = ctl;
-    const messages = history
-      .filter((x) => x.role === "visitor" || (x.role === "agent" && !x.error && x.text))
-      .map((x) => ({ role: x.role, text: stripMarkers(x.text).slice(0, 4000) }))
-      .slice(-MAX_TURNS);
     const v = { name: visitor.name.trim() || undefined, email: visitor.email.trim() || undefined, verified: visitor.verified };
     try {
       await api.ai.agent.playground(
-        { messages, settings, visitor: v.name || v.email || v.verified ? v : undefined },
+        { messages: messages.slice(-MAX_TURNS), settings, visitor: v.name || v.email || v.verified ? v : undefined, run_actions: real || undefined, ...extra },
         (e) => {
           if (e.event === "delta") patchLast((a) => ({ text: a.text + e.data.text }));
           else if (e.event === "tool")
@@ -220,6 +251,7 @@ export function usePlaygroundChat(settings: PlaygroundBody["settings"], visitor:
               html: e.data.text_html ? e.data.text_html.replace(MARKERS, "") : null,
               sources: e.data.sources,
               action: e.data.action,
+              ran: e.data.ran_for_real ?? [],
               handoff: e.data.handoff,
               procedures: e.data.procedures ?? [],
               usd: e.data.usd,
@@ -238,6 +270,23 @@ export function usePlaygroundChat(settings: PlaygroundBody["settings"], visitor:
     }
   };
 
+  const send = async (raw: string) => {
+    const msg = raw.trim().slice(0, 4000);
+    if (!msg || busy) return;
+    setText("");
+    const history = [...turns, { id: nextId(), role: "visitor" as const, text: msg }];
+    await run(toMessages(history), history);
+  };
+
+  /** Confirms or declines the action the last reply stopped at, as the visitor would. */
+  const answer = async (turn: AgentTurn, decision: "confirm" | "decline") => {
+    const a = turn.action;
+    const i = turns.findIndex((x) => x.id === turn.id);
+    if (busy || !real || !a?.key || turn.decided || i !== turns.length - 1) return;
+    const base = turns.map((x) => (x.id === turn.id ? { ...turn, decided: decision } : x));
+    await run(toMessages(turns.slice(0, i)), base, { confirm: { tool: a.key, args: a.args ?? {}, decision } });
+  };
+
   const reset = () => {
     abort.current?.abort();
     setTurns([]);
@@ -245,7 +294,7 @@ export function usePlaygroundChat(settings: PlaygroundBody["settings"], visitor:
   };
 
   const spent = turns.reduce((n, x) => n + (x.role === "agent" ? (x.usd ?? 0) : 0), 0);
-  return { turns, text, setText, busy, send, stop: () => abort.current?.abort(), reset, spent };
+  return { turns, text, setText, busy, send, answer, real, stop: () => abort.current?.abort(), reset, spent };
 }
 
 export type PlaygroundChat = ReturnType<typeof usePlaygroundChat>;
@@ -265,7 +314,7 @@ export function Chat({
   onImprove?: (turn: AgentTurn) => void;
   className?: string;
 }) {
-  const { turns, busy, text, setText, send: onSend, stop: onStop, reset: onReset, spent } = chat;
+  const { turns, busy, text, setText, send: onSend, answer, real, stop: onStop, reset: onReset, spent } = chat;
   const { t } = useTranslation("agent");
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -317,7 +366,20 @@ export function Chat({
         ) : (
           <ol className="flex flex-col gap-4">
             {turns.map((x) => (
-              <li key={x.id}>{x.role === "visitor" ? <VisitorBubble text={x.text} /> : <AgentBubble turn={x} bot={bot} onSaveTest={busy || !onSaveTest ? undefined : () => onSaveTest(x)} onImprove={busy || !onImprove ? undefined : () => onImprove(x)} />}</li>
+              <li key={x.id}>
+                {x.role === "visitor" ? (
+                  <VisitorBubble text={x.text} />
+                ) : (
+                  <AgentBubble
+                    turn={x}
+                    bot={bot}
+                    real={real}
+                    onAnswer={busy || !real || x.id !== last?.id ? undefined : (d) => answer(x, d)}
+                    onSaveTest={busy || !onSaveTest ? undefined : () => onSaveTest(x)}
+                    onImprove={busy || !onImprove ? undefined : () => onImprove(x)}
+                  />
+                )}
+              </li>
             ))}
           </ol>
         )}
@@ -375,11 +437,16 @@ const SOURCE_ICON: Record<AgentSource["kind"], typeof Globe> = { article: BookOp
 function AgentBubble({
   turn,
   bot,
+  real,
+  onAnswer,
   onSaveTest,
   onImprove,
 }: {
   turn: AgentTurn;
   bot: ChatBot;
+  /** Actions run for real: a confirm card can be answered. */
+  real: boolean;
+  onAnswer?: (decision: "confirm" | "decline") => void;
   onSaveTest?: () => void;
   onImprove?: () => void;
 }) {
@@ -421,6 +488,16 @@ function AgentBubble({
             </AnimatePresence>
           </ul>
         )}
+        {turn.ran.length > 0 && !turn.streaming && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {turn.ran.map((name) => (
+              <span key={name} className={cn("inline-flex h-5 items-center gap-1 rounded-sm px-1.5 text-[11px] font-medium", tone.amber.chip)}>
+                <Zap className="size-3" />
+                {t("playground.ranForReal", { tool: name })}
+              </span>
+            ))}
+          </div>
+        )}
         {waiting ? (
           <div className={cn("inline-flex h-9 w-14 items-center justify-center gap-1 rounded-2xl rounded-tl-md border", tone[AI_TONE].soft, tone[AI_TONE].line)} aria-label={t("playground.thinking")}>
             {[0, 1, 2].map((i) => (
@@ -439,20 +516,7 @@ function AgentBubble({
             )}
           </div>
         ) : null}
-        {turn.action && (
-          <div className="animate-rise-in overflow-hidden rounded-lg border border-line bg-surface shadow-xs">
-            <div className="flex items-center gap-2 border-b border-line-soft px-3 py-2">
-              <ShieldCheck className={cn("size-3.5", tone[AI_TONE].text)} />
-              <span className="flex-1 text-[12.5px] font-medium text-fg">{turn.action.title}</span>
-              <span className={cn("inline-flex h-[18px] items-center rounded-xs px-1.5 text-[10.5px] font-medium", tone.amber.chip)}>{t("playground.actionPending")}</span>
-            </div>
-            <div className="px-3 py-2 text-[12px] leading-[18px] text-fg-2">{turn.action.summary}</div>
-            <div className="flex items-center gap-2 border-t border-line-soft bg-sunken px-3 py-1.5 text-[11.5px] text-fg-3">
-              <span className="mono truncate">{turn.action.tool}</span>
-              <span className="ml-auto">{t("playground.actionNote")}</span>
-            </div>
-          </div>
-        )}
+        {turn.action && <ActionCard action={turn.action} real={real} decided={turn.decided} onAnswer={turn.streaming ? undefined : onAnswer} />}
         {turn.procedures.length > 0 && !turn.streaming && (
           <div className="flex items-center gap-2 text-[12px] text-fg-3">
             <ScrollText className={cn("size-3.5 shrink-0", tone[AI_TONE].text)} />
@@ -512,12 +576,62 @@ function AgentBubble({
   );
 }
 
+/** A tool call that needs confirmation: a preview, or with actions run for real, a card the tester answers. */
+function ActionCard({
+  action,
+  real,
+  decided,
+  onAnswer,
+}: {
+  action: NonNullable<PlaygroundDone["action"]>;
+  real: boolean;
+  decided: AgentTurn["decided"];
+  onAnswer?: (decision: "confirm" | "decline") => void;
+}) {
+  const { t } = useTranslation("agent");
+  const answerable = real && !!action.key && !action.customer;
+  const chip = decided === "confirm" ? t("playground.actionConfirmed") : decided === "decline" ? t("playground.actionDeclined") : answerable ? t("playground.actionAsk") : t("playground.actionPending");
+  const note = action.customer ? t("playground.actionCustomer") : answerable ? t("playground.actionRealNote") : t("playground.actionNote");
+  return (
+    <div className="animate-rise-in overflow-hidden rounded-lg border border-line bg-surface shadow-xs">
+      <div className="flex items-center gap-2 border-b border-line-soft px-3 py-2">
+        <ShieldCheck className={cn("size-3.5", tone[AI_TONE].text)} />
+        <span className="flex-1 text-[12.5px] font-medium text-fg">{action.title}</span>
+        <span className={cn("inline-flex h-[18px] items-center rounded-xs px-1.5 text-[10.5px] font-medium", decided === "confirm" ? tone.green.chip : decided === "decline" ? tone.gray.chip : tone.amber.chip)}>
+          {chip}
+        </span>
+      </div>
+      <div className="px-3 py-2 text-[12px] leading-[18px] text-fg-2">{action.summary}</div>
+      {answerable && action.args && Object.keys(action.args).length > 0 && (
+        <pre className="mono mx-3 mb-2 overflow-x-auto rounded-md bg-sunken px-2 py-1.5 text-[11px] leading-4 text-fg-2" data-ph-mask>
+          {JSON.stringify(action.args, null, 2)}
+        </pre>
+      )}
+      {answerable && !decided && onAnswer && (
+        <div className="flex items-center gap-2 px-3 pb-2.5">
+          <Button size="xs" variant="primary" icon={<Zap className="size-3" />} onClick={() => onAnswer("confirm")}>
+            {t("playground.actionRun")}
+          </Button>
+          <Button size="xs" variant="ghost" onClick={() => onAnswer("decline")}>
+            {t("playground.actionDecline")}
+          </Button>
+        </div>
+      )}
+      <div className="flex items-center gap-2 border-t border-line-soft bg-sunken px-3 py-1.5 text-[11.5px] text-fg-3">
+        <span className="mono truncate">{action.tool}</span>
+        <span className="ml-auto text-right">{note}</span>
+      </div>
+    </div>
+  );
+}
+
 function SettingsPanel({
   hasDraft,
   model,
   onModel,
   botId,
   onBot,
+  showBot = true,
   overridden,
   onClear,
   models,
@@ -528,6 +642,7 @@ function SettingsPanel({
   onModel: (v: string) => void;
   botId: string | null;
   onBot: (v: string | null) => void;
+  showBot?: boolean;
   overridden: boolean;
   onClear: () => void;
   models: Parameters<typeof ModelPicker>[0]["models"];
@@ -559,7 +674,7 @@ function SettingsPanel({
           <ModelPicker id={p.id} value={model} onChange={onModel} models={models} defaultId={defaultModel} defaultLabel={t("behaviour.sameAsMain")} aria-label={t("behaviour.widgetModel")} />
         )}
       </Field>
-      <Field label={t("playground.answerAs")}>{(p) => <BotSelect id={p.id} size="sm" value={botId} onChange={onBot} />}</Field>
+      {showBot && <Field label={t("playground.answerAs")}>{(p) => <BotSelect id={p.id} size="sm" value={botId} onChange={onBot} />}</Field>}
       <p className="text-[11.5px] leading-[17px] text-fg-3">
         {t("playground.overridesHint")}{" "}
         <Link to="/settings/ai/behaviour" className="text-fg-2 underline decoration-line-strong underline-offset-2 hover:text-fg">

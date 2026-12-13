@@ -21,6 +21,9 @@ type AgentTool struct {
 	ReadOnly    bool
 	// Confirm means the visitor confirms each call before it runs.
 	Confirm bool
+	// MessagesCustomer marks a tool that can write to the workspace's customers; the
+	// playground shows it as a preview whatever run_actions says.
+	MessagesCustomer bool
 }
 
 // AgentVisitor is who the agent is talking to, sent to tools as _meta. UserID and Email

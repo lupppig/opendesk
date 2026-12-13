@@ -2893,16 +2893,53 @@ export type PlaygroundSettings = Partial<Pick<AISettings, "widget_model" | "widg
   /** Unsaved edits of that bot. */
   bot?: BotDraft;
 };
-export type PlaygroundBody = { messages: PlaygroundMessage[]; settings?: PlaygroundSettings; visitor?: PlaygroundVisitor };
+export type PlaygroundBody = {
+  messages: PlaygroundMessage[];
+  settings?: PlaygroundSettings;
+  visitor?: PlaygroundVisitor;
+  /** Run the tools the agent calls for real (admins signed in as a person). */
+  run_actions?: boolean;
+  /** The tester's answer to the action a previous reply stopped at; needs run_actions. */
+  confirm?: { tool: string; args: Record<string, unknown>; decision: "confirm" | "decline" };
+};
+export type PlaygroundAction = {
+  tool: string;
+  title: string;
+  summary: string;
+  /** With run_actions: the tool to name in confirm, and its arguments. */
+  key?: string;
+  args?: Record<string, unknown>;
+  /** The tool can write to customers, so it stays a preview even with run_actions. */
+  customer: boolean;
+};
 export type PlaygroundToolEvent = { name: string; status: "running" | "done" | "error"; summary: string };
 export type PlaygroundDone = {
   text_html: string;
   sources: AgentSource[];
   handoff: boolean;
-  action: { tool: string; title: string; summary: string } | null;
+  action: PlaygroundAction | null;
   /** The procedures the agent read for this reply. */
   procedures: ProcedureRef[];
   /** US dollars. */
+  usd: number;
+  /** Tools that ran for real and could change something (run_actions). */
+  ran_for_real?: string[];
+};
+/** POST /v1/ai/agent/playground/email (contracts/agent.md "Playground"). */
+export type PlaygroundEmailBody = { mailbox_id: string; from_name?: string; from_email: string; subject: string; body: string; settings?: PlaygroundSettings };
+export type PlaygroundEmailSilence = "ai_off" | "mailbox_disabled" | "automatic" | "own_address" | "business_hours" | "contact_limit" | "monthly_cap" | "no_balance" | "no_answer";
+export type PlaygroundEmailResult = {
+  outcome: "send" | "draft" | "handoff" | "silent";
+  /** silent: why; handoff: the rule. */
+  reason: PlaygroundEmailSilence | "agent" | "needs_human" | "";
+  handoff_reason: string;
+  mode: "draft" | "send";
+  mailbox_on: boolean;
+  bot: { id: string | null; name: string };
+  email: { from_name: string; from_email: string; to: string; subject: string; html: string; text: string } | null;
+  sources: AgentSource[];
+  tools: string[];
+  procedures: ProcedureRef[];
   usd: number;
 };
 export type PlaygroundEvent =
@@ -2946,7 +2983,7 @@ export type AgentTestResult = {
   tools: string[];
   sources: AgentSource[];
   procedures: ProcedureRef[];
-  action: PlaygroundDone["action"];
+  action: Pick<PlaygroundAction, "tool" | "title" | "summary"> | null;
   checks: AgentTestCheck[];
   error: string | null;
   /** US dollars. */

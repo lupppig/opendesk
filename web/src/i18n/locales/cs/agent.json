@@ -428,7 +428,7 @@
   },
   "playground": {
     "title": "Zkušební prostředí",
-    "description": "Chatujte s agentem jako návštěvník. Nic se neodešle zákazníkovi ani nevytvoří tiket.",
+    "description": "Vyzkoušejte agenta v chatu nebo e-mailem, jako návštěvník nebo zákazník. Nic odsud se nedostane k zákazníkovi ani nevytvoří tiket.",
     "what": "zkušební prostředí agenta",
     "chat": "Chat ve zkušebním prostředí",
     "reset": "Začít znovu",
@@ -464,7 +464,73 @@
     "verified": "Ověřená identita",
     "verifiedHint": "Jako kdyby váš web návštěvníka přihlásil. Zpřístupní nástroje pouze pro ověřené návštěvníky.",
     "note": "Každá odpověď stojí na modelu agenta přibližně {{cost}} a počítá se jako využití zkušebního prostředí. Delší konverzace a dražší modely stojí více.",
-    "followed": "Použité postupy: {{names}}"
+    "followed": "Použité postupy: {{names}}",
+    "channel": "Kanál",
+    "channels": {
+      "chat": "Chat",
+      "email": "E-mail"
+    },
+    "actionAsk": "Požádá návštěvníka o potvrzení",
+    "actionRealNote": "Po potvrzení se skutečně spustí",
+    "actionCustomer": "Zůstává náhledem: může psát zákazníkům",
+    "actionRun": "Potvrdit a spustit",
+    "actionDecline": "Odmítnout",
+    "actionConfirmed": "Potvrzeno",
+    "actionDeclined": "Odmítnuto",
+    "ranForReal": "{{tool}} se skutečně spustil",
+    "real": {
+      "eyebrow": "Akce",
+      "label": "Spouštět akce doopravdy",
+      "hint": "Nástroje, které něco mění, běží proti vašim připojeným systémům s návštěvníkem výše. Při každém otevření playgroundu vypnuto.",
+      "warning": "Působí to na vaše připojené systémy: může vytvářet issues, rušit objednávky nebo měnit účty. Každé spuštění je v auditním logu. Co by psalo zákazníkovi, zůstává náhledem.",
+      "confirmTitle": "Spouštět akce doopravdy?",
+      "confirmBody": "Dokud je to zapnuté, nástroje, které agent volá, běží proti vašim připojeným systémům s údaji návštěvníka z této stránky, jako ve skutečném chatu. Každé spuštění se zapíše do auditního logu. Co by psalo skutečnému zákazníkovi, zůstává náhledem.",
+      "confirmLabel": "Spustit doopravdy"
+    },
+    "email": {
+      "compose": "E-mail k vyzkoušení",
+      "to": "Komu",
+      "from": "Od",
+      "chooseMailbox": "Vyberte schránku",
+      "off": "Odpovědi na e-maily vypnuté",
+      "fromName": "Jméno odesílatele",
+      "fromEmail": "E-mail odesílatele",
+      "subject": "Předmět",
+      "subjectPlaceholder": "Kde je moje vrácení peněz?",
+      "body": "Zpráva",
+      "bodyPlaceholder": "Napište e-mail tak, jak by ho napsal zákazník",
+      "nothingSent": "Nic se neodešle a nevznikne žádný tiket.",
+      "run": "Vyzkoušet",
+      "error": "E-mailový agent se nespustil",
+      "preview": "Náhled e-mailu",
+      "botHint": "Na e-maily odpovídá bot schránky s jejím designem e-mailů. Odesílatel nikdy není ověřený, proto jsou k dispozici jen nástroje pro čtení.",
+      "noMailboxesTitle": "Zatím žádné schránky",
+      "noMailboxes": "Připojte schránku a vyzkoušejte, co agent dělá s e-maily.",
+      "openMailboxes": "Otevřít schránky",
+      "mailboxOff": "Odpovědi na e-maily jsou pro {{mailbox}} vypnuté. Takto by to fungovalo po jejich zapnutí.",
+      "outcome": {
+        "send": "Odeslal by",
+        "draft": "Navrhl by",
+        "handoff": "Předal by",
+        "silent": "Neodpověděl by"
+      },
+      "sendHint": "Schránka tuto odpověď hned odešle zákazníkovi.",
+      "draftHint": "Schránka nechá odpověď u tiketu, aby ji kolega odeslal, upravil nebo zahodil.",
+      "handoffAgent": "Nic se neodešle. Agent předal e-mail vašemu týmu: {{reason}}",
+      "handoffAgentPlain": "Nic se neodešle. Agent předal e-mail vašemu týmu.",
+      "handoffNeedsHuman": "Nic se neodešle. Kontrola před agentem usoudila, že by měl odpovědět člověk.",
+      "silent": {
+        "ai_off": "Nic se nestane: AI je v tomto workspacu vypnutá.",
+        "mailbox_disabled": "Nic se nestane: schránka je zakázaná.",
+        "automatic": "Nic se nestane: odesílatel vypadá automaticky, například adresa no-reply nebo automatická odpověď o nepřítomnosti, a na ty agent nikdy neodpovídá.",
+        "own_address": "Nic se nestane: odesílatel je kolega nebo jedna z vašich schránek.",
+        "business_hours": "Nic se nestane: tato schránka odpovídá jen mimo pracovní dobu, a ta právě probíhá.",
+        "contact_limit": "Nic se nestane: tento zákazník už za poslední hodinu dostal 5 odpovědí od agenta.",
+        "monthly_cap": "Nic se nestane: měsíční limit útraty agenta je vyčerpán.",
+        "no_balance": "Nic se nestane: kredit AI je vyčerpán.",
+        "no_answer": "Nic se nestane: agent nenapsal žádnou odpověď."
+      }
+    }
   },
   "procedures": {
     "title": "Postupy",

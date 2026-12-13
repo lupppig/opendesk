@@ -165,13 +165,8 @@ func (s *Service) loadEmailConv(ctx context.Context, wid, tid uuid.UUID) (*email
 		return nil, nil
 	}
 	if outside {
-		// The ticket's team's own hours when it has them, else the workspace's.
-		bh, loc, err := hd.HoursFor(ctx, s.d.DB.Pool, wid, t.TeamID)
-		if err != nil {
+		if open, err := s.hoursOpen(ctx, wid, t.TeamID); err != nil || open {
 			return nil, err
-		}
-		if bh.Enabled && hd.OpenAt(bh, loc, time.Now()) {
-			return nil, nil
 		}
 	}
 	bot, err := bots.ForMailbox(ctx, s.d.DB.Pool, wid, t.MailboxID)
@@ -201,20 +196,47 @@ func (s *Service) loadEmailConv(ctx context.Context, wid, tid uuid.UUID) (*email
 	if tc.Contact != nil {
 		ec.visitor.ContactID, ec.visitor.Name = tc.Contact.ID, tc.Contact.Name
 		if tc.Contact.Email != nil && *tc.Contact.Email != "" {
-			var own bool
-			if err := s.d.DB.Pool.QueryRow(ctx, `SELECT
-				EXISTS (SELECT 1 FROM members mb JOIN users u ON u.id = mb.user_id WHERE mb.workspace_id = $1 AND u.email = $2::citext)
-				OR EXISTS (SELECT 1 FROM mailboxes WHERE workspace_id = $1 AND (email = $2::citext OR lower(config->>'oauth_email') = lower($2)))`,
-				wid, *tc.Contact.Email).Scan(&own); err != nil {
+			if own, err := s.ownAddress(ctx, wid, *tc.Contact.Email); err != nil || own {
 				return nil, err
-			}
-			if own {
-				return nil, nil
 			}
 		}
 	}
 	ec.visitor.ConversationID = tid
 	return ec, nil
+}
+
+// hoursOpen reports whether business hours are open now: the team's own hours when it
+// has them, else the workspace's; closed hours, or hours that are off, are not open.
+func (s *Service) hoursOpen(ctx context.Context, wid uuid.UUID, team *uuid.UUID) (bool, error) {
+	bh, loc, err := hd.HoursFor(ctx, s.d.DB.Pool, wid, team)
+	if err != nil {
+		return false, err
+	}
+	return bh.Enabled && hd.OpenAt(bh, loc, time.Now()), nil
+}
+
+// ownAddress reports an address of one of the workspace's members or mailboxes: mail
+// from it is the team's own, which the agent never answers.
+func (s *Service) ownAddress(ctx context.Context, wid uuid.UUID, email string) (bool, error) {
+	var own bool
+	err := s.d.DB.Pool.QueryRow(ctx, `SELECT
+		EXISTS (SELECT 1 FROM members mb JOIN users u ON u.id = mb.user_id WHERE mb.workspace_id = $1 AND u.email = $2::citext)
+		OR EXISTS (SELECT 1 FROM mailboxes WHERE workspace_id = $1 AND (email = $2::citext OR lower(config->>'oauth_email') = lower($2)))`,
+		wid, email).Scan(&own)
+	return own, err
+}
+
+// contactAgentEmails counts the agent's emails and suggested replies to a contact in the
+// last hour, over all their tickets (the emailContactHourly limit).
+func (s *Service) contactAgentEmails(ctx context.Context, wid, contact uuid.UUID) (int, error) {
+	var recent int
+	err := s.d.DB.Pool.QueryRow(ctx, `SELECT
+		(SELECT count(*) FROM messages m JOIN tickets t ON t.workspace_id = m.workspace_id AND t.id = m.ticket_id
+			WHERE m.workspace_id = $1 AND t.contact_id = $2 AND m.ai AND m.kind = 'reply' AND m.created_at > now() - interval '1 hour')
+		+ (SELECT count(*) FROM ai_suggested_replies r JOIN tickets t ON t.workspace_id = r.workspace_id AND t.id = r.ticket_id
+			WHERE r.workspace_id = $1 AND t.contact_id = $2 AND r.created_at > now() - interval '1 hour')`,
+		wid, contact).Scan(&recent)
+	return recent, err
 }
 
 // input builds the loop's input for this email ticket.
@@ -253,13 +275,8 @@ func (s *Service) EmailAnswer(ctx context.Context, a jobs.AIEmailAnswerArgs) err
 		return nil // the customer wrote again (that job answers) or someone replied
 	}
 	if ec.visitor.ContactID != uuid.Nil {
-		var recent int
-		if err := s.d.DB.Pool.QueryRow(ctx, `SELECT
-			(SELECT count(*) FROM messages m JOIN tickets t ON t.workspace_id = m.workspace_id AND t.id = m.ticket_id
-				WHERE m.workspace_id = $1 AND t.contact_id = $2 AND m.ai AND m.kind = 'reply' AND m.created_at > now() - interval '1 hour')
-			+ (SELECT count(*) FROM ai_suggested_replies r JOIN tickets t ON t.workspace_id = r.workspace_id AND t.id = r.ticket_id
-				WHERE r.workspace_id = $1 AND t.contact_id = $2 AND r.created_at > now() - interval '1 hour')`,
-			a.WorkspaceID, ec.visitor.ContactID).Scan(&recent); err != nil {
+		recent, err := s.contactAgentEmails(ctx, a.WorkspaceID, ec.visitor.ContactID)
+		if err != nil {
 			return err
 		}
 		if recent >= emailContactHourly {
@@ -276,7 +293,7 @@ func (s *Service) EmailAnswer(ctx context.Context, a jobs.AIEmailAnswerArgs) err
 		return err
 	}
 	if s.jevFor(ctx, a.WorkspaceID) {
-		human, err := s.needsHuman(ctx, a.WorkspaceID, a.TicketID, msgs)
+		human, err := s.needsHuman(ctx, a.WorkspaceID, &a.TicketID, "answer_check", msgs)
 		if err != nil && !skippable(err) {
 			return err
 		}

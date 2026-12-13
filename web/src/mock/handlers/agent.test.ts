@@ -117,14 +117,35 @@ describe("mock widget agent", () => {
     expect((await call("POST", "/v1/ai/agent/playground", { messages: [{ role: "agent", text: "Hi" }] })).status).toBe(422);
     const ask = (text: string, extra: Record<string, unknown> = {}) => call("POST", "/v1/ai/agent/playground", { messages: [{ role: "visitor", text }], ...extra });
     const cancel = (await ask("Please cancel my order #4821")).body;
-    expect(cancel.action).toEqual({ tool: "shop__cancel_order", title: "Cancel order", summary: "Cancel order #4821 and refund $48.00 to the card ending 4242" });
+    expect(cancel.action).toEqual({ tool: "shop__cancel_order", title: "Cancel order", summary: "Cancel order #4821 and refund $48.00 to the card ending 4242", customer: false });
     expect(cancel.usd).toBeGreaterThan(0);
+    // Run for real: the card carries what confirms it, and confirming runs it.
+    const real = (await ask("Please cancel my order #4821", { run_actions: true })).body;
+    expect(real.action).toMatchObject({ key: "shop__cancel_order", args: { order: "4821" } });
+    const done = (await ask("Please cancel my order #4821", { run_actions: true, confirm: { tool: real.action.key, args: real.action.args, decision: "confirm" } })).body;
+    expect(done).toMatchObject({ ran_for_real: ["Cancel order"], action: null });
+    expect((await ask("Hi", { confirm: { tool: "shop__cancel_order", args: {}, decision: "confirm" } })).status).toBe(422);
     const human = (await ask("Can I talk to a human?", { visitor: { email: "dana@oakridge.org" } })).body;
     expect(human).toMatchObject({ handoff: true, usd: 0 });
     const blocked = (await ask("I need legal advice about my contract", { settings: { widget_blocked_topics: ["legal advice"] } })).body;
     expect(blocked.text_html).toContain("can't help with legal advice");
     const unverified = (await ask("Where is my order #5100?", { visitor: { verified: false } })).body;
     expect(unverified.text_html).toContain("signed-in customers");
+  });
+
+  it("tries the email channel without sending anything", async () => {
+    const ws = db.workspaces[0];
+    const mailbox = ws.mailboxes[0];
+    const messages = ws.messages.length;
+    const email = (extra: Record<string, unknown>) =>
+      call("POST", "/v1/ai/agent/playground/email", { mailbox_id: mailbox.id, from_name: "Jane Cooper", from_email: "jane@example.com", subject: "Password", body: "How do I reset my password?", ...extra });
+    const r = (await email({})).body;
+    expect(r.outcome).toBe(mailbox.ai_answers_mode);
+    expect(r.email.html).toContain("<html");
+    expect(r.email).toMatchObject({ to: "jane@example.com", subject: "Re: Password" });
+    expect((await email({ from_email: "no-reply@shop.test" })).body).toMatchObject({ outcome: "silent", reason: "automatic", email: null });
+    expect((await email({ mailbox_id: "nope" })).status).toBe(404);
+    expect(ws.messages.length).toBe(messages);
   });
 
   it("streams tool steps, sources and deltas, then done without citation markers", async () => {

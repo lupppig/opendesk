@@ -208,7 +208,7 @@ func (s *Service) WidgetAnswer(ctx context.Context, a jobs.AIWidgetAnswerArgs) e
 	}
 	in := ac.input(a.WorkspaceID, a.TicketID, a.PageURL)
 	if s.jevFor(ctx, a.WorkspaceID) {
-		human, err := s.needsHuman(ctx, a.WorkspaceID, a.TicketID, msgs)
+		human, err := s.needsHuman(ctx, a.WorkspaceID, &a.TicketID, "answer_check", msgs)
 		if err != nil && !skippable(err) {
 			return err
 		}
@@ -572,9 +572,9 @@ func (s *Service) handoff(ctx context.Context, wid, tid, mid uuid.UUID, bot hd.H
 	return err
 }
 
-// agentCapped reports whether the agent used its monthly cap, notifying owners and
-// admins the first time each month.
-func (s *Service) agentCapped(ctx context.Context, wid uuid.UUID, set hd.AISettings) (bool, error) {
+// agentCapReached reports whether the agent's features used the monthly cap
+// (widget_monthly_cap_usd) this calendar month (UTC), with no other effect.
+func (s *Service) agentCapReached(ctx context.Context, wid uuid.UUID, set hd.AISettings) (bool, error) {
 	if set.WidgetMonthlyCapUSD <= 0 {
 		return false, nil
 	}
@@ -585,9 +585,17 @@ func (s *Service) agentCapped(ctx context.Context, wid uuid.UUID, set hd.AISetti
 		WHERE workspace_id = $1 AND feature = ANY($2) AND created_at >= $3`, wid, agentFeatures, month).Scan(&used); err != nil {
 		return false, err
 	}
-	if used < plan.FromUSD(set.WidgetMonthlyCapUSD) {
-		return false, nil
+	return used >= plan.FromUSD(set.WidgetMonthlyCapUSD), nil
+}
+
+// agentCapped reports whether the agent used its monthly cap, notifying owners and
+// admins the first time each month.
+func (s *Service) agentCapped(ctx context.Context, wid uuid.UUID, set hd.AISettings) (bool, error) {
+	if reached, err := s.agentCapReached(ctx, wid, set); err != nil || !reached {
+		return false, err
 	}
+	month := time.Now().UTC()
+	month = time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, time.UTC)
 	err := s.d.DB.Tx(ctx, func(tx pgx.Tx) error {
 		// One notification a month: the advisory lock serializes concurrent jobs.
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('ai_cap:' || $1::text, 0))`, wid); err != nil {
@@ -620,7 +628,7 @@ func (s *Service) agentCapped(ctx context.Context, wid uuid.UUID, set hd.AISetti
 }
 
 // needsHuman asks Jev whether the visitor needs a person on the team.
-func (s *Service) needsHuman(ctx context.Context, wid, tid uuid.UUID, msgs []domain.Message) (bool, error) {
+func (s *Service) needsHuman(ctx context.Context, wid uuid.UUID, tid *uuid.UUID, feature string, msgs []domain.Message) (bool, error) {
 	recent := msgs
 	if len(recent) > 6 {
 		recent = recent[len(recent)-6:]
@@ -639,7 +647,7 @@ func (s *Service) needsHuman(ctx context.Context, wid, tid uuid.UUID, msgs []dom
 			"They ask for a person, need an exception, a refund decision or a judgement call, or are upset.",
 			"An assistant with the company's help content and tools can handle it."),
 	}
-	c := s.newCall(wid, nil, &tid, "answer_check")
+	c := s.newCall(wid, nil, tid, feature)
 	res, err := c.decide(ctx, decide.Request{State: state, Questions: qs})
 	if err != nil {
 		return false, err

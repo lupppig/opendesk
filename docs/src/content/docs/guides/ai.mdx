@@ -137,6 +137,16 @@ In **AI, Tools**, **Connect a server** adds your own MCP server, so the agent ca
 
 <Screenshot src="/guides/ai/agent-playground" alt="The playground: a visitor question ringed as 1, the cited articles under the answer ringed as 2, Try different settings ringed as 3, and the Visitor card ringed as 4" />
 
+Switch the channel at the top to **Email** to try the email agent. Pick one of your mailboxes, write an email as a customer would, and choose **See what happens**. You see what that mailbox would do with it:
+
+- **Would send** or **Would suggest**: the reply as the customer would get it, from the mailbox's bot and in your email design, depending on whether the mailbox sends replies or leaves them for a teammate.
+- **Would hand off**: the agent hands the email to your team without replying, with the reason it gave.
+- **Would stay silent**: why it does nothing, for example a no-reply sender, a teammate's address, or a mailbox that only answers outside business hours.
+
+Nothing is sent and no ticket is created, even for a mailbox whose email answers are still off, so you can try it before you turn it on.
+
+By default the playground only shows what an action would do: a tool that changes something stops at its card and never runs. To try it for real, turn on **Run actions for real** on the side (admins only). Tools then run against your connected systems with the visitor details on the page, as in a real chat, and a tool that asks for confirmation shows **Confirm and run**. The switch asks you to confirm the first time, every run is recorded in the audit log, and it turns off again each time you open the playground. Anything that would write to a real customer, such as replying to a ticket through opendesk's own tools, stays a preview.
+
 </Step>
 </Steps>
 

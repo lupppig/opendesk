@@ -1015,6 +1015,7 @@ export const api = {
       /** Streams the agent's reply: `delta`, `tool`, `sources`, then `done`. An `error` event throws. */
       playground: (b: T.PlaygroundBody, onEvent: (e: T.PlaygroundEvent) => void, signal?: AbortSignal) =>
         streamEvents("/v1/ai/agent/playground", b, (event, data) => onEvent({ event, data } as T.PlaygroundEvent), signal),
+      playgroundEmail: (b: T.PlaygroundEmailBody) => http.post<T.PlaygroundEmailResult>("/v1/ai/agent/playground/email", b),
       /** Saved test conversations (contracts/agent.md "Tests"). */
       tests: {
         list: () => http.get<{ data: T.AgentTest[] }>("/v1/ai/agent/tests"),
