@@ -936,7 +936,9 @@
     "showEmpty_few": "Zobrazit {{count}} prázdná pole",
     "showEmpty_many": "Zobrazit {{count}} prázdného pole",
     "showEmpty_other": "Zobrazit {{count}} prázdných polí",
-    "hideEmpty": "Skrýt prázdná pole"
+    "hideEmpty": "Skrýt prázdná pole",
+    "edit": "Upravit",
+    "editName": "Upravit {{name}}"
   },
   "labels": {
     "pickOne": "{{name}}, vyberte jeden",

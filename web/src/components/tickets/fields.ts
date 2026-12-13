@@ -123,6 +123,26 @@ export function hasValue(f: CustomField, v: FieldValue | undefined | null): bool
   return true;
 }
 
+/**
+ * Where a Link or Email field's value opens: the URL itself when it is http or
+ * https, `mailto:` for an address. Any other value (another scheme, a typo)
+ * has no link and shows as text.
+ */
+export function fieldLink(f: Pick<CustomField, "type">, v: FieldValue | undefined | null): { href: string; text: string } | null {
+  if (typeof v !== "string") return null;
+  const s = v.trim();
+  if (f.type === "email") return /^[^\s@?#/:]+@[^\s@?#/:]+\.[^\s@?#/:]+$/.test(s) ? { href: `mailto:${s}`, text: s } : null;
+  if (f.type !== "url") return null;
+  let u: URL;
+  try {
+    u = new URL(s);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+  return { href: u.href, text: s.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "") };
+}
+
 /** A value as text, for the timeline and filter chips. */
 export function fieldText(f: CustomField | undefined, v: unknown, memberName?: (id: string) => string | undefined): string {
   if (v === undefined || v === null || v === "") return "";

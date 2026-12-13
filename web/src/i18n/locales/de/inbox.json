@@ -934,7 +934,9 @@
     "me": "Ich",
     "showEmpty_one": "{{count}} leeres Feld anzeigen",
     "showEmpty_other": "{{count}} leere Felder anzeigen",
-    "hideEmpty": "Leere Felder ausblenden"
+    "hideEmpty": "Leere Felder ausblenden",
+    "edit": "Bearbeiten",
+    "editName": "{{name}} bearbeiten"
   },
   "labels": {
     "pickOne": "{{name}}, wähle eins",

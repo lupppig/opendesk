@@ -4,7 +4,7 @@
 // With `collapseEmpty`, empty optional fields wait behind one quiet link.
 
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Pencil } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,7 +19,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip } from "@/components/ui/tooltip";
 import { TagSwatch } from "../TagSwatch";
-import { hasValue, useFieldFocus, useTicketFields, type CustomField, type FieldValue } from "../fields";
+import { fieldLink, hasValue, useFieldFocus, useTicketFields, type CustomField, type FieldValue } from "../fields";
 
 const shell =
   "flex min-h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-[12.5px] outline-none transition-colors hover:bg-hover focus-visible:shadow-[0_0_0_2px_var(--focus)] data-[state=open]:bg-hover";
@@ -70,6 +70,34 @@ function TextEditor({
     setInvalid(false);
     setEditing(false);
   };
+
+  const link = fieldLink(field, value);
+  if (!editing && link)
+    return (
+      <div className="group flex min-h-7 min-w-0 flex-1 items-center gap-1 pl-2 pr-0.5 text-[12.5px]">
+        <a
+          href={link.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={field.type === "url" ? link.href : undefined}
+          className="min-w-0 truncate rounded-sm text-fg underline decoration-line-strong underline-offset-[3px] outline-none hover:decoration-fg focus-visible:shadow-[0_0_0_2px_var(--focus)]"
+        >
+          {link.text}
+        </a>
+        {!disabled && (
+          <Tooltip content={t("fields.edit")}>
+            <button
+              type="button"
+              aria-label={t("fields.editName", { name: field.name })}
+              onClick={() => setEditing(true)}
+              className="grid size-6 shrink-0 place-items-center rounded-md text-fg-4 opacity-0 outline-none transition-[opacity,color,background-color] hover:bg-hover hover:text-fg focus-visible:opacity-100 focus-visible:shadow-[0_0_0_2px_var(--focus)] group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+            >
+              <Pencil className="size-3" />
+            </button>
+          </Tooltip>
+        )}
+      </div>
+    );
 
   if (!editing)
     return (

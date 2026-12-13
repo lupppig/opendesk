@@ -949,7 +949,9 @@
     "me": "Me",
     "showEmpty_one": "Show {{count}} empty field",
     "showEmpty_other": "Show {{count}} empty fields",
-    "hideEmpty": "Hide empty fields"
+    "hideEmpty": "Hide empty fields",
+    "edit": "Edit",
+    "editName": "Edit {{name}}"
   },
   "labels": {
     "pickOne": "{{name}}, pick one",

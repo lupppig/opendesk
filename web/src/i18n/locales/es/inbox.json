@@ -910,7 +910,9 @@
     "showEmpty_one": "Mostrar {{count}} campo vacío",
     "showEmpty_other": "Mostrar {{count}} campos vacíos",
     "showEmpty_many": "Mostrar {{count}} de campos vacíos",
-    "hideEmpty": "Ocultar los campos vacíos"
+    "hideEmpty": "Ocultar los campos vacíos",
+    "edit": "Editar",
+    "editName": "Editar {{name}}"
   },
   "labels": {
     "pickOne": "{{name}}, elige una",

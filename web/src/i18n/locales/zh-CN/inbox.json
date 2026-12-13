@@ -884,7 +884,9 @@
     "no": "否",
     "me": "我",
     "showEmpty_other": "显示 {{count}} 个空字段",
-    "hideEmpty": "隐藏空字段"
+    "hideEmpty": "隐藏空字段",
+    "edit": "编辑",
+    "editName": "编辑{{name}}"
   },
   "labels": {
     "pickOne": "{{name}}，选一个",

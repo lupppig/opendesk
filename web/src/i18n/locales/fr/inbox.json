@@ -920,7 +920,9 @@
     "showEmpty_one": "Afficher {{count}} champ vide",
     "showEmpty_other": "Afficher {{count}} champs vides",
     "showEmpty_many": "Afficher {{count}} champs vides",
-    "hideEmpty": "Masquer les champs vides"
+    "hideEmpty": "Masquer les champs vides",
+    "edit": "Modifier",
+    "editName": "Modifier {{name}}"
   },
   "labels": {
     "pickOne": "{{name}}, choisissez une option",
