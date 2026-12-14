@@ -1290,8 +1290,11 @@ export type IntegrationProvider = {
   auth: "oauth" | "token";
   token_help?: string;
   token_url?: string;
+  /** The product can act as the app, not the person who signs in (an app the operator registered). */
+  app_actor?: boolean;
   starters: IntegrationStarter[];
 };
+export type IntegrationActor = "user" | "app";
 export type IntegrationTool = {
   name: string;
   title: string;
@@ -1316,6 +1319,8 @@ export type Integration = {
   /** A custom server's own icon (its advertised icon, else its site's), or null. */
   icon_url: string | null;
   auth_type: "oauth" | "token" | "none";
+  /** Who it acts as in the product: whoever signed in, or the app. */
+  actor: IntegrationActor;
   status: "pending" | "connected" | "error";
   enabled: boolean;
   last_error: string;

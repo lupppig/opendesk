@@ -639,6 +639,16 @@
       "leaving": "Opening {{name}}…",
       "approval": "Ollie only looks things up on its own. Anything that creates or changes something waits for the person who asked to approve it."
     },
+    "actor": {
+      "label": "Who Ollie acts as",
+      "app": "Act as the app",
+      "appHint": "What Ollie creates in {{name}} shows as Ollie, not as you, and keeps working if you leave the team.",
+      "user": "Act as me",
+      "userHint": "What Ollie does in {{name}} shows your name.",
+      "badge": "Acts as the app",
+      "switchToApp": "Act as the app instead",
+      "switchToUser": "Act as me instead"
+    },
     "custom": {
       "add": "Add by URL",
       "name": "MCP server",

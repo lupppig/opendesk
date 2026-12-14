@@ -25,6 +25,12 @@ type Provider struct {
 	// AppSignIn means the server signs in only with an app the operator registered in
 	// advance (MCP_<KEY>_CLIENT_ID): with one it is "oauth", without one Auth applies.
 	AppSignIn bool `json:"-"`
+	// AppActor: the product can act as the app instead of the person who signs in, with an
+	// app the operator registered (MCP_<KEY>_CLIENT_ID): what Ollie creates there is the app's.
+	AppActor bool `json:"app_actor,omitempty" doc:"The product can act as the app, not the person who signs in (contracts/integrations.md \"Acting as the app\")"`
+	// appSignIn is the product's own OAuth for registered apps, used in place of the MCP
+	// server's sign-in when the connection acts as the app.
+	appSignIn *appSignIn
 	// SecretInForm sends the registered app's secret as form fields at the token
 	// endpoint, for servers that publish no client authentication methods.
 	SecretInForm bool `json:"-"`
@@ -43,7 +49,7 @@ const linkBack = " Link it to this ticket when it is created."
 // Catalog is in display order. URLs are the vendors' documented endpoints.
 var Catalog = []Provider{
 	{Key: "linear", Name: "Linear", Category: "issues", Description: "Create and update issues, and look up projects and cycles.",
-		URL: "https://mcp.linear.app/mcp", Auth: "oauth", Hosts: []string{"linear.app"},
+		URL: "https://mcp.linear.app/mcp", Auth: "oauth", Hosts: []string{"linear.app"}, appSignIn: linearSignIn,
 		Starters: []Starter{
 			{"Create a Linear issue", "Create a Linear issue from this ticket: a short title, what the customer reported, steps to reproduce if known, and the impact." + linkBack},
 			{"Find related Linear issues", "Search Linear for issues related to this ticket and tell me if one already covers it."},
@@ -124,6 +130,10 @@ func catalog() []Provider {
 // resolved applies the instance's registered apps: a provider that signs in with
 // one does so once it is set, and asks for a token until then.
 func resolved(p Provider) Provider {
+	if p.appSignIn != nil {
+		id, _ := preRegistered(p.Key)
+		p.AppActor = id != ""
+	}
 	if p.AppSignIn {
 		if id, _ := preRegistered(p.Key); id != "" {
 			p.Auth, p.TokenHelp, p.TokenURL = "oauth", "", ""

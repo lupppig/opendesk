@@ -115,13 +115,15 @@ type StoredTool struct {
 }
 
 type row struct {
-	ID             uuid.UUID
-	WorkspaceID    uuid.UUID
-	Provider       string
-	Slug           string
-	Name           string
-	URL            string
-	AuthType       string
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	Provider    string
+	Slug        string
+	Name        string
+	URL         string
+	AuthType    string
+	// Actor is who the connection acts as in the product: "user" (whoever signed in) or "app".
+	Actor          string
 	Status         string
 	CredentialsEnc []byte
 	OAuthEnc       []byte
@@ -137,13 +139,13 @@ type row struct {
 	UpdatedAt      time.Time
 }
 
-const rowSelect = `SELECT id, workspace_id, provider, slug, name, url, auth_type, status, credentials_enc, oauth_enc, tools,
+const rowSelect = `SELECT id, workspace_id, provider, slug, name, url, auth_type, actor, status, credentials_enc, oauth_enc, tools,
 	disabled_tools, ask_tools, auto_tools, enabled, last_error, icon, synced_at, created_at, updated_at FROM integrations`
 
 func scanRow(r pgx.Row) (*row, error) {
 	var x row
 	var tools []byte
-	if err := r.Scan(&x.ID, &x.WorkspaceID, &x.Provider, &x.Slug, &x.Name, &x.URL, &x.AuthType, &x.Status, &x.CredentialsEnc,
+	if err := r.Scan(&x.ID, &x.WorkspaceID, &x.Provider, &x.Slug, &x.Name, &x.URL, &x.AuthType, &x.Actor, &x.Status, &x.CredentialsEnc,
 		&x.OAuthEnc, &tools, &x.DisabledTools, &x.AskTools, &x.AutoTools, &x.Enabled, &x.LastError, &x.Icon, &x.SyncedAt, &x.CreatedAt, &x.UpdatedAt); err != nil {
 		return nil, err
 	}
@@ -358,7 +360,7 @@ func (s *Service) sync(ctx context.Context, x *row) error {
 		}
 		return err
 	}
-	x.Tools = storedTools(remote)
+	x.Tools = withOwnTools(x, storedTools(remote))
 	raw, _ := json.Marshal(x.Tools)
 	now := time.Now().UTC()
 	_, err = s.d.DB.Pool.Exec(ctx, `UPDATE integrations SET tools = $3, status = 'connected', last_error = '', synced_at = $4,
@@ -488,6 +490,9 @@ func (s *Service) Call(ctx context.Context, wid, integrationID uuid.UUID, remote
 	}
 	if (mode == CallRead && !x.readOnly(x.Tools[i])) || (mode == CallAuto && !x.autoRun(x.Tools[i])) {
 		return nil, ErrNeedsApproval
+	}
+	if isOwnTool(x, remote) {
+		return s.callOwn(ctx, x, remote, args)
 	}
 	var res *CallResult
 	err = s.withSession(ctx, x, func(sess *session) error {

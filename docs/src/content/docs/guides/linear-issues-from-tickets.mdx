@@ -12,12 +12,17 @@ Some tickets need work that can't be done in the ticket itself: a bug to fix, a 
 <Steps>
 <Step title="Connect Linear">
 
-In **Settings, Integrations**, connect **Linear** and sign in. Ollie acts through that connection, as whoever connected it.
+In **Settings, Integrations**, connect **Linear** and sign in. Ollie acts through that connection. When your instance has a Linear app (see [Act as the app](#act-as-the-app)), choose who it acts as:
+
+- **Act as the app** (the default): issues and comments show as created by the app, not by you, and keep working when the person who connected Linear leaves. Ollie's own two tools, **Create issue as the AI agent** and **Comment on an issue as the AI agent**, show them as "Ollie (via your app's name)", with Ollie's picture.
+- **Act as me**: everything shows the name of whoever connected Linear.
+
+Without a Linear app, Linear signs in with your account, as **Act as me**. To switch later, open the connection's menu and choose **Act as the app instead** or **Act as me instead**, then sign in again.
 
 </Step>
 <Step title="Let it create issues without asking">
 
-Open the Linear connection and find its create issue tool. Set it to **Runs without asking**. An automation has no person to approve a change, so Ollie only uses writes that are set this way. Keep everything else as it is: reads, such as searching issues, always run.
+Open the Linear connection and find its create issue tool (**Create issue as the AI agent** when it acts as the app). Set it to **Runs without asking**. An automation has no person to approve a change, so Ollie only uses writes that are set this way. Keep everything else as it is: reads, such as searching issues, always run.
 
 </Step>
 <Step title="Write the procedure">
@@ -61,6 +66,38 @@ The automation's other actions and the rest of your automations run as usual: Ol
 <Callout>
 
 A procedure run never hands the ticket off. It can leave internal notes, raise priority or severity, add labels that exist, and use the tools you set to run without asking. It replies to the customer, assigns the ticket or changes its status only when you allow that in the procedure ([What a run may also do](/guides/procedures/#what-a-run-may-also-do)), so this procedure, with none of them on, keeps the customer out of it. It makes at most 5 changes and runs once per ticket and message, so a retried or repeated trigger doesn't create a second issue. On Cloud, each step of a run is charged to the AI balance like the assistant's.
+
+</Callout>
+
+## Act as the app
+
+Linear can attribute what an integration creates to an app instead of a person ([actor authorization](https://linear.app/developers/oauth-actor-authorization)). On opendesk Cloud this is offered when the Linear app is set up. On a self-hosted instance, register one:
+
+<Steps>
+<Step title="Create the app in Linear">
+
+In Linear, open **Settings, API, OAuth applications** and create an application. Its name is what Linear shows after the AI agent's, for example "Ollie (via opendesk)". Add the callback URL `<API_URL>/v1/integrations/oauth/callback`, for example `https://help.example.com/v1/integrations/oauth/callback`.
+
+</Step>
+<Step title="Give opendesk its client">
+
+Set `MCP_LINEAR_CLIENT_ID` and `MCP_LINEAR_CLIENT_SECRET` to the app's client ID and secret, and restart opendesk. The compose file passes both.
+
+</Step>
+<Step title="Connect">
+
+Connect Linear in **Settings, Integrations**, keep **Act as the app**, and approve the app for your Linear workspace. A connection made before keeps acting as you until you switch it from its menu.
+
+</Step>
+</Steps>
+
+- The app asks Linear for read and write access. Those scopes are the same for every connection, because Linear revokes an app's other tokens in a workspace when they change.
+- The name and picture are your workspace's default bot (**Settings, AI, Bots**): Ollie unless you renamed it. Linear loads the picture from your instance, so it shows only when the instance is served over https.
+- Linear's own tools on the connection (searching, updating issues) work as the app too. Only the two tools of opendesk's add the AI agent's name.
+
+<Callout>
+
+When a Linear connection acting as the app fails to load its tools, Linear's server did not accept the app's sign-in. Switch it to **Act as me** from its menu: it then signs in as before.
 
 </Callout>
 

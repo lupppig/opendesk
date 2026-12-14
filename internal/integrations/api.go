@@ -47,6 +47,7 @@ type Integration struct {
 	Host      string        `json:"host"`
 	URL       string        `json:"url,omitempty" doc:"Catalog integrations only"`
 	AuthType  string        `json:"auth_type" enum:"oauth,token,none"`
+	Actor     string        `json:"actor" enum:"user,app" doc:"Who the connection acts as in the product: whoever signed in, or the app (contracts/integrations.md \"Acting as the app\")"`
 	Status    string        `json:"status" enum:"pending,connected,error"`
 	Enabled   bool          `json:"enabled"`
 	LastError string        `json:"last_error"`
@@ -71,7 +72,7 @@ type ToolInfo struct {
 }
 
 func (x *row) api() Integration {
-	out := Integration{ID: x.ID, Provider: x.Provider, Name: x.Name, Host: hostOf(x.URL), AuthType: x.AuthType, Status: x.Status,
+	out := Integration{ID: x.ID, Provider: x.Provider, Name: x.Name, Host: hostOf(x.URL), AuthType: x.AuthType, Actor: x.Actor, Status: x.Status,
 		Enabled: x.Enabled, LastError: x.LastError, Icon: x.Icon, Tools: []ToolInfo{}, Starters: []Starter{}, SyncedAt: x.SyncedAt, CreatedAt: x.CreatedAt}
 	if p, ok := provider(x.Provider); ok {
 		out.URL = x.URL
@@ -222,6 +223,7 @@ func (s *Service) registerRoutes(api huma.API, r chi.Router) {
 				URL      string `json:"url,omitempty" maxLength:"2000" doc:"Custom servers only"`
 				Auth     string `json:"auth,omitempty" enum:"oauth,token,none" doc:"Custom servers only"`
 				Token    string `json:"token,omitempty" maxLength:"4096"`
+				Actor    string `json:"actor,omitempty" enum:"user,app" doc:"Providers with app_actor: act as the app (the default there) or as whoever signs in"`
 			}
 		}) (*connectOutput, error) {
 			p, err := requireAdminUser(ctx, auth.ScopeSettingsWrite)
@@ -248,6 +250,9 @@ func (s *Service) registerRoutes(api huma.API, r chi.Router) {
 			} else {
 				return nil, httpx.Validation("Unknown provider: " + clip(key, 40))
 			}
+			if x.Actor, err = chooseActor(key, b.Actor); err != nil {
+				return nil, err
+			}
 			if strings.TrimSpace(b.Name) != "" {
 				if x.Name, err = displayname.Validate("Name", b.Name, displayname.Workspace, false); err != nil {
 					return nil, httpx.Wrap(err)
@@ -272,7 +277,10 @@ func (s *Service) registerRoutes(api huma.API, r chi.Router) {
 
 			out := &connectOutput{CacheControl: "no-store"}
 			var client *oauthClient
-			if x.AuthType == "oauth" {
+			if x.Actor == "app" {
+				// The product's own sign-in; the client is stored once the sign-in succeeds.
+				client = s.appClient(x.Provider)
+			} else if x.AuthType == "oauth" {
 				asm, prm, scope, err := s.discover(ctx, x.URL)
 				if errors.Is(err, errNoAuthNeeded) {
 					x.AuthType = "none"
@@ -304,9 +312,9 @@ func (s *Service) registerRoutes(api huma.API, r chi.Router) {
 				}
 				raw, _ := json.Marshal(x.Tools)
 				if _, err := tx.Exec(ctx, `INSERT INTO integrations (id, workspace_id, provider, slug, name, url, auth_type, status, credentials_enc,
-					oauth_enc, tools, synced_at, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+					oauth_enc, tools, synced_at, created_by, actor) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
 					x.ID, p.WorkspaceID, x.Provider, x.Slug, x.Name, x.URL, x.AuthType, x.Status, x.CredentialsEnc, x.OAuthEnc, raw, x.SyncedAt,
-					p.ActorUserID()); err != nil {
+					p.ActorUserID(), x.Actor); err != nil {
 					return err
 				}
 				saved, err := loadRow(ctx, tx, p.WorkspaceID, x.ID)
@@ -343,7 +351,10 @@ func (s *Service) registerRoutes(api huma.API, r chi.Router) {
 	huma.Register(api, huma.Operation{OperationID: "authorize-integration", Method: http.MethodPost, Path: "/v1/integrations/{id}/authorize",
 		Summary: "Sign in to an integration again", Tags: tags},
 		func(ctx context.Context, in *struct {
-			ID string `path:"id"`
+			ID   string `path:"id"`
+			Body struct {
+				Actor string `json:"actor,omitempty" enum:"user,app" doc:"Providers with app_actor: who to act as from now on; the connection's own by default"`
+			} `required:"false"`
 		}) (*connectOutput, error) {
 			p, err := requireAdminUser(ctx, auth.ScopeSettingsWrite)
 			if err != nil {
@@ -360,21 +371,40 @@ func (s *Service) registerRoutes(api huma.API, r chi.Router) {
 			if x.AuthType != "oauth" {
 				return nil, httpx.Validation("This integration signs in with a token. Update the token instead.")
 			}
-			asm, prm, scope, err := s.discover(ctx, x.URL)
-			if err != nil {
-				return nil, remoteFailed("Couldn't start the sign-in: ", err)
+			want := in.Body.Actor
+			if want == "" {
+				// The connection's own, while the instance still has the app it needs.
+				want = x.Actor
+				if prov, _ := provider(x.Provider); want == "app" && !prov.AppActor {
+					want = "user"
+				}
 			}
-			client, err := s.identify(ctx, x.Provider, asm)
+			actor, err := chooseActor(x.Provider, want)
 			if err != nil {
-				return nil, remoteFailed("", err)
+				return nil, err
 			}
-			client.Resource, client.Scope = canonicalResource(x.URL, prm), scope
-			sealed, err := s.d.Box.SealJSON(client)
-			if err != nil {
-				return nil, httpx.Wrap(err)
-			}
-			if _, err := s.d.DB.Pool.Exec(ctx, `UPDATE integrations SET oauth_enc = $3, updated_at = now() WHERE workspace_id = $1 AND id = $2`, p.WorkspaceID, x.ID, sealed); err != nil {
-				return nil, httpx.Wrap(err)
+			// The connection keeps signing in as it does until this sign-in succeeds: the app's
+			// client is built again on the way back, any other waits in oauth_pending_enc.
+			var client *oauthClient
+			if actor == "app" {
+				client = s.appClient(x.Provider)
+			} else {
+				asm, prm, scope, err := s.discover(ctx, x.URL)
+				if err != nil {
+					return nil, remoteFailed("Couldn't start the sign-in: ", err)
+				}
+				if client, err = s.identify(ctx, x.Provider, asm); err != nil {
+					return nil, remoteFailed("", err)
+				}
+				client.Resource, client.Scope = canonicalResource(x.URL, prm), scope
+				sealed, err := s.d.Box.SealJSON(client)
+				if err != nil {
+					return nil, httpx.Wrap(err)
+				}
+				if _, err := s.d.DB.Pool.Exec(ctx, `UPDATE integrations SET oauth_pending_enc = $3, updated_at = now() WHERE workspace_id = $1 AND id = $2`, p.WorkspaceID, x.ID, sealed); err != nil {
+					return nil, httpx.Wrap(err)
+				}
+				client.pending = true
 			}
 			out := &connectOutput{CacheControl: "no-store"}
 			out.Body.Integration = x.api()
@@ -557,6 +587,21 @@ func (s *Service) registerRoutes(api huma.API, r chi.Router) {
 	})
 }
 
+// chooseActor is who a new sign-in acts as: the app by default where the instance has the
+// app for it (Provider.AppActor), whoever signs in everywhere else.
+func chooseActor(providerKey, want string) (string, error) {
+	prov, _ := provider(providerKey)
+	switch {
+	case want == "app" && !prov.AppActor:
+		return "", httpx.E(422, "invalid_actor", "This integration can't act as the app on this instance.")
+	case want == "" && prov.AppActor:
+		return "app", nil
+	case want == "":
+		return "user", nil
+	}
+	return want, nil
+}
+
 // canonicalResource is the MCP server's URI for the resource parameter (RFC 8707):
 // what its metadata names when that is the same server, else its URL without fragment.
 func canonicalResource(server string, prm *resourceMetadata) string {
@@ -590,6 +635,12 @@ func (s *Service) beginSignIn(p *auth.Principal, x *row, c *oauthClient) (string
 	nonce := crypto.RandomToken(32)
 	data := map[string]string{"flow": oauthFlow, "wid": p.WorkspaceID.String(), "iid": x.ID.String(),
 		"verifier": hex.EncodeToString(sealed), "nonce": hex.EncodeToString(crypto.HashToken(nonce))}
+	if c.Actor == "app" {
+		data["actor"] = "app"
+	}
+	if c.pending {
+		data["pending"] = "true"
+	}
 	state, _, err := s.d.Tokens.Sign(auth.Claims{Purpose: auth.PurposeOAuthState, SessionID: p.SessionID.String(), Data: data},
 		p.UserID.String(), auth.OAuthStateTTL)
 	if err != nil {
@@ -667,10 +718,34 @@ func (s *Service) oauthCallback(w http.ResponseWriter, r *http.Request) {
 		fail("provider_error")
 		return
 	}
-	c, err := s.openClient(x)
-	if err != nil {
-		fail("oauth_state")
-		return
+	// A sign-in as the app uses the product's own sign-in, and a sign-in again its pending
+	// client: either replaces the connection's client only once it succeeds.
+	actor := "user"
+	var c *oauthClient
+	switch {
+	case claims.Data["actor"] == "app":
+		actor = "app"
+		if c = s.appClient(x.Provider); c == nil {
+			fail("provider_error")
+			return
+		}
+	case claims.Data["pending"] == "true":
+		var pending []byte
+		if err := s.d.DB.Pool.QueryRow(ctx, `SELECT oauth_pending_enc FROM integrations WHERE workspace_id = $1 AND id = $2`, wid, x.ID).Scan(&pending); err != nil ||
+			len(pending) == 0 {
+			fail("oauth_state")
+			return
+		}
+		c = &oauthClient{}
+		if err := s.d.Box.OpenJSON(pending, c); err != nil {
+			fail("oauth_state")
+			return
+		}
+	default:
+		if c, err = s.openClient(x); err != nil {
+			fail("oauth_state")
+			return
+		}
 	}
 	// A response that names its issuer must name this connection's (RFC 9207), and one from
 	// a server that says it names itself must: a code is only ever sent back to its issuer.
@@ -688,10 +763,17 @@ func (s *Service) oauthCallback(w http.ResponseWriter, r *http.Request) {
 		fail("provider_error")
 		return
 	}
-	if _, err := s.d.DB.Pool.Exec(ctx, `UPDATE integrations SET credentials_enc = $3, updated_at = now() WHERE workspace_id = $1 AND id = $2`, wid, x.ID, x.CredentialsEnc); err != nil {
+	sealedClient, err := s.d.Box.SealJSON(c)
+	if err != nil {
 		fail("provider_error")
 		return
 	}
+	if _, err := s.d.DB.Pool.Exec(ctx, `UPDATE integrations SET credentials_enc = $3, actor = $4, oauth_enc = $5, oauth_pending_enc = NULL, updated_at = now()
+		WHERE workspace_id = $1 AND id = $2`, wid, x.ID, x.CredentialsEnc, actor, sealedClient); err != nil {
+		fail("provider_error")
+		return
+	}
+	x.Actor = actor
 	s.forget(x.ID)
 	syncErr := s.sync(ctx, x)
 	p := &auth.Principal{Kind: auth.KindUser, UserID: uid, WorkspaceID: wid, Role: auth.Role(role),
@@ -706,7 +788,7 @@ func (s *Service) oauthCallback(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		return audit.Log(ctx, tx, p, wid, "integration.connected", "integration", &x.ID,
-			map[string]any{"provider": x.Provider, "host": hostOf(x.URL), "auth": "oauth", "client": c.RegisteredVia})
+			map[string]any{"provider": x.Provider, "host": hostOf(x.URL), "auth": "oauth", "client": c.RegisteredVia, "actor": actor})
 	})
 	if syncErr != nil {
 		fail("sync_failed")

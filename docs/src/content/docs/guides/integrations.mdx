@@ -334,7 +334,7 @@ MCP_<KEY>_CLIENT_ID=...
 MCP_<KEY>_CLIENT_SECRET=...   # if the product issued one
 ```
 
-`<KEY>` is the integration's key in capitals, for example `MCP_SLACK_CLIENT_ID` (Slack and Box only accept apps registered in advance; GitHub signs in with a GitHub App when one is set and asks for a token otherwise; the compose file passes their variables). For another product, add its two variables to the `opendesk` service's `environment` in `docker-compose.yml`. The API for integrations, ticket links and ticket panels is in [the contract](https://github.com/useopendesk/opendesk/blob/main/contracts/integrations.md).
+`<KEY>` is the integration's key in capitals, for example `MCP_SLACK_CLIENT_ID` (Slack and Box only accept apps registered in advance; GitHub signs in with a GitHub App when one is set and asks for a token otherwise; Linear can act as the app with a Linear OAuth app, see [Act as the app](/guides/linear-issues-from-tickets/#act-as-the-app); the compose file passes their variables). For another product, add its two variables to the `opendesk` service's `environment` in `docker-compose.yml`. The API for integrations, ticket links and ticket panels is in [the contract](https://github.com/useopendesk/opendesk/blob/main/contracts/integrations.md).
 
 </Fold>
 

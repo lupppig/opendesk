@@ -32,6 +32,7 @@ var Columns = []Column{
 	{"ai_mcp_oauth_states", "state_hash", "flow_enc"},        // MCP OAuth flows in progress
 	{"integrations", "id", "credentials_enc"},                // integration tokens
 	{"integrations", "id", "oauth_enc"},                      // integration OAuth clients
+	{"integrations", "id", "oauth_pending_enc"},              // integration OAuth clients of a sign-in in progress
 	{"imports", "id", "credentials_enc"},                     // import source credentials
 	{"support_channel_connections", "id", "credentials_enc"}, // Slack, Discord and Telegram credentials
 	{"collab_accounts", "id", "credentials_enc"},             // Collab mail account credentials

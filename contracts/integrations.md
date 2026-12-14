@@ -14,11 +14,13 @@ and every change is approved by, and attributed to, the agent who asked.
 
 ```ts
 interface Provider { key: string; name: string; category: "issues"|"docs"|"chat"|"crm"|"payments"|"automation"|"files";
-  description: string; url: string; auth: "oauth"|"token"; token_help?: string; token_url?: string; starters: Starter[] }
+  description: string; url: string; auth: "oauth"|"token"; token_help?: string; token_url?: string;
+  app_actor?: true /* the product can act as the app on this instance ("Acting as the app") */; starters: Starter[] }
 interface Starter { label: string; prompt: string } // one-click asks on a ticket
 interface Integration { id: string; provider: string /* catalog key or "custom" */; name: string; host: string;
   url?: string /* catalog only; custom servers show the host, since a path can carry a secret */;
-  auth_type: "oauth"|"token"|"none"; status: "pending"|"connected"|"error"; enabled: boolean; last_error: string;
+  auth_type: "oauth"|"token"|"none"; actor: "user"|"app" /* whoever signed in, or the app ("Acting as the app") */;
+  status: "pending"|"connected"|"error"; enabled: boolean; last_error: string;
   icon_url: string | null /* custom servers: the server's advertised icon, else its site's; catalog products are drawn by the app */;
   tools: ToolInfo[]; starters: Starter[]; synced_at: string | null; created_at: string }
 interface ToolInfo { name: string; title: string; description: string;
@@ -37,8 +39,8 @@ interface Link { id: string; ticket_id: string; integration_id: string | null; p
 | --- | --- | --- | --- |
 | GET | `/v1/integrations/catalog` | viewer | → `{data: Provider[]}` |
 | GET | `/v1/integrations` | viewer | → `{data: Integration[]}` |
-| POST | `/v1/integrations` | admin user | `{provider, name?, url? /* custom */, auth? /* custom: oauth (default), token, none */, token?}` → 201 `{integration, authorize_url?}` |
-| POST | `/v1/integrations/{id}/authorize` | admin user | → `{integration, authorize_url}` (sign in again) |
+| POST | `/v1/integrations` | admin user | `{provider, name?, url? /* custom */, auth? /* custom: oauth (default), token, none */, token?, actor? /* app_actor providers: app (default) or user; app elsewhere is 422 invalid_actor */}` → 201 `{integration, authorize_url?}` |
+| POST | `/v1/integrations/{id}/authorize` | admin user | `{actor?}` (optional; the connection's own by default, `user` once the instance no longer has the app) → `{integration, authorize_url}` (sign in again) |
 | POST | `/v1/integrations/{id}/sync` | admin user | → `Integration` (fetches the tool list again) |
 | PATCH | `/v1/integrations/{id}` | admin user | `{name?, enabled?, disabled_tools? /* replaces */, ask_tools? /* replaces */, auto_tools? /* replaces */, token?}` → `Integration` |
 | DELETE | `/v1/integrations/{id}` | admin user | → 204. Credentials are deleted; ticket links stay as plain links |
@@ -103,8 +105,42 @@ current icon. A new icon publishes `integration.updated`.
   A callback carrying `iss` (RFC 9207) must name the connection's issuer, and one from a server whose
   metadata says `authorization_response_iss_parameter_supported` must carry it; otherwise the code
   is never exchanged (`?error=oauth_state`).
-- Requests carry `resource` (RFC 8707). Access tokens refresh under a row lock; a refused
+- A sign-in again keeps the connection's client until it succeeds: the new one waits in
+  `oauth_pending_enc` and replaces `oauth_enc` on the callback, so an abandoned sign-in leaves a
+  working connection as it was.
+- Requests carry `resource` (RFC 8707), except at a product's own sign-in for apps ("Acting as the app"). Access tokens refresh under a row lock; a refused
   refresh marks the connection `error` ("Reconnect the integration").
+
+## Acting as the app
+
+A connection acts in the product as whoever signed in (`actor: "user"`), or as the app itself
+(`actor: "app"`), where the product has an app identity and the operator registered an app with it.
+Only Linear does today ([actor authorization](https://linear.app/developers/oauth-actor-authorization)):
+
+- `MCP_LINEAR_CLIENT_ID` (and `MCP_LINEAR_CLIENT_SECRET`) is an OAuth app registered at Linear
+  (Settings, API, OAuth applications) with the callback `<API_URL>/v1/integrations/oauth/callback`.
+  With it the catalog's Linear has `app_actor: true` and a new connection acts as the app unless
+  the admin picks `user`. Without it Linear signs in as before, and the app is never offered to
+  the MCP server's own sign-in.
+- `app` signs in at Linear's own OAuth (`linear.app/oauth/authorize`, `api.linear.app/oauth/token`),
+  not the MCP server's: PKCE `S256`, `actor=app`, the fixed scopes `read,write` (changing an app
+  token's scopes revokes the app's other tokens in the workspace), no `resource`. The client is
+  built from the instance's settings when the browser comes back and stored sealed in `oauth_enc`
+  once the code is exchanged; until then a connection keeps signing in as it did. The token is the
+  MCP server's bearer, so what Ollie creates through Linear's own tools is the app's.
+- `user` is the MCP server's own sign-in ("Sign-in"), as without an app.
+- A connection acting as the app also has two tools of opendesk's own, after the server's:
+  `opendesk_create_issue` (`{team /* key, name or id */, title, description?, priority? /* 0..4 */,
+  projectId?, parentId?, assigneeId?, stateId?, labelIds?}`) and `opendesk_comment_on_issue`
+  (`{issueId /* id or identifier */, body, parentId?}`). They call Linear's GraphQL API
+  (`issueCreate`, `commentCreate`) with the connection's token and add `createAsUser` (the
+  workspace's default bot's name, Ollie unless renamed) and `displayIconUrl` (its `avatar_url`,
+  sent only when it is https, since Linear fetches it), so Linear shows "Ollie (via <the app's
+  name>)". They are writes like any other: approval, `ask_tools`, `auto_tools` and turning off
+  apply, and a created issue is linked back to the ticket. A refusal from Linear is the call's
+  error, in Linear's words; a `401` refreshes the token once.
+- Switching (`POST …/authorize {actor}`) is a sign-in again; `actor` changes when it succeeds.
+  Audit: `integration.connected` carries `actor`.
 
 ## Security
 

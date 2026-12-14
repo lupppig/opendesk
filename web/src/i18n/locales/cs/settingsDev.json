@@ -659,6 +659,16 @@
       "leaving": "Otevírání {{name}}…",
       "approval": "Ollie samostatně pouze vyhledává. Každá akce, která něco vytváří nebo mění, čeká na schválení osoby, která ji zadala."
     },
+    "actor": {
+      "label": "Za koho Ollie jedná",
+      "app": "Jednat jako aplikace",
+      "appHint": "Co Ollie v {{name}} vytvoří, se zobrazí jako Ollie, ne jako vy, a funguje dál, i když z týmu odejdete.",
+      "user": "Jednat jako já",
+      "userHint": "Co Ollie v {{name}} udělá, ponese vaše jméno.",
+      "badge": "Jedná jako aplikace",
+      "switchToApp": "Raději jednat jako aplikace",
+      "switchToUser": "Raději jednat jako já"
+    },
     "custom": {
       "add": "Přidat pomocí URL",
       "name": "Server MCP",

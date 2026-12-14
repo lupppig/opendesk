@@ -111,18 +111,21 @@ type RemoteTool struct {
 
 // CallResult is a tools/call answer.
 type CallResult struct {
-	Content []struct {
-		Type     string `json:"type"`
-		Text     string `json:"text,omitempty"`
-		URI      string `json:"uri,omitempty"`
-		Name     string `json:"name,omitempty"`
-		Resource *struct {
-			URI  string `json:"uri"`
-			Text string `json:"text,omitempty"`
-		} `json:"resource,omitempty"`
-	} `json:"content"`
+	Content           []ContentPart   `json:"content"`
 	StructuredContent json.RawMessage `json:"structuredContent,omitempty"`
 	IsError           bool            `json:"isError,omitempty"`
+}
+
+// ContentPart is one part of a tool's result.
+type ContentPart struct {
+	Type     string `json:"type"`
+	Text     string `json:"text,omitempty"`
+	URI      string `json:"uri,omitempty"`
+	Name     string `json:"name,omitempty"`
+	Resource *struct {
+		URI  string `json:"uri"`
+		Text string `json:"text,omitempty"`
+	} `json:"resource,omitempty"`
 }
 
 // Text is the result as plain text for the model: text parts, resource links and the

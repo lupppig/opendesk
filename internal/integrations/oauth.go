@@ -39,6 +39,10 @@ type oauthClient struct {
 	// IssParam: the server names itself in its sign-in responses (RFC 9207), so a response
 	// without its name is refused.
 	IssParam bool `json:"iss_param,omitempty"`
+	// Actor "app" signs in as the app (Linear's actor=app); empty is whoever signs in.
+	Actor string `json:"actor,omitempty"`
+	// pending: the client waits in oauth_pending_enc until its sign-in succeeds.
+	pending bool
 }
 
 // tokens are stored sealed (credentials_enc).
@@ -256,10 +260,12 @@ func (s *Service) clientMetadata() map[string]any {
 func (s *Service) identify(ctx context.Context, providerKey string, asm *serverMetadata) (*oauthClient, error) {
 	c := &oauthClient{Issuer: asm.Issuer, AuthorizeURL: asm.AuthorizationEndpoint, TokenURL: asm.TokenEndpoint, RedirectURI: s.redirectURI(),
 		IssParam: asm.IssParameterSupported}
-	if id, secret := preRegistered(providerKey); id != "" {
+	// A product with its own sign-in for registered apps uses that app there, never here.
+	p, _ := provider(providerKey)
+	if id, secret := preRegistered(providerKey); id != "" && p.appSignIn == nil {
 		c.ClientID, c.ClientSecret, c.RegisteredVia = id, secret, "preregistered"
 		c.AuthMethod = tokenAuthMethod(asm, secret != "")
-		if p, ok := provider(providerKey); ok && p.SecretInForm && secret != "" && len(asm.TokenEndpointAuthMethods) == 0 {
+		if p.SecretInForm && secret != "" && len(asm.TokenEndpointAuthMethods) == 0 {
 			c.AuthMethod = "client_secret_post"
 		}
 		return c, nil
@@ -328,10 +334,15 @@ func (c *oauthClient) authorizeURL(state, verifier string) string {
 		"state":                 {state},
 		"code_challenge":        {oauth2.S256ChallengeFromVerifier(verifier)},
 		"code_challenge_method": {"S256"},
-		"resource":              {c.Resource},
+	}
+	if c.Resource != "" {
+		q.Set("resource", c.Resource)
 	}
 	if c.Scope != "" {
 		q.Set("scope", c.Scope)
+	}
+	if c.Actor == "app" {
+		q.Set("actor", "app")
 	}
 	sep := "?"
 	if strings.Contains(c.AuthorizeURL, "?") {
@@ -351,7 +362,9 @@ type tokenReply struct {
 var errReauthorize = errors.New("the sign-in expired or was revoked. Reconnect the integration")
 
 func (s *Service) tokenRequest(ctx context.Context, c *oauthClient, form url.Values) (*tokens, error) {
-	form.Set("resource", c.Resource)
+	if c.Resource != "" {
+		form.Set("resource", c.Resource)
+	}
 	if c.AuthMethod != "client_secret_basic" {
 		form.Set("client_id", c.ClientID)
 	}

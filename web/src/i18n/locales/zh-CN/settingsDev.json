@@ -629,6 +629,16 @@
       "leaving": "正在打开 {{name}}…",
       "approval": "Ollie 只会自行查询信息。任何创建或修改内容的操作，都要等提出请求的人批准后才执行。"
     },
+    "actor": {
+      "label": "Ollie 以谁的身份操作",
+      "app": "以应用身份操作",
+      "appHint": "Ollie 在 {{name}} 中创建的内容显示为 Ollie，而不是你；即使你离开团队也能继续使用。",
+      "user": "以我的身份操作",
+      "userHint": "Ollie 在 {{name}} 中的操作会显示你的名字。",
+      "badge": "以应用身份操作",
+      "switchToApp": "改为以应用身份操作",
+      "switchToUser": "改为以我的身份操作"
+    },
     "custom": {
       "add": "通过 URL 添加",
       "name": "MCP 服务器",

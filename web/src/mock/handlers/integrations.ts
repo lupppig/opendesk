@@ -2,7 +2,7 @@
 // tool lists, the service's sign-in (a redirect straight back to settings), and
 // ticket links. State lives in sessionStorage so the sign-in reload keeps it.
 
-import type { Integration, IntegrationProvider, IntegrationTool, Ticket, TicketLink, TicketRelation } from "@/lib/api/types";
+import type { Integration, IntegrationActor, IntegrationProvider, IntegrationTool, Ticket, TicketLink, TicketRelation } from "@/lib/api/types";
 import { db, userRef, type WsData } from "../db";
 import { publish } from "../gateway";
 import { HttpError, del, forbidden, get, invalid, notFound, patch, post, respond, type Ctx } from "../router";
@@ -12,7 +12,7 @@ import { nowIso, uuid } from "../util";
 const linkBack = " Link it to this ticket when it is created.";
 
 const catalog: (IntegrationProvider & { hosts: string[] })[] = [
-  { key: "linear", name: "Linear", category: "issues", description: "Create and update issues, and look up projects and cycles.", url: "https://mcp.linear.app/mcp", auth: "oauth", hosts: ["linear.app"],
+  { key: "linear", name: "Linear", category: "issues", description: "Create and update issues, and look up projects and cycles.", url: "https://mcp.linear.app/mcp", auth: "oauth", hosts: ["linear.app"], app_actor: true,
     starters: [
       { label: "Create a Linear issue", prompt: "Create a Linear issue from this ticket: a short title, what the customer reported, steps to reproduce if known, and the impact." + linkBack },
       { label: "Find related Linear issues", prompt: "Search Linear for issues related to this ticket and tell me if one already covers it." },
@@ -117,7 +117,7 @@ function save() {
 
 function seedState(ws: WsData): State {
   const at = new Date(Date.now() - 6 * 86_400_000).toISOString();
-  const linear = connection("linear", "oauth", at);
+  const linear = connection("linear", "oauth", at, undefined, "app");
   const st: State = { integrations: [linear], links: [], pairs: [] };
   const t = ws.tickets.find((x) => !ws.deletedTickets.has(x.id) && x.status === "open" && /bug|error|crash|broken|fail/i.test(x.subject));
   if (t) st.links.push({ id: uuid(), ticket_id: t.id, integration_id: linear.id, provider: "linear", url: `https://linear.app/margin/issue/FN-${t.number - 940}`, title: "Crash when opening shared notebooks on iOS", external_id: `FN-${t.number - 940}`, external_state: "in_progress", external_state_name: "In Progress", synced_at: at, actor_type: "ai", created_by: db.meId, created_at: at });
@@ -135,7 +135,18 @@ export function stateOf(ws: WsData): State {
   return st;
 }
 
-function connection(key: string, auth: Integration["auth_type"], at = nowIso(), custom?: { url: string; name: string }): Integration {
+// A Linear connection acting as the app also has opendesk's own two (contracts/integrations.md "Acting as the app").
+const linearAppTools = [
+  tool("opendesk_create_issue", "Create issue as the AI agent", "Create a Linear issue shown as created by the workspace's AI agent, with its name and picture.", false),
+  tool("opendesk_comment_on_issue", "Comment on an issue as the AI agent", "Comment on a Linear issue, shown as written by the workspace's AI agent.", false),
+];
+
+function toolsOf(key: string, actor: IntegrationActor): IntegrationTool[] {
+  const own = key === "linear" && actor === "app" ? linearAppTools : [];
+  return [...(toolsFor[key] ?? defaultTools), ...own].map((x) => ({ ...x }));
+}
+
+function connection(key: string, auth: Integration["auth_type"], at = nowIso(), custom?: { url: string; name: string }, actor: IntegrationActor = "user"): Integration {
   const p = catalog.find((x) => x.key === key);
   const url = custom?.url ?? p?.url ?? "";
   return {
@@ -146,10 +157,11 @@ function connection(key: string, auth: Integration["auth_type"], at = nowIso(), 
     url: p ? url : undefined,
     icon_url: null,
     auth_type: auth,
+    actor,
     status: "connected",
     enabled: true,
     last_error: "",
-    tools: (toolsFor[key] ?? defaultTools).map((x) => ({ ...x })),
+    tools: toolsOf(key, actor),
     starters: p?.starters ?? [],
     synced_at: at,
     created_at: at,
@@ -211,7 +223,9 @@ export function registerIntegrations() {
     if (p) {
       if (p.auth === "token" && !String(ctx.body.token ?? "").trim()) throw invalid("Paste the access token.");
       if (p.auth === "token" && String(ctx.body.token).trim().length < 8) throw new HttpError(422, "integration_failed", "Couldn't connect: the server refused access (401). Check the token.");
-      x = connection(key, p.auth);
+      const actor = (ctx.body.actor as IntegrationActor | undefined) ?? (p.app_actor ? "app" : "user");
+      if (actor === "app" && !p.app_actor) throw new HttpError(422, "invalid_actor", "This integration can't act as the app on this instance.");
+      x = connection(key, p.auth, nowIso(), undefined, actor);
     } else if (key === "custom") {
       const raw = String(ctx.body.url ?? "").trim();
       let u: URL;
@@ -248,6 +262,9 @@ export function registerIntegrations() {
     admin(ctx.ws);
     const x = find(ctx);
     if (x.auth_type !== "oauth") throw invalid("This integration signs in with a token. Update the token instead.");
+    const actor = ctx.body?.actor as IntegrationActor | undefined;
+    if (actor === "app" && !catalog.find((p) => p.key === x.provider)?.app_actor) throw new HttpError(422, "invalid_actor", "This integration can't act as the app on this instance.");
+    if (actor) x.actor = actor;
     finishSignIn(ctx.ws, x);
     return { integration: x, authorize_url: `/settings/integrations?connected=${x.id}` };
   });
@@ -369,7 +386,7 @@ export function registerIntegrations() {
 function finishSignIn(ws: WsData, x: Integration) {
   x.status = "connected";
   x.last_error = "";
-  x.tools = (toolsFor[x.provider] ?? defaultTools).map((t) => ({ ...t }));
+  x.tools = toolsOf(x.provider, x.actor ?? "user");
   x.synced_at = nowIso();
   save();
   publish(ws, "integration.updated", { integration: x });

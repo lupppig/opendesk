@@ -634,6 +634,16 @@
       "leaving": "{{name}} wird geöffnet…",
       "approval": "Ollie schlägt selbstständig nur nach. Alles, was etwas erstellt oder ändert, wartet auf die Zustimmung der Person, die gefragt hat."
     },
+    "actor": {
+      "label": "Als wer Ollie handelt",
+      "app": "Als App handeln",
+      "appHint": "Was Ollie in {{name}} erstellt, erscheint als Ollie, nicht als du, und funktioniert weiter, wenn du das Team verlässt.",
+      "user": "Als ich handeln",
+      "userHint": "Was Ollie in {{name}} tut, trägt deinen Namen.",
+      "badge": "Handelt als App",
+      "switchToApp": "Stattdessen als App handeln",
+      "switchToUser": "Stattdessen als ich handeln"
+    },
     "custom": {
       "add": "Per URL hinzufügen",
       "name": "MCP-Server",

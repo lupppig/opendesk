@@ -644,6 +644,16 @@
       "leaving": "Ouverture de {{name}}…",
       "approval": "Ollie recherche uniquement des informations de sa propre initiative. Toute création ou modification attend l’approbation de la personne qui l’a demandée."
     },
+    "actor": {
+      "label": "Au nom de qui Ollie agit",
+      "app": "Agir en tant qu’application",
+      "appHint": "Ce qu’Ollie crée dans {{name}} apparaît au nom d’Ollie, pas au vôtre, et continue de fonctionner si vous quittez l’équipe.",
+      "user": "Agir en mon nom",
+      "userHint": "Ce qu’Ollie fait dans {{name}} porte votre nom.",
+      "badge": "Agit en tant qu’application",
+      "switchToApp": "Agir plutôt en tant qu’application",
+      "switchToUser": "Agir plutôt en mon nom"
+    },
     "custom": {
       "add": "Ajouter par URL",
       "name": "Serveur MCP",

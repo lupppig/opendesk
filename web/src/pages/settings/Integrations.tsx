@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { continueInBrowser } from "@/components/desktop/InBrowser";
 import { isDesktop } from "@/lib/desktop";
-import { ChevronDown, MoreHorizontal, Plus, RefreshCw, Trash2, LogIn } from "lucide-react";
+import { Bot, ChevronDown, MoreHorizontal, Plus, RefreshCw, Trash2, LogIn, UserRound } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,11 +18,12 @@ import { MotionList, MotionRow } from "@/components/settings2/motion";
 import { CatalogTile, ConnectDialog, ProviderMark, ToolList } from "@/components/settings2/integrations";
 import { OwnDataPanelCard, ShopifyPanelCard, TicketPanelsSection, type PanelKind } from "@/components/settings2/ticketPanels";
 import { api } from "@/lib/api/endpoints";
-import type { Integration, IntegrationCategory, IntegrationProvider } from "@/lib/api/types";
+import type { Integration, IntegrationActor, IntegrationCategory, IntegrationProvider } from "@/lib/api/types";
 import { relShort } from "@/lib/format";
 import { qk, q, removeFromList, upsertInList } from "@/lib/queries";
 import { atLeast, useRole } from "@/lib/session";
 import { cn } from "@/lib/cn";
+import { tone } from "@/lib/tones";
 
 const oauthErrors = ["oauth_state", "access_denied", "forbidden", "not_found", "provider_error", "sync_failed"] as const;
 type OAuthError = (typeof oauthErrors)[number];
@@ -36,7 +37,8 @@ function stateOf(x: Integration) {
   return { state: "failing" as const, key: "error" as const };
 }
 
-function ConnectedRow({ x, admin }: { x: Integration; admin: boolean }) {
+/** `appActor`: the product can act as the app on this instance, so the row offers to switch. */
+function ConnectedRow({ x, admin, appActor }: { x: Integration; admin: boolean; appActor: boolean }) {
   const { t } = useTranslation("settingsDev");
   const qc = useQueryClient();
   const confirm = useConfirm();
@@ -78,7 +80,7 @@ function ConnectedRow({ x, admin }: { x: Integration; admin: boolean }) {
     onError: (e) => toast.error(e, t("integrations.syncError")),
   });
   const signIn = useMutation({
-    mutationFn: async () => (isDesktop ? null : api.integrations.authorize(x.id)),
+    mutationFn: async (actor?: IntegrationActor) => (isDesktop ? null : api.integrations.authorize(x.id, actor)),
     // The desktop app signs in to the service from the browser (contracts/native.md).
     onSuccess: (r) => (r ? window.location.assign(r.authorize_url) : continueInBrowser("/settings/integrations")),
     onError: (e) => toast.error(e),
@@ -118,6 +120,12 @@ function ConnectedRow({ x, admin }: { x: Integration; admin: boolean }) {
             <div className="flex items-center gap-2">
               <span className="truncate text-[13px] font-medium text-fg">{x.name}</span>
               <span className="mono hidden truncate text-[11.5px] text-fg-4 sm:inline">{x.host}</span>
+              {x.actor === "app" && (
+                <span className={cn("inline-flex h-[18px] shrink-0 items-center gap-1 rounded-sm px-1.5 text-[10.5px] font-medium", tone.violet.chip)}>
+                  <Bot className="size-3" aria-hidden />
+                  {t("integrations.actor.badge")}
+                </span>
+              )}
             </div>
             <div className="truncate text-[12px] text-fg-3">
               {x.status === "error" && x.last_error
@@ -134,7 +142,7 @@ function ConnectedRow({ x, admin }: { x: Integration; admin: boolean }) {
         {admin && (
           <div className="flex items-center gap-1">
             {x.status !== "connected" && x.auth_type === "oauth" ? (
-              <Button size="xs" variant="primary" loading={signIn.isPending} onClick={() => signIn.mutate()}>
+              <Button size="xs" variant="primary" loading={signIn.isPending} onClick={() => signIn.mutate(undefined)}>
                 {t("integrations.signIn")}
               </Button>
             ) : (
@@ -155,8 +163,16 @@ function ConnectedRow({ x, admin }: { x: Integration; admin: boolean }) {
                   {t("integrations.sync")}
                 </MenuItem>
                 {x.auth_type === "oauth" && (
-                  <MenuItem icon={<LogIn />} onSelect={() => signIn.mutate()}>
+                  <MenuItem icon={<LogIn />} onSelect={() => signIn.mutate(undefined)}>
                     {t("integrations.signInAgain")}
+                  </MenuItem>
+                )}
+                {x.auth_type === "oauth" && (appActor || x.actor === "app") && (
+                  <MenuItem
+                    icon={x.actor === "app" ? <UserRound /> : <Bot />}
+                    onSelect={() => signIn.mutate(x.actor === "app" ? "user" : "app")}
+                  >
+                    {x.actor === "app" ? t("integrations.actor.switchToUser") : t("integrations.actor.switchToApp")}
                   </MenuItem>
                 )}
                 <MenuSeparator />
@@ -267,7 +283,7 @@ export default function Integrations() {
           ) : (
             <MotionList>
               {rows.map((x) => (
-                <ConnectedRow key={x.id} x={x} admin={admin} />
+                <ConnectedRow key={x.id} x={x} admin={admin} appActor={!!catalog?.find((p) => p.key === x.provider)?.app_actor} />
               ))}
             </MotionList>
           )}

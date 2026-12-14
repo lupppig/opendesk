@@ -649,6 +649,16 @@
       "leaving": "Abriendo {{name}}…",
       "approval": "Ollie solo consulta por su cuenta. Todo lo que crea o cambia algo espera la aprobación de quien lo pidió."
     },
+    "actor": {
+      "label": "Como quién actúa Ollie",
+      "app": "Actuar como la app",
+      "appHint": "Lo que Ollie crea en {{name}} aparece como Ollie, no como tú, y sigue funcionando si dejas el equipo.",
+      "user": "Actuar como yo",
+      "userHint": "Lo que Ollie hace en {{name}} lleva tu nombre.",
+      "badge": "Actúa como la app",
+      "switchToApp": "Actuar como la app en su lugar",
+      "switchToUser": "Actuar como yo en su lugar"
+    },
     "custom": {
       "add": "Añadir por URL",
       "name": "Servidor MCP",

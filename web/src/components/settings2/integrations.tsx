@@ -5,11 +5,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { continueInBrowser, InBrowserNote } from "@/components/desktop/InBrowser";
 import { isDesktop } from "@/lib/desktop";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Bot, UserRound } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AppMark } from "@/components/appmark";
+import { ChoiceCard } from "@/components/collab/pickers";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, TextInput } from "@/components/ui/input";
@@ -17,7 +18,7 @@ import { Segmented } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/api/client";
-import type { Integration, IntegrationProvider } from "@/lib/api/types";
+import type { Integration, IntegrationActor, IntegrationProvider } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { qk, upsertInList } from "@/lib/queries";
 import { tone, type Tone } from "@/lib/tones";
@@ -110,6 +111,8 @@ export function ConnectDialog({ provider, onClose, onConnected }: { provider: In
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
   const [auth, setAuth] = useState<Auth>(provider?.auth ?? "oauth");
+  // Products with an app identity act as the app by default (contracts/integrations.md "Acting as the app").
+  const [actor, setActor] = useState<IntegrationActor>("app");
   const [token, setToken] = useState("");
   const [urlError, setUrlError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -121,7 +124,7 @@ export function ConnectDialog({ provider, onClose, onConnected }: { provider: In
       api.integrations.create(
         custom
           ? { provider: "custom", url: url.trim(), auth, name: name.trim() || undefined, token: auth === "token" ? token.trim() : undefined }
-          : { provider: provider.key, token: auth === "token" ? token.trim() : undefined },
+          : { provider: provider.key, token: auth === "token" ? token.trim() : undefined, actor: provider.app_actor ? actor : undefined },
       ),
     onSuccess: (r) => {
       upsertInList(qc, qk.integrations, r.integration, { prepend: true });
@@ -241,6 +244,27 @@ export function ConnectDialog({ provider, onClose, onConnected }: { provider: In
               <TextInput {...p} autoFocus={!custom} type="password" autoComplete="off" spellCheck={false} className="mono" value={token} onChange={(e) => setToken(e.target.value)} />
             )}
           </Field>
+        )}
+        {provider?.app_actor && auth === "oauth" && (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[12.5px] font-medium text-fg-2">{t("integrations.actor.label")}</span>
+            <div role="radiogroup" aria-label={t("integrations.actor.label")} className="flex flex-col gap-2">
+              <ChoiceCard
+                checked={actor === "app"}
+                onSelect={() => setActor("app")}
+                icon={<Bot />}
+                title={t("integrations.actor.app")}
+                hint={t("integrations.actor.appHint", { name: label })}
+              />
+              <ChoiceCard
+                checked={actor === "user"}
+                onSelect={() => setActor("user")}
+                icon={<UserRound />}
+                title={t("integrations.actor.user")}
+                hint={t("integrations.actor.userHint", { name: label })}
+              />
+            </div>
+          </div>
         )}
         {auth === "oauth" && isDesktop && <InBrowserNote name={custom ? t("integrations.custom.server") : label} />}
         {auth === "oauth" && !isDesktop && (
