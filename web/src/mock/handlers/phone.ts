@@ -2,7 +2,7 @@
 // "demo" with any token; manual-webhook providers take the token "demo". Anything
 // else is refused like a wrong key. Manual connections wait for their first call.
 
-import type { PhoneProvider } from "@/lib/api/types";
+import type { PhoneOutboundTickets, PhoneProvider } from "@/lib/api/types";
 import { phoneConnection } from "../phone";
 import { del, get, HttpError, invalid, notFound, patch, post, respond } from "../router";
 import { nowIso, uuid } from "../util";
@@ -85,8 +85,9 @@ export function registerPhone() {
   patch("/v1/phone/connections/:id", (ctx) => {
     const row = ctx.ws.phone.find((c) => c.id === ctx.params.id);
     if (!row) throw notFound("Phone connection");
-    const b = ctx.body as { reuse_days?: number; assign_answered?: boolean; insight_cards?: boolean; name?: string };
+    const b = ctx.body as { reuse_days?: number; outbound_tickets?: PhoneOutboundTickets; assign_answered?: boolean; insight_cards?: boolean; name?: string };
     if (b.reuse_days !== undefined) row.reuse_days = b.reuse_days;
+    if (b.outbound_tickets !== undefined) row.outbound_tickets = b.outbound_tickets;
     if (b.assign_answered !== undefined) row.assign_answered = b.assign_answered;
     if (b.insight_cards !== undefined) row.insight_cards = b.insight_cards;
     if (b.name) row.name = b.name;

@@ -168,7 +168,7 @@ func (s *Service) Register(api huma.API, r chi.Router) {
 			}
 			c := PhoneConnection{ID: ids.New(), WorkspaceID: p.WorkspaceID, Provider: desc.Key, Name: name,
 				AccountName: displayname.CleanOr(account.Name, displayname.Workspace, ""), Status: "connected", HealthStatus: "unknown",
-				ReuseDays: 7, InsightCards: desc.InsightCards, CreatedAt: time.Now().UTC(), credentialsEnc: sealed}
+				ReuseDays: 7, OutboundTickets: OutboundNew, InsightCards: desc.InsightCards, CreatedAt: time.Now().UTC(), credentialsEnc: sealed}
 			if desc.ManualWebhook {
 				if c.webhookSecretEnc, err = s.newWebhookSecret(); err != nil {
 					return nil, httpx.Wrap(err)
@@ -203,11 +203,12 @@ func (s *Service) Register(api huma.API, r chi.Router) {
 		func(ctx context.Context, in *struct {
 			ID   string `path:"id"`
 			Body struct {
-				Name           *string           `json:"name,omitempty" maxLength:"80"`
-				ReuseDays      *int              `json:"reuse_days,omitempty" minimum:"0" maximum:"90" doc:"A call goes on the caller's latest ticket solved within this many days when they have no open one; 0 opens a new ticket instead"`
-				AssignAnswered *bool             `json:"assign_answered,omitempty" doc:"An answered call assigns an unassigned ticket to the member who took it"`
-				InsightCards   *bool             `json:"insight_cards,omitempty" doc:"A ringing call shows the caller and their tickets in the provider's app"`
-				Credentials    map[string]string `json:"credentials,omitempty" doc:"Replacement credentials; the webhook is checked with them"`
+				Name            *string           `json:"name,omitempty" maxLength:"80"`
+				ReuseDays       *int              `json:"reuse_days,omitempty" minimum:"0" maximum:"90" doc:"A call goes on the caller's latest ticket solved within this many days when they have no open one; 0 opens a new ticket instead"`
+				OutboundTickets *string           `json:"outbound_tickets,omitempty" enum:"new,existing,never" doc:"What an outbound call does: new opens a ticket when the contact has none to reuse, existing logs it only on their open ticket or one solved within reuse_days, never puts it on no ticket"`
+				AssignAnswered  *bool             `json:"assign_answered,omitempty" doc:"An answered call assigns an unassigned ticket to the member who took it"`
+				InsightCards    *bool             `json:"insight_cards,omitempty" doc:"A ringing call shows the caller and their tickets in the provider's app"`
+				Credentials     map[string]string `json:"credentials,omitempty" doc:"Replacement credentials; the webhook is checked with them"`
 			}
 		}) (*struct{ Body PhoneConnectionView }, error) {
 			p, err := requireAdminUser(ctx)
@@ -229,6 +230,9 @@ func (s *Service) Register(api huma.API, r chi.Router) {
 			}
 			if b.ReuseDays != nil {
 				changes["reuse_days"] = *b.ReuseDays
+			}
+			if b.OutboundTickets != nil {
+				changes["outbound_tickets"] = *b.OutboundTickets
 			}
 			if b.AssignAnswered != nil {
 				changes["assign_answered"] = *b.AssignAnswered
@@ -269,6 +273,9 @@ func (s *Service) Register(api huma.API, r chi.Router) {
 				if b.ReuseDays != nil {
 					cur.ReuseDays = *b.ReuseDays
 				}
+				if b.OutboundTickets != nil {
+					cur.OutboundTickets = *b.OutboundTickets
+				}
 				if b.AssignAnswered != nil {
 					cur.AssignAnswered = *b.AssignAnswered
 				}
@@ -295,9 +302,9 @@ func (s *Service) Register(api huma.API, r chi.Router) {
 					cur.credentialsEnc = sealed
 				}
 				if _, err := tx.Exec(ctx, `UPDATE phone_connections SET name = $3, reuse_days = $4, assign_answered = $5, insight_cards = $6,
-					credentials_enc = $7, webhook_id = $8, webhook_secret_enc = $9, last_event_at = $10, updated_at = now() WHERE workspace_id = $1 AND id = $2`,
+					credentials_enc = $7, webhook_id = $8, webhook_secret_enc = $9, last_event_at = $10, outbound_tickets = $11, updated_at = now() WHERE workspace_id = $1 AND id = $2`,
 					p.WorkspaceID, cur.ID, cur.Name, cur.ReuseDays, cur.AssignAnswered, cur.InsightCards, cur.credentialsEnc,
-					cur.webhookID, cur.webhookSecretEnc, cur.LastEventAt); err != nil {
+					cur.webhookID, cur.webhookSecretEnc, cur.LastEventAt, cur.OutboundTickets); err != nil {
 					return err
 				}
 				if _, err := events.Publish(ctx, tx, events.Event{WorkspaceID: p.WorkspaceID, Type: "phone_connection.updated", Admins: true,
@@ -642,14 +649,14 @@ func (s *Service) view(c PhoneConnection, admin bool) PhoneConnectionView {
 }
 
 const connectionSelect = `SELECT id, workspace_id, provider, name, account_name, credentials_enc, webhook_id, webhook_secret_enc,
-	status, last_error, health_status, health_detail, health_checked_at, reuse_days, assign_answered, insight_cards, last_event_at, created_at
-	FROM phone_connections`
+	status, last_error, health_status, health_detail, health_checked_at, reuse_days, assign_answered, insight_cards, last_event_at, created_at,
+	outbound_tickets FROM phone_connections`
 
 func scanConnection(row pgx.Row) (PhoneConnection, error) {
 	var c PhoneConnection
 	err := row.Scan(&c.ID, &c.WorkspaceID, &c.Provider, &c.Name, &c.AccountName, &c.credentialsEnc, &c.webhookID, &c.webhookSecretEnc,
 		&c.Status, &c.LastError, &c.HealthStatus, &c.HealthDetail, &c.HealthCheckedAt, &c.ReuseDays, &c.AssignAnswered, &c.InsightCards,
-		&c.LastEventAt, &c.CreatedAt)
+		&c.LastEventAt, &c.CreatedAt, &c.OutboundTickets)
 	return c, err
 }
 

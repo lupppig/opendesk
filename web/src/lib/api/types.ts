@@ -1351,6 +1351,8 @@ export type PhoneProvider = {
   insight_cards: boolean;
 };
 export type PhoneHealthCode = "" | "receiving" | "webhook_missing" | "credentials_refused" | "provider_unreachable";
+// What an outbound call does (contracts/phone.md "Placement").
+export type PhoneOutboundTickets = "new" | "existing" | "never";
 export type PhoneConnection = {
   id: string;
   provider: string;
@@ -1364,6 +1366,7 @@ export type PhoneConnection = {
   health_checked_at: string | null;
   /** A call goes on the caller's latest ticket solved within this many days; 0 opens a new one. */
   reuse_days: number;
+  outbound_tickets: PhoneOutboundTickets;
   assign_answered: boolean;
   insight_cards: boolean;
   last_event_at: string | null;

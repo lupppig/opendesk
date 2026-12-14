@@ -30,6 +30,13 @@ const (
 	OutcomeVoicemail = "voicemail"
 )
 
+// What an outbound call does, the connection's outbound_tickets (contracts/phone.md "Placement").
+const (
+	OutboundNew      = "new"      // placed as any call: a new ticket when none fits
+	OutboundExisting = "existing" // only on the contact's open ticket or one solved within reuse_days
+	OutboundNever    = "never"    // on no ticket
+)
+
 // ActivityCall is the timeline entry of a call (contracts/phone.md "Timeline").
 const ActivityCall = "call"
 
@@ -329,6 +336,7 @@ func (s *Service) applyCall(ctx context.Context, tx pgx.Tx, c PhoneConnection, e
 			return err
 		}
 	}
+	first := false // the call's first event
 	if ev.Call.Direction == "" {
 		// An event that doesn't know the call's direction (Voys' recording event) only
 		// updates a call already seen.
@@ -340,10 +348,14 @@ func (s *Service) applyCall(ctx context.Context, tx pgx.Tx, c PhoneConnection, e
 		if !known {
 			return errCallUnknown
 		}
-	} else if _, err := tx.Exec(ctx, `INSERT INTO phone_calls (id, workspace_id, connection_id, provider, external_call_id, direction)
+	} else {
+		tag, err := tx.Exec(ctx, `INSERT INTO phone_calls (id, workspace_id, connection_id, provider, external_call_id, direction)
 		VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (workspace_id, provider, external_call_id) DO NOTHING`,
-		ids.New(), c.WorkspaceID, c.ID, c.Provider, ev.CallID, ev.Call.Direction); err != nil {
-		return fmt.Errorf("insert call: %w", err)
+			ids.New(), c.WorkspaceID, c.ID, c.Provider, ev.CallID, ev.Call.Direction)
+		if err != nil {
+			return fmt.Errorf("insert call: %w", err)
+		}
+		first = tag.RowsAffected() == 1
 	}
 	call, err := s.lockCall(ctx, tx, c, ev.CallID)
 	if err != nil {
@@ -359,13 +371,14 @@ func (s *Service) applyCall(ctx context.Context, tx pgx.Tx, c PhoneConnection, e
 		}
 	}
 	if call.TicketID == nil {
-		if err := s.place(ctx, tx, c, &call); err != nil {
+		if err := s.place(ctx, tx, c, &call, first); err != nil {
 			return err
 		}
 	}
 	if call.TicketID == nil {
-		// A blocked contact's call goes on no ticket, writes no entry and runs nothing. Its
-		// row is kept, without what was said or who said it, so its later events are known.
+		// A blocked contact's call, and an outbound call the connection puts on no ticket, write
+		// no entry and run nothing. The row is kept, without what was said or who said it, so
+		// later events are known.
 		return s.saveCall(ctx, tx, withoutContent(call))
 	}
 	if call.OutsideHours, err = s.outsideHours(ctx, tx, call); err != nil {
@@ -539,9 +552,15 @@ func (s *Service) memberByEmail(ctx context.Context, tx pgx.Tx, wid uuid.UUID, e
 // ticket: the contact's open ticket, else their latest one solved within the connection's
 // reuse_days (when it was solved, not last touched), else a new ticket on the phone channel. A withheld number
 // always opens a new ticket without a contact. A blocked contact's call gets no ticket,
-// like their email (internal/email).
-func (s *Service) place(ctx context.Context, tx pgx.Tx, c PhoneConnection, call *phoneCall) error {
+// like their email (internal/email). An outbound call follows the connection's
+// outbound_tickets: existing opens no ticket, never uses none, and either is decided on the
+// call's first event only, so a call without a ticket stays without one.
+func (s *Service) place(ctx context.Context, tx pgx.Tx, c PhoneConnection, call *phoneCall, first bool) error {
 	wid := c.WorkspaceID
+	limited := call.Direction == "outbound" && (c.OutboundTickets == OutboundExisting || c.OutboundTickets == OutboundNever)
+	if limited && !first {
+		return nil
+	}
 	contactName := ""
 	if call.Number != "" {
 		pc, err := domain.ContactByPhone(ctx, tx, wid, call.Number, call.CallerName)
@@ -550,7 +569,7 @@ func (s *Service) place(ctx context.Context, tx pgx.Tx, c PhoneConnection, call 
 		}
 		cid := pc.ID
 		call.ContactID = &cid
-		if pc.Blocked {
+		if pc.Blocked || limited && c.OutboundTickets == OutboundNever {
 			return nil
 		}
 		var tid uuid.UUID
@@ -565,9 +584,14 @@ func (s *Service) place(ctx context.Context, tx pgx.Tx, c PhoneConnection, call 
 		if !db.IsNotFound(err) {
 			return fmt.Errorf("find ticket: %w", err)
 		}
+		if limited {
+			return nil
+		}
 		if err := tx.QueryRow(ctx, `SELECT name FROM contacts WHERE workspace_id = $1 AND id = $2`, wid, cid).Scan(&contactName); err != nil {
 			return err
 		}
+	} else if limited {
+		return nil // a withheld number has no ticket to reuse
 	}
 	lang, err := workspaceCallLanguage(ctx, tx, wid)
 	if err != nil {

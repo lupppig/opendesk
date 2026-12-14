@@ -566,6 +566,7 @@ struct PhoneConnection: Hashable, Sendable, Identifiable, Decodable {
     var healthCode: String
     var healthDetail: String
     var reuseDays: Int
+    var outboundTickets: String
     var assignAnswered: Bool
     var insightCards: Bool
     var lastEventAt: Date?
@@ -583,6 +584,7 @@ struct PhoneConnection: Hashable, Sendable, Identifiable, Decodable {
         healthCode = c.or("health_code", "")
         healthDetail = c.or("health_detail", "")
         reuseDays = c.or("reuse_days", 7)
+        outboundTickets = c.or("outbound_tickets", "new")
         assignAnswered = c.or("assign_answered", false)
         insightCards = c.or("insight_cards", false)
         lastEventAt = c.opt("last_event_at")

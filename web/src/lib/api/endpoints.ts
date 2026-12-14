@@ -544,7 +544,7 @@ export const api = {
     providers: () => http.get<{ data: T.PhoneProvider[] }>("/v1/phone/providers"),
     connections: () => http.get<{ data: T.PhoneConnection[] }>("/v1/phone/connections"),
     connect: (b: { provider: string; name?: string; credentials: Record<string, string> }) => http.create<T.PhoneConnection>("/v1/phone/connections", b),
-    update: (id: string, b: { name?: string; reuse_days?: number; assign_answered?: boolean; insight_cards?: boolean; credentials?: Record<string, string> }) =>
+    update: (id: string, b: { name?: string; reuse_days?: number; outbound_tickets?: T.PhoneOutboundTickets; assign_answered?: boolean; insight_cards?: boolean; credentials?: Record<string, string> }) =>
       http.patch<T.PhoneConnection>(`/v1/phone/connections/${id}`, b),
     test: (id: string) => http.post<T.PhoneConnection>(`/v1/phone/connections/${id}/test`),
     rotateWebhook: (id: string) => http.post<T.PhoneConnection>(`/v1/phone/connections/${id}/rotate-webhook`),

@@ -28,6 +28,7 @@ type PhoneConnection = { id: string; provider: string; name: string; account_nam
   health_code: "" | "receiving" | "webhook_missing" | "credentials_refused" | "provider_unreachable";
   health_detail: string; health_checked_at: string | null;
   reuse_days: number;          // 0..90, default 7 (Placement)
+  outbound_tickets: "new" | "existing" | "never"; // what an outbound call does, default "new" (Placement)
   assign_answered: boolean;    // default false (Agents)
   insight_cards: boolean;      // default true where the provider has cards (Insight cards)
   last_event_at: string | null;
@@ -42,7 +43,7 @@ type PhoneLine = { id: string; name: string; provider: string }; // id: the prov
 | GET | `/v1/phone/providers` | viewer, `settings:read` | → `{data: PhoneProvider[]}` |
 | GET | `/v1/phone/connections` | viewer, `settings:read` | → `{data: PhoneConnection[]}`; never credentials, `webhook_url` for admins only |
 | POST | `/v1/phone/connections` | admin user | `{provider, name?, credentials}` → 201 `PhoneConnection`; 422 `phone_credentials_refused`; 409 when the workspace already has that provider |
-| PATCH | `/v1/phone/connections/{id}` | admin user | `{name?, reuse_days?, assign_answered?, insight_cards?, credentials?}` → `PhoneConnection` |
+| PATCH | `/v1/phone/connections/{id}` | admin user | `{name?, reuse_days?, outbound_tickets?, assign_answered?, insight_cards?, credentials?}` → `PhoneConnection` |
 | POST | `/v1/phone/connections/{id}/test` | admin user | checks credentials and webhook, registers the webhook again when it is gone or disabled → `PhoneConnection`. A manual webhook is `receiving` once an event came in at its URL, else `webhook_missing` |
 | POST | `/v1/phone/connections/{id}/rotate-webhook` | admin user | manual webhooks only (else 422): a new secret, so a new `webhook_url`; the old one is refused at once, `last_event_at` is cleared and the health is `webhook_missing` until an event comes in at the new one → `PhoneConnection` |
 | DELETE | `/v1/phone/connections/{id}` | admin user | removes opendesk's webhook at the provider (a manual one is the admin's to remove), then the connection → 204. Calls already on tickets stay |
@@ -122,7 +123,8 @@ ticket, in the call's row and its timeline entry, and goes when the ticket's con
 the row cascades with the ticket (`ON DELETE CASCADE`, like `messages` and `activities`),
 and a deleted ticket keeps its calls as it keeps its messages. A deleted contact's calls stay
 on their tickets, as their messages do (`contact_id` is cleared). The only rows without a
-ticket are a blocked contact's, which keep no content (Contacts).
+ticket are a blocked contact's (Contacts) and an outbound call its connection put on no ticket
+(Placement), and they keep no content.
 
 Every verified event is applied by the `phone.inbound` job in one transaction that locks
 its event row and its call row, so events of one call apply one at a time and each once.
@@ -164,7 +166,25 @@ else on a new ticket on the `phone` channel, routed like any new ticket
 named "Call from …" or "Call to …" in the workspace's `locale` when the agent app speaks it
 (French, German, Czech or Simplified Chinese (`zh`, `zh-CN`, `zh-Hans`); else English, `internal/phone/texts.go`), and running the `ticket_created`
 automations. A phone ticket has no reply address of its own: a reply there is recorded, and emailed to the contact only when it names `mailbox_id` and the contact has an email address (contracts/teams.md "Reply address"). Merged,
-deleted, spam and closed tickets are never reused. A call is placed once, on its first event,
+deleted, spam and closed tickets are never reused.
+
+An outbound call follows the connection's `outbound_tickets` (inbound calls are always placed
+as above):
+
+- `new` (the default): placed as above, opening a new ticket ("Call to …") when none fits.
+- `existing`: only on the contact's open ticket, else their latest one solved within
+  `reuse_days`; with neither (or a withheld number), no ticket is opened.
+- `never`: on no ticket, an open one included.
+
+A call that goes on no ticket this way is kept like a blocked contact's: its row, with its
+contact (found or created by its number), direction, stage and times, without its number,
+names, links, tags, comments, summary or transcript. It writes no timeline entry (contacts have
+no timeline), sends no insight card and runs no automation: there is no ticket for
+`ticket_created` or `call_ended` to run on. The choice is made on the call's first event, so a
+call that went on no ticket stays without one when a ticket appears before it ends, or the
+setting changes.
+
+A call is placed once, on its first event,
 so the insight card can show its ticket; the ticket moves up (`updated_at`, `ticket.updated`
 with `changes: ["calls"]`) when the call lands on it and when it ends.
 

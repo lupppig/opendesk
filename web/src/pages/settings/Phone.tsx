@@ -20,12 +20,18 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import { errorMessage } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
-import type { Automation, PhoneConnection, PhoneProvider } from "@/lib/api/types";
+import type { Automation, PhoneConnection, PhoneOutboundTickets, PhoneProvider } from "@/lib/api/types";
 import { relShort } from "@/lib/format";
 import { q, qk, removeFromList, upsertInList } from "@/lib/queries";
 import { atLeast, useRole } from "@/lib/session";
 
 const REUSE = [0, 1, 3, 7, 14, 30] as const;
+const OUTBOUND = ["new", "existing", "never"] as const satisfies readonly PhoneOutboundTickets[];
+const OUTBOUND_TEXT = {
+  new: ["phone.placement.outboundNew", "phone.placement.outboundNewHint"],
+  existing: ["phone.placement.outboundExisting", "phone.placement.outboundExistingHint"],
+  never: ["phone.placement.outboundNever", "phone.placement.outboundNeverHint"],
+} as const satisfies Record<PhoneOutboundTickets, readonly [string, string]>;
 const FIELDS = ["api_id", "api_token"] as const;
 const knownField = (k: string): k is (typeof FIELDS)[number] => (FIELDS as readonly string[]).includes(k);
 const PROVIDERS = ["aircall", "voys"] as const;
@@ -86,7 +92,7 @@ export default function Phone() {
     onError: (e) => toast.error(e, t("phone.health.testError")),
   });
   const update = useMutation({
-    mutationFn: ({ id, ...b }: { id: string; reuse_days?: number; assign_answered?: boolean; insight_cards?: boolean }) => api.phone.update(id, b),
+    mutationFn: ({ id, ...b }: { id: string; reuse_days?: number; outbound_tickets?: PhoneOutboundTickets; assign_answered?: boolean; insight_cards?: boolean }) => api.phone.update(id, b),
     onSuccess: (row) => upsertInList(qc, qk.phoneConnections, row),
     onError: (e) => toast.error(e, t("phone.saveError")),
   });
@@ -215,12 +221,23 @@ export default function Phone() {
           <Row label={t("phone.placement.reuse")} description={c.reuse_days ? t("phone.placement.reuseHint", { count: c.reuse_days }) : t("phone.placement.reuseNever")}>
             <Select
               size="sm"
-              className="w-[180px]"
+              className="w-[200px]"
               aria-label={t("phone.placement.reuse")}
               disabled={!admin}
               value={String(c.reuse_days)}
               onChange={(v) => update.mutate({ id: c.id, reuse_days: Number(v) })}
               options={REUSE.map((n) => ({ value: String(n), label: n === 0 ? t("phone.placement.never") : n === 1 ? t("phone.placement.day") : t("phone.placement.daysN", { n }) }))}
+            />
+          </Row>
+          <Row label={t("phone.placement.outbound")} description={t(OUTBOUND_TEXT[c.outbound_tickets][1])}>
+            <Select
+              size="sm"
+              className="w-[200px]"
+              aria-label={t("phone.placement.outbound")}
+              disabled={!admin}
+              value={c.outbound_tickets}
+              onChange={(v) => update.mutate({ id: c.id, outbound_tickets: v as PhoneOutboundTickets })}
+              options={OUTBOUND.map((m) => ({ value: m, label: t(OUTBOUND_TEXT[m][0]) }))}
             />
           </Row>
           <Row label={t("phone.placement.assign")} description={t("phone.placement.assignHint")}>

@@ -51,6 +51,16 @@ The call then goes on:
 
 A call from a withheld number always opens a new ticket. A call from a contact you blocked goes on no ticket and runs no automation, like their email.
 
+### Outbound calls
+
+A team that calls customers (sales, account management, call backs) may not want a ticket for every call it makes. Under **Outbound calls**, choose what a call you make does:
+
+- **Open a ticket** (the default): it goes where any call goes, and opens a new ticket, named "Call to" and the contact, when there is none to use.
+- **Only on an open ticket**: it goes on the contact's open ticket, or their latest one solved within **Use a recently solved ticket**. When there is neither, it opens no ticket. A call back about a ticket you are working on lands on it; a cold call leaves no trace in the inbox.
+- **Never**: outbound calls go on no ticket.
+
+Calls you receive always go where the steps above say. An outbound call that goes on no ticket shows nowhere in opendesk and runs no automation, as there is no ticket for **A call ends** to act on. opendesk still finds or creates its contact by the number, and keeps only that the call happened, without its number, names, recording or summary. Whether a call goes on a ticket is decided when it starts: a ticket opened during the call doesn't take it.
+
 ## In the ticket
 
 Each call is one entry in the timeline. It shows:

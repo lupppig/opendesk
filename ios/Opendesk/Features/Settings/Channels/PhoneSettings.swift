@@ -129,6 +129,17 @@ struct PhoneSettings: View {
                 }
             }
             AccountDivider(tiles: false)
+            ChannelMenuRow(
+                title: "Outbound calls",
+                subtitle: PhoneSettingsStore.outboundHint(connection.outboundTickets),
+                value: PhoneSettingsStore.outboundLabel(connection.outboundTickets),
+                disabled: !admin
+            ) {
+                ForEach(["new", "existing", "never"], id: \.self) { mode in
+                    Button(PhoneSettingsStore.outboundLabel(mode)) { update(connection, ["outbound_tickets": .string(mode)]) }
+                }
+            }
+            AccountDivider(tiles: false)
             AccountToggleRow(title: "Assign answered calls", subtitle: "A ticket nobody has goes to the teammate who took the call. Teammates are matched by their email.", isOn: Binding(get: { connection.assignAnswered }, set: { update(connection, ["assign_answered": .bool($0)]) }), disabled: !admin)
             if provider?.insightCards == true {
                 AccountDivider(tiles: false)
@@ -489,6 +500,23 @@ final class PhoneSettingsStore {
         case 0: "Never"
         case 1: "Within 1 day"
         default: "Within \(days) days"
+        }
+    }
+
+    /// What an outbound call does (contracts/phone.md "Placement").
+    static func outboundLabel(_ mode: String) -> String {
+        switch mode {
+        case "existing": "Only on an open ticket"
+        case "never": "Never"
+        default: "Open a ticket"
+        }
+    }
+
+    static func outboundHint(_ mode: String) -> String {
+        switch mode {
+        case "existing": "An outbound call goes on the contact's open ticket, or one solved in the time above. Otherwise it opens no ticket."
+        case "never": "Outbound calls open no ticket and go on none. Inbound calls are not affected."
+        default: "An outbound call opens a ticket when the contact has none to use, like any call."
         }
     }
 

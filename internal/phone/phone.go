@@ -118,6 +118,7 @@ type PhoneConnection struct {
 	HealthDetail    string     `json:"health_detail"`
 	HealthCheckedAt *time.Time `json:"health_checked_at"`
 	ReuseDays       int        `json:"reuse_days"`
+	OutboundTickets string     `json:"outbound_tickets" enum:"new,existing,never"`
 	AssignAnswered  bool       `json:"assign_answered"`
 	InsightCards    bool       `json:"insight_cards"`
 	LastEventAt     *time.Time `json:"last_event_at"`

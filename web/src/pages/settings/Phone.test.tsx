@@ -76,6 +76,25 @@ describe("Phone settings", () => {
     expect(db.workspaces[0].phone[0].assign_answered).toBe(false);
   });
 
+  it("shows what an outbound call does, and saves it", async () => {
+    await mount();
+    await until(el, "Outbound calls");
+    const outbound = el.querySelector<HTMLButtonElement>('[aria-label="Outbound calls"]')!;
+    expect(outbound.textContent).toContain("Open a ticket");
+    expect(el.textContent).toContain("An outbound call opens a ticket when the contact has none to use, like any call.");
+    const id = db.workspaces[0].phone[0].id;
+    expect((await call("PATCH", `/v1/phone/connections/${id}`, { outbound_tickets: "never" })).body.outbound_tickets).toBe("never");
+    try {
+      act(() => root.unmount());
+      root = createRoot(el);
+      await mount();
+      await until(el, "Outbound calls open no ticket and go on none.");
+      expect(el.querySelector('[aria-label="Outbound calls"]')!.textContent).toContain("Never");
+    } finally {
+      db.workspaces[0].phone[0].outbound_tickets = "new";
+    }
+  });
+
   it("offers Aircall once disconnected", async () => {
     const saved = db.workspaces[0].phone;
     db.workspaces[0].phone = [];
