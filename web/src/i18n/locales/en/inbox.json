@@ -1342,5 +1342,16 @@
       "asked": "asks first, left for a teammate",
       "refused": "not done"
     }
+  },
+  "arrange": {
+    "open": "Arrange sections",
+    "title": "Arrange sections",
+    "description": "Drag a section, or press Alt+Up or Alt+Down on its grip, to move it. Your order and hidden sections follow you to every device.",
+    "move": "Move {{name}}",
+    "hide": "Hide {{name}}",
+    "show": "Show {{name}}",
+    "required": "{{name}} is needed to work a ticket, so it folds but does not hide.",
+    "reset": "Reset to default",
+    "done": "Done"
   }
 }

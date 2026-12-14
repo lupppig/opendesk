@@ -1265,7 +1265,7 @@ interface SidebarPrefs {
   names: Record<string, string>  // the member's own labels: "section:<id>" for a built-in section, a row key as in `hidden`; default {}
   icons: Record<string, string>  // the member's own emoji, keyed like `names`; default {}
   show_waiting_chats: boolean  // default false: the red row on top of Inbox while visitors wait in live chat with nobody on it ("Waiting chats")
-  ticket_details: { folded: string[] } | null  // the folded sections of a ticket's details column ("Ticket details"); null until first saved
+  ticket_details: { folded: string[], order: string[], hidden: string[] } | null  // a ticket's details column as the member arranges it ("Ticket details"); null until first saved
   mail_list: "beside" | "hidden"  // default "beside": Mail's list while a conversation is open on a wide screen ("People")
 }
 
@@ -1396,6 +1396,19 @@ kept before folds were the member's (`od-ticket-panels-closed`, Ollie's `od-olli
 save makes them the member's. A client that leaves `ticket_details` out (or sends `null`) keeps the saved
 value. The snooze line has no title and does not fold. Whether the properties sit in the bar above the
 conversation stays per browser (Settings → Profile → Appearance).
+
+The member also orders and hides the sections, from Arrange sections at the foot of the column: a
+section drags to its place (Alt+ArrowUp/Down on its grip moves it one place), an eye hides it and shows
+it again, and Reset to default brings back the usual order with every section shown, keeping the folds.
+`ticket_details.order` lists the sections in the member's order by the same ids (and `snooze`); a
+section it does not name (a panel connected since) comes right after the one it follows by default.
+The usual order is the properties, fields, Ollie, Linked, Wiki, side conversations, SLA, snooze,
+satisfaction, the contact, the panels and the details; with the properties in the bar, the contact and
+the panels come first, and `properties` is the required skills that stay in the column. One order
+serves both. `ticket_details.hidden` lists the hidden sections; `properties`, `customer` and `snooze`
+are needed to work a ticket, so they fold and move but never hide, and are dropped from it. Each list
+holds at most 100 ids of 1..100 characters. A client that sends `ticket_details` without `order` or
+`hidden` keeps the saved one.
 
 **View sections in Favorites.** A `view_section` favorite names a view section (contracts/api.md,
 `/v1/views` `section`) by its name in lower case with spaces collapsed, as the sidebar matches views to
@@ -1570,7 +1583,7 @@ account or conversation; "act": sees it and is agent or above; "manage": "Who se
 | GET | `/v1/collab/messages/{id}/details` | see | `MessageDetails` ("Message details"), read from the message's source (stored, else the provider: `502 provider_error`) |
 | GET | `/v1/collab/attachments/{message_id}/{index}` | signed (`exp`, `sig`) | the file, `Content-Disposition: attachment` unless an image; `?inline=1` for images. `404` when the signature is wrong or expired |
 | GET | `/v1/collab/sidebar` | member | `SidebarPrefs` (defaults when never saved); with or without Collab; with Collab, pins All inboxes once at a second account ("All inboxes in Favorites") |
-| PUT | `/v1/collab/sidebar` | member | `SidebarPrefs` → `SidebarPrefs`; with or without Collab; at most 16 KB besides `sections`, which hold at most 32 KB; unknown ids are kept (an id of something gone is ignored by the app). `badges`: at most 300, keys of at most 100 characters with the prefixes above, values `unread`, `total`, `count`, `awaiting`, `urgent`, `overdue`, `open` or `none`; `mail_tabs`: at most 30, each a box above or `folder:<uuid>`, once. `sections`: the limits above, item ids as SpaceItem's, each `icon` one emoji. `row_order`: keys the built-in section ids, at most 300 rows each, each 1..100 characters once, at most 16 KB. `names` and `icons`: at most 300 each, keys 1..100 characters, names checked like a name people choose (1..64 characters, `422 invalid_name`), icons one emoji, at most 48 KB together. `ticket_details.folded`: at most 100, each 1..100 characters. Leaving out `badges`, `mail_tabs`, `auto_pins`, `sections`, `row_order`, `names`, `icons`, `show_waiting_chats` or `ticket_details` (or sending it `null`) keeps the saved value; `422` otherwise |
+| PUT | `/v1/collab/sidebar` | member | `SidebarPrefs` → `SidebarPrefs`; with or without Collab; at most 16 KB besides `sections`, which hold at most 32 KB; unknown ids are kept (an id of something gone is ignored by the app). `badges`: at most 300, keys of at most 100 characters with the prefixes above, values `unread`, `total`, `count`, `awaiting`, `urgent`, `overdue`, `open` or `none`; `mail_tabs`: at most 30, each a box above or `folder:<uuid>`, once. `sections`: the limits above, item ids as SpaceItem's, each `icon` one emoji. `row_order`: keys the built-in section ids, at most 300 rows each, each 1..100 characters once, at most 16 KB. `names` and `icons`: at most 300 each, keys 1..100 characters, names checked like a name people choose (1..64 characters, `422 invalid_name`), icons one emoji, at most 48 KB together. `ticket_details.folded`, `order` and `hidden`: at most 100 each, each 1..100 characters; `hidden` drops `properties`, `customer` and `snooze`. Leaving out `badges`, `mail_tabs`, `auto_pins`, `sections`, `row_order`, `names`, `icons`, `show_waiting_chats` or `ticket_details` (or sending it `null`) keeps the saved value; `422` otherwise |
 
 Errors: `403 feature_disabled` (with product and reason), `404 not_found`, `422 labels_unsupported`, `422 connection_failed`,
 `409 account_conflict`, `502 provider_error`, `502 send_failed`, `422 provider_not_configured`,

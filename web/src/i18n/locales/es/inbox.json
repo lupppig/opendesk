@@ -1338,5 +1338,16 @@
       "asked": "pide permiso, queda para un compañero",
       "refused": "no se hizo"
     }
+  },
+  "arrange": {
+    "open": "Organizar secciones",
+    "title": "Organizar secciones",
+    "description": "Arrastra una sección, o pulsa Alt+Arriba o Alt+Abajo en su asa, para moverla. Tu orden y las secciones ocultas te siguen en todos tus dispositivos.",
+    "move": "Mover {{name}}",
+    "hide": "Ocultar {{name}}",
+    "show": "Mostrar {{name}}",
+    "required": "{{name}} es necesario para trabajar un ticket, así que se pliega pero no se oculta.",
+    "reset": "Restablecer el orden",
+    "done": "Listo"
   }
 }

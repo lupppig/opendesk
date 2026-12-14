@@ -1327,5 +1327,16 @@
       "asked": "fragt zuerst, einem Teammitglied überlassen",
       "refused": "nicht ausgeführt"
     }
+  },
+  "arrange": {
+    "open": "Abschnitte anordnen",
+    "title": "Abschnitte anordnen",
+    "description": "Ziehe einen Abschnitt oder drücke Alt+Pfeil nach oben oder unten auf seinem Griff, um ihn zu verschieben. Deine Reihenfolge und ausgeblendete Abschnitte gelten auf all deinen Geräten.",
+    "move": "{{name}} verschieben",
+    "hide": "{{name}} ausblenden",
+    "show": "{{name}} einblenden",
+    "required": "{{name}} wird zum Bearbeiten eines Tickets gebraucht, lässt sich also einklappen, aber nicht ausblenden.",
+    "reset": "Standard wiederherstellen",
+    "done": "Fertig"
   }
 }

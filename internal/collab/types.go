@@ -480,13 +480,11 @@ type SidebarPrefs struct {
 	// ShowWaitingChats shows the red row on top of the ticket inbox while visitors wait in live
 	// chat with nobody on it. Off until the member turns it on; the ticket lists keep their own notice.
 	ShowWaitingChats *bool `json:"show_waiting_chats" required:"false" doc:"Default false. Left out: the saved value stays"`
-	// TicketDetails is how the member arranges the details column of an open ticket
-	// ("Ticket details"); nil until they first fold a section there.
 	// MailList is where Mail's list goes while a conversation is open on a wide screen: beside
 	// it, or hidden so the conversation takes the full width. The list button and [ switch it.
 	MailList *string `json:"mail_list" required:"false" enum:"beside,hidden" doc:"Default beside. Left out: the saved value stays"`
 	// TicketDetails is how the member arranges the details column of an open ticket
-	// ("Ticket details"); nil until they first fold a section there.
+	// ("Ticket details"); nil until they first fold, move or hide a section there.
 	TicketDetails *TicketDetailsPrefs `json:"ticket_details" required:"false" doc:"Null until first saved. Left out: the saved value stays"`
 }
 
@@ -495,7 +493,16 @@ type TicketDetailsPrefs struct {
 	// Folded are the folded sections: "properties", "fields", "ollie", "links", "wiki",
 	// "side_conversations", "sla", "satisfaction", "customer", "details", "panel:<id>".
 	Folded []string `json:"folded" maxItems:"100"`
+	// Order is the member's order of the sections, by the same ids; sections it does not name
+	// keep their usual place after the section they follow by default.
+	Order []string `json:"order" required:"false" maxItems:"100" doc:"Left out: the saved value stays"`
+	// Hidden are the sections the member hid. The properties, the contact and the snooze line
+	// are needed to work a ticket: they only fold, and are dropped from Hidden.
+	Hidden []string `json:"hidden" required:"false" maxItems:"100" doc:"Left out: the saved value stays"`
 }
+
+// unhideable are the details sections that fold but never hide.
+var unhideable = []string{"properties", "customer", "snooze"}
 
 // SidebarSection is one of the member's own sidebar sections.
 type SidebarSection struct {

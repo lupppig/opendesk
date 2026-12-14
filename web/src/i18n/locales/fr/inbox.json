@@ -1315,5 +1315,16 @@
       "asked": "demande d’abord, laissé à un coéquipier",
       "refused": "non fait"
     }
+  },
+  "arrange": {
+    "open": "Organiser les sections",
+    "title": "Organiser les sections",
+    "description": "Faites glisser une section, ou appuyez sur Alt+Haut ou Alt+Bas sur sa poignée, pour la déplacer. Votre ordre et vos sections masquées vous suivent sur tous vos appareils.",
+    "move": "Déplacer {{name}}",
+    "hide": "Masquer {{name}}",
+    "show": "Afficher {{name}}",
+    "required": "{{name}} est nécessaire pour traiter un ticket : la section se replie mais ne se masque pas.",
+    "reset": "Rétablir l’ordre par défaut",
+    "done": "Terminé"
   }
 }

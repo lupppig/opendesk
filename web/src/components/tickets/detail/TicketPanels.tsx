@@ -73,22 +73,8 @@ export function PanelMark({ panel, size = "sm" }: { panel: Pick<TicketPanel, "ki
   );
 }
 
-/** Every enabled panel of the workspace, for the open ticket. */
-export function TicketPanels({ ticketId }: { ticketId: string }) {
-  const { data: panels } = useQuery(q.ticketPanels());
-  const on = (panels ?? []).filter((p) => p.enabled);
-  if (!on.length) return null;
-  return (
-    <>
-      {on.map((p) => (
-        <FoldedPanel key={p.id} ticketId={ticketId} panel={p} />
-      ))}
-    </>
-  );
-}
-
-/** A panel folds like the column's other sections, the member's choice on every device (lib/ticketDetails.ts). */
-function FoldedPanel({ ticketId, panel }: { ticketId: string; panel: TicketPanel }) {
+/** One panel, a section of the column like the others: it folds and moves, the member's choice on every device (lib/ticketDetails.ts). */
+export function FoldedPanel({ ticketId, panel }: { ticketId: string; panel: TicketPanel }) {
   const { open, toggle } = useDetailsFold(`panel:${panel.id}`);
   return <PanelSectionView ticketId={ticketId} panel={panel} open={open} onToggle={toggle} />;
 }

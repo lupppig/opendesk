@@ -1367,5 +1367,16 @@
       "asked": "vyžaduje schválení, čeká na kolegu",
       "refused": "neprovedeno"
     }
+  },
+  "arrange": {
+    "open": "Uspořádat sekce",
+    "title": "Uspořádat sekce",
+    "description": "Sekci přesunete přetažením nebo klávesami Alt+šipka nahoru či dolů na jejím úchytu. Vaše pořadí a skryté sekce platí na všech vašich zařízeních.",
+    "move": "Přesunout {{name}}",
+    "hide": "Skrýt {{name}}",
+    "show": "Zobrazit {{name}}",
+    "required": "{{name}} je potřeba k práci na tiketu, proto jde sbalit, ale ne skrýt.",
+    "reset": "Obnovit výchozí",
+    "done": "Hotovo"
   }
 }

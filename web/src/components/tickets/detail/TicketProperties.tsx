@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronDown, Clock, CornerDownRight, Hash, Import as ImportIcon, Inbox, Lock, Mail, Pencil, Route, Star, UserRound, Users } from "lucide-react";
-import { forwardRef, useEffect, useState, type ReactNode } from "react";
+import { forwardRef, Fragment, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { Priority, Severity, Team, Ticket, TicketStatus } from "@/lib/api/types";
 import { q, qk } from "@/lib/queries";
@@ -27,10 +27,13 @@ import { SetByOllie, useAISet, useOllieNote } from "../ollie";
 import { FieldsSection } from "./FieldsSection";
 import { TicketLinks } from "./TicketLinks";
 import { TicketWiki } from "./TicketWiki";
-import { TicketPanels } from "./TicketPanels";
+import { FoldedPanel, PanelMark } from "./TicketPanels";
+import { ArrangeSections, type SectionLabel } from "./ArrangeSections";
 import { SideConversations } from "./SideConversations";
 import { FoldTitle } from "./DetailsFold";
-import { useDetailsFold } from "@/lib/ticketDetails";
+import { defaultSections, useDetailsArrangement, useDetailsFold } from "@/lib/ticketDetails";
+import { useAI } from "@/lib/ai";
+import { useAssistantName } from "@/components/assistant/name";
 import { importedFrom } from "@/components/imports/sources";
 import { useDisplay, type FieldPatch, type TicketWithFields } from "../fields";
 import { useUpdateTicket } from "../useTicketActions";
@@ -671,9 +674,28 @@ export function TicketProperties({
   const customerFold = useDetailsFold("customer");
   const csatFold = useDetailsFold("satisfaction");
   const detailsFold = useDetailsFold("details");
+  const ai = useAI();
+  const assistant = useAssistantName();
+  const { data: allPanels } = useQuery(q.ticketPanels());
+  const panels = (allPanels ?? []).filter((p) => p.enabled);
+  const arrangement = useDetailsArrangement(defaultSections(panels.map((p) => p.id), bar));
+  // What Arrange lists: every section the column can show here, by name.
+  const labels: Record<string, SectionLabel> = {
+    properties: { name: bar ? tr("props.requiredSkills") : tr("props.properties") },
+    fields: { name: tr("fields.title") },
+    ollie: { name: assistant, gone: !ai.enabled },
+    links: { name: tr("links.title") },
+    wiki: { name: tr("wiki.title") },
+    side_conversations: { name: tr("side.title") },
+    sla: { name: tr("sla.title") },
+    snooze: { name: tr("snooze.title") },
+    satisfaction: { name: tr("props.satisfaction") },
+    customer: { name: tr("props.contact") },
+    details: { name: tr("props.details") },
+    ...Object.fromEntries(panels.map((p) => [`panel:${p.id}`, { name: p.name, mark: <PanelMark panel={p} /> }])),
+  };
 
   const customer = (
-    <>
       <section className="border-b border-line-soft" data-contact-section aria-label={tr("props.contact")}>
         <div className="px-4 py-3.5">
           <FoldTitle
@@ -718,48 +740,37 @@ export function TicketProperties({
           {customerFold.open && (t.contact ? <ContactCard contactId={t.contact.id} compact excludeTicketId={t.id} /> : <p className="text-xs text-fg-4">{tr("props.noContact")}</p>)}
         </div>
       </section>
-
-      {/* What Shopify or the workspace's own systems know about the contact. */}
-      <TicketPanels ticketId={t.id} />
-    </>
   );
 
-  return (
-    <div className="flex flex-col">
-      {/* With the properties in the bar, the customer comes first, without scrolling. */}
-      {bar ? (
-        <>
-          {customer}
-          {t.required_skills.length > 0 && (
-            <section className="border-b border-line-soft px-2.5 py-2.5">
-              <Prop label={tr("props.requiredSkills")}>
-                <div className="flex min-w-0 flex-wrap gap-1 py-1">
-                  {t.required_skills.map((skill) => <TagChip key={skill.id} name={skill.name} color="violet" />)}
-                </div>
-              </Prop>
-            </section>
-          )}
-        </>
-      ) : (
-        <section className="border-b border-line-soft px-2.5 py-2.5" aria-label={tr("props.properties")}>
-          <FoldTitle
-            title={tr("props.properties")}
-            open={propsFold.open}
-            onToggle={propsFold.toggle}
-            summary={`${display.status(t.status)} · ${t.assignee?.name ?? tr("props.unassigned")}`}
-            className="px-1.5 pb-1.5 pt-1"
-          />
-          {propsFold.open && <PropertyControls t={t} picker={picker} onPicker={onPicker} />}
-          {propsFold.open && t.required_skills.length > 0 && (
-            <Prop label={tr("props.requiredSkills")}>
-              <div className="flex min-w-0 flex-wrap gap-1 py-1">
-                {t.required_skills.map((skill) => <TagChip key={skill.id} name={skill.name} color="violet" />)}
-              </div>
-            </Prop>
-          )}
-        </section>
-      )}
+  const skills = t.required_skills.length > 0 && (
+    <Prop label={tr("props.requiredSkills")}>
+      <div className="flex min-w-0 flex-wrap gap-1 py-1">
+        {t.required_skills.map((skill) => <TagChip key={skill.id} name={skill.name} color="violet" />)}
+      </div>
+    </Prop>
+  );
 
+  // With the properties in the bar above the conversation, what stays of them here is the
+  // required skills, and by default the customer comes first, without scrolling.
+  const properties = bar ? (
+    skills && <section className="border-b border-line-soft px-2.5 py-2.5">{skills}</section>
+  ) : (
+    <section className="border-b border-line-soft px-2.5 py-2.5" aria-label={tr("props.properties")}>
+      <FoldTitle
+        title={tr("props.properties")}
+        open={propsFold.open}
+        onToggle={propsFold.toggle}
+        summary={`${display.status(t.status)} · ${t.assignee?.name ?? tr("props.unassigned")}`}
+        className="px-1.5 pb-1.5 pt-1"
+      />
+      {propsFold.open && <PropertyControls t={t} picker={picker} onPicker={onPicker} />}
+      {propsFold.open && skills}
+    </section>
+  );
+
+  const sections: Record<string, ReactNode> = {
+    properties,
+    fields: (
       <FieldsSection
         key={t.id}
         collapseEmpty
@@ -768,18 +779,13 @@ export function TicketProperties({
         disabled={!canEdit}
         onChange={(key, v) => update.mutate({ id: t.id, patch: { fields: { [key]: v } } as FieldPatch })}
       />
-
-      <OlliePanel t={t} />
-
-      <TicketLinks ticketId={t.id} canEdit={canEdit} />
-
-      <TicketWiki ticketId={t.id} />
-
-      <SideConversations ticketId={t.id} canEdit={canEdit} onStart={onSideConversation} />
-
-      <SlaTimers t={t} />
-
-      {t.snoozed_until && Date.parse(t.snoozed_until) > Date.now() && (
+    ),
+    ollie: <OlliePanel t={t} />,
+    links: <TicketLinks ticketId={t.id} canEdit={canEdit} />,
+    wiki: <TicketWiki ticketId={t.id} />,
+    side_conversations: <SideConversations ticketId={t.id} canEdit={canEdit} onStart={onSideConversation} />,
+    sla: <SlaTimers t={t} />,
+    snooze: t.snoozed_until && Date.parse(t.snoozed_until) > Date.now() && (
         <section className="flex items-center gap-2 border-b border-line-soft px-4 py-3 text-[12.5px]">
           <Clock className={cn("size-3.5", tone.violet.text)} />
           <span className="flex-1 text-fg-2">{tr("props.snoozedUntil", { when: shortDate(t.snoozed_until) })}</span>
@@ -789,9 +795,8 @@ export function TicketProperties({
             </button>
           )}
         </section>
-      )}
-
-      {t.csat && (
+      ),
+    satisfaction: t.csat && (
         <section className="border-b border-line-soft px-4 py-3.5" aria-label={tr("props.satisfaction")}>
           <FoldTitle
             title={tr("props.satisfaction")}
@@ -814,11 +819,10 @@ export function TicketProperties({
           )}
           </>}
         </section>
-      )}
-
-      {!bar && customer}
-
-      <section className="flex flex-col gap-1.5 px-4 py-3.5 text-[12px]" aria-label={tr("props.details")}>
+      ),
+    customer,
+    details: (
+      <section className="flex flex-col gap-1.5 border-b border-line-soft px-4 py-3.5 text-[12px]" aria-label={tr("props.details")}>
         <FoldTitle title={tr("props.details")} open={detailsFold.open} onToggle={detailsFold.toggle} summary={`#${t.number}`} className={detailsFold.open ? "mb-1" : undefined} />
         {detailsFold.open && <>
         <div className="flex items-center gap-2 text-fg-3">
@@ -880,6 +884,19 @@ export function TicketProperties({
         )}
         </>}
       </section>
+    ),
+  };
+
+  return (
+    <div className="flex flex-col">
+      {arrangement.sections.map((id) => {
+        if (arrangement.hidden.includes(id)) return null;
+        const panel = id.startsWith("panel:") ? panels.find((p) => `panel:${p.id}` === id) : undefined;
+        // What Shopify or the workspace's own systems know about the contact.
+        if (panel) return <FoldedPanel key={id} ticketId={t.id} panel={panel} />;
+        return <Fragment key={id}>{sections[id]}</Fragment>;
+      })}
+      <ArrangeSections sections={arrangement} labels={labels} />
     </div>
   );
 }

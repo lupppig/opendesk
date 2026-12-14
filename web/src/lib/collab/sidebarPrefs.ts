@@ -45,8 +45,9 @@ export function defaultSidebarPrefs(pages = true): SidebarPrefs {
 
 function readTicketDetails(v: unknown): TicketDetailsPrefs | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
-  const folded = (v as { folded?: unknown }).folded;
-  return { folded: Array.isArray(folded) ? folded.filter((x): x is string => typeof x === "string") : [] };
+  const o = v as { folded?: unknown; order?: unknown; hidden?: unknown };
+  const strings = (x: unknown) => (Array.isArray(x) ? x.filter((s): s is string => typeof s === "string") : []);
+  return { folded: strings(o.folded), order: strings(o.order), hidden: strings(o.hidden) };
 }
 
 const BADGES: readonly SidebarBadge[] = ["unread", "total", "count", "awaiting", "urgent", "overdue", "open", "none"];

@@ -32,7 +32,7 @@ vi.mock("../ollie", () => ({
 vi.mock("@/components/ai/ticket/OlliePanel", () => ({ OlliePanel: () => null }));
 vi.mock("./FieldsSection", () => ({ FieldsSection: () => null }));
 vi.mock("./TicketLinks", () => ({ TicketLinks: () => null }));
-vi.mock("./TicketPanels", () => ({ TicketPanels: () => null }));
+vi.mock("./TicketPanels", () => ({ FoldedPanel: () => null, PanelMark: () => null }));
 vi.mock("./SideConversations", () => ({ SideConversations: () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

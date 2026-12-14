@@ -125,8 +125,22 @@ func (p SidebarPrefs) normalized() SidebarPrefs {
 	if p.ShowWaitingChats == nil {
 		p.ShowWaitingChats = new(bool)
 	}
-	if p.TicketDetails != nil && p.TicketDetails.Folded == nil {
-		p.TicketDetails = &TicketDetailsPrefs{Folded: []string{}}
+	if p.TicketDetails != nil {
+		td := *p.TicketDetails
+		if td.Folded == nil {
+			td.Folded = []string{}
+		}
+		if td.Order == nil {
+			td.Order = []string{}
+		}
+		hidden := make([]string, 0, len(td.Hidden))
+		for _, id := range td.Hidden {
+			if !slices.Contains(unhideable, id) {
+				hidden = append(hidden, id)
+			}
+		}
+		td.Hidden = hidden
+		p.TicketDetails = &td
 	}
 	if p.MailList == nil || (*p.MailList != MailListBeside && *p.MailList != MailListHidden) {
 		p.MailList = new(MailListBeside)
@@ -285,6 +299,23 @@ func (s *service) registerSidebarRoutes(api huma.API) {
 					in.Body.MailList = saved.MailList
 				}
 			}
+			// A client that knows the folds but not the order or the hidden sections keeps them.
+			if td := in.Body.TicketDetails; td != nil && (td.Order == nil || td.Hidden == nil) {
+				saved, err := s.loadSidebar(ctx, p.WorkspaceID, p.UserID)
+				if err != nil {
+					return nil, httpx.Wrap(err)
+				}
+				merged := *td
+				if saved.TicketDetails != nil {
+					if merged.Order == nil {
+						merged.Order = saved.TicketDetails.Order
+					}
+					if merged.Hidden == nil {
+						merged.Hidden = saved.TicketDetails.Hidden
+					}
+				}
+				in.Body.TicketDetails = &merged
+			}
 			prefs := in.Body.normalized()
 			if err := validateSidebar(prefs); err != nil {
 				return nil, err
@@ -307,7 +338,7 @@ func (s *service) registerSidebarRoutes(api huma.API) {
 			}
 			lists := [][]string{prefs.Order, prefs.Hidden, prefs.ExpandedAccounts, prefs.AutoPins}
 			if prefs.TicketDetails != nil {
-				lists = append(lists, prefs.TicketDetails.Folded)
+				lists = append(lists, prefs.TicketDetails.Folded, prefs.TicketDetails.Order, prefs.TicketDetails.Hidden)
 			}
 			for _, list := range lists {
 				for _, item := range list {
