@@ -630,6 +630,15 @@ func ApplyPatch(ctx context.Context, tx pgx.Tx, d *deps.Deps, principal *auth.Pr
 	return patchWithNote(ctx, tx, d, principal, tid, patch, applyOpts{Enqueue: true, RequireFields: true})
 }
 
+// ApplyAIPatch applies a change Ollie makes for the team without a person (a procedure run,
+// contracts/ai.md "Ollie runs a procedure"): actor "ai" with meta in each activity, and the
+// same validation, events, private-team visibility, notifications, CSAT and ticket_updated
+// trigger as a person's change. A status that needs a note takes patch.Note, which the
+// caller adds as its own note.
+func ApplyAIPatch(ctx context.Context, tx pgx.Tx, d *deps.Deps, wid, tid uuid.UUID, meta map[string]any, patch Patch) ([]string, error) {
+	return applyPatch(ctx, tx, d, wid, tid, Actor{Type: "ai", Meta: meta}, patch, applyOpts{Enqueue: true, RequireFields: true})
+}
+
 // patchWithNote applies patch for a person or an API key and, when it changed the status and
 // came with a note, adds the note (an internal note, by the caller) after it.
 func patchWithNote(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Principal, tid uuid.UUID, patch Patch, o applyOpts) ([]string, error) {
@@ -782,6 +791,10 @@ func routedFor(ctx context.Context, q db.Querier, actor Actor, team *uuid.UUID) 
 	case "api":
 		return &domain.TicketRouted{Via: "api"}, nil
 	case "ai":
+		// A procedure runs for an automation (contracts/ai.md "Ollie runs a procedure").
+		if via, _ := actor.Meta["via"].(string); via == "procedure" {
+			return &domain.TicketRouted{Via: "automation"}, nil
+		}
 		if via, _ := actor.Meta["via"].(string); via == "triage" || actor.UserID == nil {
 			return &domain.TicketRouted{Via: "triage"}, nil
 		}

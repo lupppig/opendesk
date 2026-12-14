@@ -556,6 +556,7 @@
     "procedureRan": "<b>{{who}}</b> hat <b>{{name}}</b> ausgeführt",
     "procedureNothing": "<b>{{who}}</b> hat <b>{{name}}</b> ausgeführt: nichts zu tun",
     "procedureFailed": "<b>{{who}}</b> konnte <b>{{name}}</b> nicht abschließen",
+    "viaProcedure": "über {{name}}",
     "aiSuggested": "<b>{{who}}</b> hat eine Antwort vorgeschlagen",
     "aiSuggestedSent": "<b>{{who}}</b> hat die von {{ollie}} vorgeschlagene Antwort gesendet",
     "handoffCustomer": "Der Kunde wollte mit einer Person sprechen",
@@ -1308,5 +1309,23 @@
     "loadError": "Die Originalnachricht konnte nicht geladen werden. Versuche es erneut.",
     "downloadError": "Die Nachricht konnte nicht heruntergeladen werden.",
     "truncated": "Es wird nur der erste Teil angezeigt. Der Download enthält die ganze Nachricht ({{size}} KB)."
+  },
+  "procedureLog": {
+    "open_one": "{{count}} Änderung",
+    "open_other": "{{count}} Änderungen",
+    "title": "Was {{name}} getan hat",
+    "reply_to_customer": "Hat dem Kunden geantwortet",
+    "replyDrafted": "Hat eine vorgeschlagene Antwort geschrieben",
+    "assign_ticket": "Zugewiesen: {{detail}}",
+    "set_status": "Status auf {{detail}} gesetzt",
+    "set_priority": "Priorität auf {{detail}} gesetzt",
+    "add_note": "Hat eine interne Notiz hinterlassen",
+    "update_ticket": "Hat {{detail}} aktualisiert",
+    "tool": "Hat {{detail}} verwendet",
+    "outcome": {
+      "drafted": "wartet auf ein Teammitglied",
+      "asked": "fragt zuerst, einem Teammitglied überlassen",
+      "refused": "nicht ausgeführt"
+    }
   }
 }

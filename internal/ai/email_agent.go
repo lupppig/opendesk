@@ -397,7 +397,7 @@ func (s *Service) postEmailAnswer(ctx context.Context, in agentInput, mode strin
 				Trigger: "none", AI: true, FromName: in.bot.Name, BotID: in.bot.IDPtr(), DeliveryStatus: "pending"})
 			if errors.Is(err, domain.ErrCannotSend) {
 				// The mailbox cannot send yet: the answer waits for a teammate instead.
-				return s.suggestReply(ctx, tx, wid, tid, trigger, body, toSources(cited), tools)
+				return s.suggestReply(ctx, tx, wid, tid, trigger, body, toSources(cited), tools, nil)
 			}
 			if err != nil {
 				return err
@@ -409,7 +409,7 @@ func (s *Service) postEmailAnswer(ctx context.Context, in agentInput, mode strin
 				map[string]any{"message_id": m.ID.String(), "sources": toSources(cited), "tools": tools, "procedures": procedureRefs(res.Procedures), "channel": "email"})
 			return err
 		}
-		return s.suggestReply(ctx, tx, wid, tid, trigger, body, toSources(cited), tools)
+		return s.suggestReply(ctx, tx, wid, tid, trigger, body, toSources(cited), tools, nil)
 	})
 }
 
@@ -442,8 +442,8 @@ func scanSuggested(row pgx.Row) (SuggestedReply, error) {
 }
 
 // suggestReply stores a suggested reply in tx, superseding the ticket's pending one,
-// with its activity and the ai_suggested_reply.created event.
-func (s *Service) suggestReply(ctx context.Context, tx pgx.Tx, wid, tid, trigger uuid.UUID, body string, sources []CitedSource, tools []string) error {
+// with its activity (extra merged into its data) and the ai_suggested_reply.created event.
+func (s *Service) suggestReply(ctx context.Context, tx pgx.Tx, wid, tid, trigger uuid.UUID, body string, sources []CitedSource, tools []string, extra map[string]any) error {
 	if _, err := tx.Exec(ctx, `UPDATE ai_suggested_replies SET status = 'superseded', decided_at = now()
 		WHERE workspace_id = $1 AND ticket_id = $2 AND status = 'pending'`, wid, tid); err != nil {
 		return err
@@ -453,8 +453,11 @@ func (s *Service) suggestReply(ctx context.Context, tx pgx.Tx, wid, tid, trigger
 	if err != nil {
 		return err
 	}
-	if _, err := domain.LogActivity(ctx, tx, wid, tid, "ai", nil, "ai_suggested_reply",
-		map[string]any{"suggested_reply_id": r.ID.String(), "sources": sources, "tools": tools}); err != nil {
+	data := map[string]any{"suggested_reply_id": r.ID.String(), "sources": sources, "tools": tools}
+	for k, v := range extra {
+		data[k] = v
+	}
+	if _, err := domain.LogActivity(ctx, tx, wid, tid, "ai", nil, "ai_suggested_reply", data); err != nil {
 		return err
 	}
 	_, err = events.Publish(ctx, tx, events.Event{WorkspaceID: wid, Type: "ai_suggested_reply.created",

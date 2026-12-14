@@ -46,7 +46,23 @@ Procedures shape what the agent says and does, never its fixed rules. It still a
 
 ## Run one from an automation
 
-An automation's **Ollie runs a procedure** action has Ollie work a ticket by a procedure for your team, whatever its channels: leave internal notes, raise priority or severity, add labels, and use connected tools set to run without asking. It never replies to the customer. Turn off both channels for a procedure only automations should run. See [Have Ollie create a Linear issue](/guides/linear-issues-from-tickets/).
+An automation's **Ollie runs a procedure** action has Ollie work a ticket by a procedure for your team, whatever its channels: leave internal notes, raise priority or severity, add labels, and use connected tools set to run without asking. Turn off both channels for a procedure only automations should run. See [Have Ollie create a Linear issue](/guides/linear-issues-from-tickets/).
+
+### What a run may also do
+
+Under **In an automation run** in the procedure's editor, choose what else Ollie may do when an automation runs it. Each one is off until you turn it on.
+
+| Option | What Ollie can do |
+| --- | --- |
+| **Reply to the customer** | Reply once per run, as the mailbox's or widget's [bot](/guides/bots/). By email the reply goes out only when the mailbox's Ollie answers are on and set to send; otherwise it waits on the ticket as a suggested reply for a teammate to send, edit or discard. On a chat it goes out when Ollie answers chats. It follows the email agent's limits: no answer to automatic or bulk mail or to your own addresses, at most 5 automatic emails per customer per hour, and none when the customer's latest message already has an answer. |
+| **Assign** | Move the ticket to one of the teams you pick, assign it to one of the people you pick, or, with **May unassign**, take the assignee off. A private team's ticket goes only to members of that team, as when a teammate assigns it. |
+| **Set status** | Set one of the statuses you pick. When your workspace asks for a note on a status, Ollie writes it. |
+| **Set priority** | Set the priority higher or lower. |
+| **Propose tools that ask first** | Call a connected tool that is set to ask before acting. The tool does not run: the call waits in an internal note, with its inputs, for a teammate to run it. |
+
+Write in the instructions when to do each, for example "Reply with a short acknowledgement, then set the ticket to pending". Ollie changes nothing a procedure doesn't ask for.
+
+Every change shows on the ticket as Ollie's, marked with the procedure's name, and runs your automations on **A ticket is updated** like a teammate's change. The run's own line on the ticket lists what it did, including what it tried and was not allowed to do.
 
 ## Check that it works
 
@@ -59,6 +75,7 @@ An automation's **Ollie runs a procedure** action has Ollie work a ticket by a p
 - Up to 50 procedures per workspace. The agent sees up to 30 that apply to a conversation, the most recently changed first.
 - A name is up to 80 characters, **Use this when** 3 to 300, and the instructions up to 8,000.
 - A bot that a procedure is limited to cannot be deleted until you remove it from the procedure.
+- A run makes at most 5 changes (notes, ticket changes, replies and tool calls together) and replies at most once.
 
 ## Related
 

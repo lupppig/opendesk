@@ -64,4 +64,16 @@ describe("mock procedures", () => {
     expect(made.status).toBe(201);
     expect((await call("PATCH", `/v1/automations/${made.body.id}`, { trigger: "ticket_updated" })).status).toBe(422);
   });
+  it("saves what a run may do, off unless chosen", async () => {
+    const seeded = (await list()).find((p) => p.name === "Double charges");
+    expect(seeded).toMatchObject({ channels: [], actions: { reply: true, priority: true, statuses: ["pending"] } });
+    const made = await call("POST", "/v1/ai/procedures", { name: "Triage", when: "A billing question", instructions: "Route it." });
+    expect(made.body.actions).toEqual({ reply: false, assign_team_ids: [], assign_user_ids: [], unassign: false, statuses: [], priority: false, ask_tools: false });
+    const team = db.workspaces[0].teams[0].id;
+    const viewer = db.workspaces[0].members.find((m) => m.role === "viewer")?.user_id;
+    for (const actions of [{ statuses: ["archived"] }, { assign_team_ids: ["nope"] }, ...(viewer ? [{ assign_user_ids: [viewer] }] : [])])
+      expect((await call("PATCH", `/v1/ai/procedures/${made.body.id}`, { actions })).status, JSON.stringify(actions)).toBe(422);
+    const patched = await call("PATCH", `/v1/ai/procedures/${made.body.id}`, { actions: { reply: true, assign_team_ids: [team, team], statuses: ["solved", "pending"] } });
+    expect(patched.body.actions).toMatchObject({ reply: true, assign_team_ids: [team], statuses: ["pending", "solved"], ask_tools: false });
+  });
 });

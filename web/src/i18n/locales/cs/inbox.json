@@ -600,6 +600,7 @@
     "procedureRan": "Postup <b>{{name}}</b> spuštěn uživatelem <b>{{who}}</b>",
     "procedureNothing": "Postup <b>{{name}}</b> spuštěn uživatelem <b>{{who}}</b>: nic k provedení",
     "procedureFailed": "Postup <b>{{name}}</b> se nepodařilo dokončit uživatelem <b>{{who}}</b>",
+    "viaProcedure": "přes {{name}}",
     "aiSuggested": "Odpověď navržena uživatelem <b>{{who}}</b>",
     "aiSuggestedSent": "Návrh odpovědi od {{ollie}} odeslán uživatelem <b>{{who}}</b>",
     "handoffCustomer": "Zákazník požádal o kontakt s člověkem",
@@ -1346,5 +1347,25 @@
     "send": "Odeslat šablonu",
     "sent": "Šablona byla odeslána.",
     "error": "Šablonu se nepodařilo odeslat"
+  },
+  "procedureLog": {
+    "open_one": "{{count}} změna",
+    "open_few": "{{count}} změny",
+    "open_many": "{{count}} změn",
+    "open_other": "{{count}} změn",
+    "title": "Co udělal postup {{name}}",
+    "reply_to_customer": "Odpověděl zákazníkovi",
+    "replyDrafted": "Napsal návrh odpovědi",
+    "assign_ticket": "Přiřazeno: {{detail}}",
+    "set_status": "Nastavil stav na {{detail}}",
+    "set_priority": "Nastavil prioritu na {{detail}}",
+    "add_note": "Zanechal interní poznámku",
+    "update_ticket": "Upravil {{detail}}",
+    "tool": "Použil {{detail}}",
+    "outcome": {
+      "drafted": "čeká na kolegu",
+      "asked": "vyžaduje schválení, čeká na kolegu",
+      "refused": "neprovedeno"
+    }
   }
 }

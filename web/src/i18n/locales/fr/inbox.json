@@ -580,6 +580,7 @@
     "procedureRan": "<b>{{who}}</b> a exécuté <b>{{name}}</b>",
     "procedureNothing": "<b>{{who}}</b> a exécuté <b>{{name}}</b> : rien à faire",
     "procedureFailed": "<b>{{who}}</b> n’a pas pu terminer <b>{{name}}</b>",
+    "viaProcedure": "via {{name}}",
     "aiSuggested": "<b>{{who}}</b> a suggéré une réponse",
     "aiSuggestedSent": "<b>{{who}}</b> a envoyé la réponse suggérée par {{ollie}}",
     "handoffCustomer": "Le client a demandé à parler à une personne",
@@ -1295,5 +1296,24 @@
     "loadError": "Impossible de charger le message d’origine. Réessayez.",
     "downloadError": "Impossible de télécharger le message.",
     "truncated": "Seule la première partie est affichée. Le téléchargement contient tout le message ({{size}} Ko)."
+  },
+  "procedureLog": {
+    "open_one": "{{count}} changement",
+    "open_many": "{{count}} changements",
+    "open_other": "{{count}} changements",
+    "title": "Ce que {{name}} a fait",
+    "reply_to_customer": "A répondu au client",
+    "replyDrafted": "A rédigé une réponse suggérée",
+    "assign_ticket": "Attribué : {{detail}}",
+    "set_status": "Statut passé à {{detail}}",
+    "set_priority": "Priorité passée à {{detail}}",
+    "add_note": "A laissé une note interne",
+    "update_ticket": "A mis à jour {{detail}}",
+    "tool": "A utilisé {{detail}}",
+    "outcome": {
+      "drafted": "attend un coéquipier",
+      "asked": "demande d’abord, laissé à un coéquipier",
+      "refused": "non fait"
+    }
   }
 }

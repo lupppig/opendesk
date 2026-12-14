@@ -576,6 +576,7 @@
     "procedureRan": "<b>{{who}}</b> ejecutó <b>{{name}}</b>",
     "procedureNothing": "<b>{{who}}</b> ejecutó <b>{{name}}</b>: nada que hacer",
     "procedureFailed": "<b>{{who}}</b> no pudo terminar <b>{{name}}</b>",
+    "viaProcedure": "con {{name}}",
     "aiSuggested": "<b>{{who}}</b> sugirió una respuesta",
     "aiSuggestedSent": "<b>{{who}}</b> envió la respuesta sugerida de {{ollie}}",
     "handoffCustomer": "El cliente pidió una persona",
@@ -1318,5 +1319,24 @@
     "send": "Enviar plantilla",
     "sent": "Plantilla enviada.",
     "error": "No se pudo enviar esta plantilla"
+  },
+  "procedureLog": {
+    "open_one": "{{count}} cambio",
+    "open_many": "{{count}} cambios",
+    "open_other": "{{count}} cambios",
+    "title": "Lo que hizo {{name}}",
+    "reply_to_customer": "Respondió al cliente",
+    "replyDrafted": "Escribió una respuesta sugerida",
+    "assign_ticket": "Asignado: {{detail}}",
+    "set_status": "Cambió el estado a {{detail}}",
+    "set_priority": "Cambió la prioridad a {{detail}}",
+    "add_note": "Dejó una nota interna",
+    "update_ticket": "Actualizó {{detail}}",
+    "tool": "Usó {{detail}}",
+    "outcome": {
+      "drafted": "espera a un compañero",
+      "asked": "pide permiso, queda para un compañero",
+      "refused": "no se hizo"
+    }
   }
 }

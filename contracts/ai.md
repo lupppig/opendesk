@@ -647,8 +647,8 @@ allowed on `ticket_created`, `customer_replied`, `agent_replied` and `call_ended
 - From `call_ended`, while the ticket's call has a recording but no transcript yet, the job waits
   (snoozes a minute at a time) for up to 15 minutes after it was queued, then runs with what there is.
 - The run works at workspace level, with no user and no customer: Ollie's own prompt (it works for the
-  team; nothing it writes reaches the customer; it follows the procedure and does nothing when the
-  procedure says it does not apply). It reads the ticket (subject, status, priority, severity, labels,
+  team; nothing it writes reaches the customer unless the procedure lets it reply; it follows the
+  procedure and does nothing when the procedure says it does not apply). It reads the ticket (subject, status, priority, severity, labels,
   team, contact and company, fields), its latest 40 messages including internal notes (12,000
   characters), the latest 3 calls with their summaries and transcripts (`contracts/phone.md`), and the
   procedure's `when` and instructions, all in data blocks.
@@ -658,13 +658,43 @@ allowed on `ticket_created`, `customer_replied`, `agent_replied` and `call_ended
   priority or severity, never lowers them, and adds existing labels, exclusive groups kept; activities
   carry `{via: "procedure", procedure_id, automation_id}`; without severity in the workspace it offers
   and sets priority and labels only, and the ticket's facts leave severity out), and the workspace's connected tools
-  (`contracts/integrations.md`) that are reads, or writes on the integration's `auto_tools`. No other
-  write is offered: never a reply, a handoff or anything a customer sees. A create-style connected write
-  whose result links to the provider's hosts is linked to the ticket (`actor_type: "ai"`, no user).
-- At most 8 model turns and 5 writes (notes, ticket updates and connected writes together) per run.
+  (`contracts/integrations.md`) that are reads, or writes on the integration's `auto_tools`. A create-style
+  connected write whose result links to the provider's hosts is linked to the ticket (`actor_type: "ai"`,
+  no user). Never a handoff.
+- What the procedure's `actions` allow (`contracts/agent.md` "Procedures"), each offered only when on:
+  - `reply_to_customer` `{body}` (`reply`): markdown, sanitized, filled through `internal/templates`, once
+    per run, through `domain.AddMessage` as the ticket's mailbox's bot (email) or widget's bot (chat),
+    `ai: true`, `trigger: "none"`. By email it is sent only when the mailbox's `ai_answers` is on in
+    `send` mode, else it is a suggested reply (`contracts/agent.md` "Email"), as it is when the mailbox
+    cannot send; on a chat it is offered only while `widget_answers` is on. Other channels are not
+    offered. It is refused (an error result, nothing written) when the ticket's latest reply is not the
+    customer's, and by email when that message is automatic, bulk or list mail or failed authentication
+    (`no_auto_reply`, `auth_failed`), the contact has no address or is one of the workspace's own, or
+    the contact got 5 AI emails and suggestions in the last hour. The prompt then says it may reply
+    once when the procedure asks, without promises the ticket, knowledge or procedure does not state,
+    and lists `<blocked_topics>` (the workspace's and the bot's). Activity `ai_answered` or
+    `ai_suggested_reply` with `procedures: [{id, name}]`.
+  - `assign_ticket` `{team_id?, assignee_id?, unassign?}` (`assign_team_ids`, `assign_user_ids`,
+    `unassign`): ids from the run's `<assign_choices>` block (the chosen teams and members that still
+    exist, names escaped as data). `set_status` `{status, note?}` (`statuses`): `note` is added as
+    Ollie's internal note and is what `settings.note_required_statuses` asks for. `set_priority`
+    `{priority}` (`priority`): up or down. These go through the same write as a teammate's change
+    (`tickets.ApplyAIPatch`): its validation, activities (`actor_type: "ai"`, no user), `ticket.updated`,
+    private-team visibility (an assignee must be on a private team, moving a ticket into a team its
+    assignee is not on unassigns it, `ticket.hidden`), the new assignee's notification, CSAT on solve,
+    and the `ticket_updated` trigger (which never starts a run). A team move is routed `via:
+    "automation"`. A change the ticket refuses is an error result.
+  - Connected tools set to ask first (`ask_tools`): offered marked as asking first; a call never runs
+    the tool but leaves Ollie's internal note naming the tool and its inputs (escaped) for a teammate.
+- Every change's activity carries `{via: "procedure", procedure_id, procedure_name, automation_id}`.
+- At most 8 model turns and 5 writes (notes, ticket changes, a reply and connected writes and proposals
+  together) per run.
   Metered as feature `procedure` (`contracts/billing.md`), on the workspace's default model.
 - Activity `ai_procedure_ran` (`actor_type = "ai"`): `{procedure_id, name, automation_id, automation_name,
-  tools: [names called], writes: number, outcome: "done" | "nothing_to_do" | "failed"}`; `failed` when the
+  tools: [names called], writes: number, outcome: "done" | "nothing_to_do" | "failed", steps:
+  {tool, outcome: "done" | "drafted" | "asked" | "refused", detail?}[]}` (the run's log: each change it
+  made or tried, at most 20; `drafted` a reply kept as a suggestion, `asked` a tool left for a teammate,
+  `refused` not allowed or refused by the ticket, `detail` the value, team or member, tool or reason); `failed` when the
   model or a tool stopped the run after it wrote something. Events about the ticket carry its
   `TicketID`, so a private team's ticket stays visible only to those who may see it.
 

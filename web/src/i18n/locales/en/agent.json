@@ -575,6 +575,26 @@
       "botsHint": "Only conversations these bots answer. Leave it empty for every bot.",
       "enabled": "On",
       "create": "Create procedure"
+    },
+    "run": {
+      "title": "In an automation run",
+      "hint": "What Ollie may also do when an automation runs this procedure. Notes, raising priority and tools that run without asking are always allowed. Each change shows on the ticket as Ollie's.",
+      "reply": "Reply to the customer",
+      "replyHint": "Once per run, as the mailbox's or widget's bot. Where Ollie only drafts, the reply waits as a suggested reply.",
+      "assign": "Assign",
+      "assignHint": "Only to the teams and people you pick.",
+      "teams": "Teams",
+      "people": "People",
+      "noTeams": "No teams",
+      "noPeople": "No people",
+      "unassign": "May unassign",
+      "status": "Set status",
+      "statusHint": "Only to the statuses you pick.",
+      "noStatuses": "No statuses",
+      "priority": "Set priority",
+      "priorityHint": "Up or down.",
+      "askTools": "Propose tools that ask first",
+      "askToolsHint": "The tool does not run. Its call waits in a note for a teammate."
     }
   }
 }

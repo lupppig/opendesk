@@ -569,6 +569,7 @@
     "procedureRan": "<b>{{who}}</b> ran <b>{{name}}</b>",
     "procedureNothing": "<b>{{who}}</b> ran <b>{{name}}</b>: nothing to do",
     "procedureFailed": "<b>{{who}}</b> couldn't finish <b>{{name}}</b>",
+    "viaProcedure": "via {{name}}",
     "aiSuggested": "<b>{{who}}</b> suggested a reply",
     "aiSuggestedSent": "<b>{{who}}</b> sent {{ollie}}'s suggested reply",
     "handoffCustomer": "The customer asked for a person",
@@ -1323,5 +1324,23 @@
     "loadError": "Couldn't load the original message. Try again.",
     "downloadError": "Couldn't download the message.",
     "truncated": "Only the first part is shown. The download has the whole message ({{size}} KB)."
+  },
+  "procedureLog": {
+    "open_one": "{{count}} change",
+    "open_other": "{{count}} changes",
+    "title": "What {{name}} did",
+    "reply_to_customer": "Replied to the customer",
+    "replyDrafted": "Wrote a suggested reply",
+    "assign_ticket": "Assigned: {{detail}}",
+    "set_status": "Set the status to {{detail}}",
+    "set_priority": "Set the priority to {{detail}}",
+    "add_note": "Left an internal note",
+    "update_ticket": "Updated {{detail}}",
+    "tool": "Used {{detail}}",
+    "outcome": {
+      "drafted": "waits for a teammate",
+      "asked": "asks first, left for a teammate",
+      "refused": "not done"
+    }
   }
 }

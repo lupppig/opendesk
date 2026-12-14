@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -45,36 +46,81 @@ const (
 
 // Procedure is Procedure from contracts/agent.md.
 type Procedure struct {
-	ID           uuid.UUID       `json:"id"`
-	Name         string          `json:"name"`
-	When         string          `json:"when" doc:"Use this when: how the agent recognises a conversation it applies to"`
-	Instructions string          `json:"instructions" doc:"Markdown: what the agent does"`
-	Enabled      bool            `json:"enabled"`
-	Channels     []string        `json:"channels" doc:"chat, email: where the agent may pick it by its when line; empty = only when an automation runs it"`
-	BotIDs       []uuid.UUID     `json:"bot_ids" doc:"Empty = every bot; else only conversations answered as one of these bots"`
-	CreatedAt    time.Time       `json:"created_at"`
-	UpdatedAt    time.Time       `json:"updated_at"`
-	UpdatedBy    *domain.UserRef `json:"updated_by"`
+	ID           uuid.UUID        `json:"id"`
+	Name         string           `json:"name"`
+	When         string           `json:"when" doc:"Use this when: how the agent recognises a conversation it applies to"`
+	Instructions string           `json:"instructions" doc:"Markdown: what the agent does"`
+	Enabled      bool             `json:"enabled"`
+	Channels     []string         `json:"channels" doc:"chat, email: where the agent may pick it by its when line; empty = only when an automation runs it"`
+	BotIDs       []uuid.UUID      `json:"bot_ids" doc:"Empty = every bot; else only conversations answered as one of these bots"`
+	Actions      ProcedureActions `json:"actions" doc:"What a run (an automation's run_procedure) may do besides notes, raising priority and connected tools"`
+	CreatedAt    time.Time        `json:"created_at"`
+	UpdatedAt    time.Time        `json:"updated_at"`
+	UpdatedBy    *domain.UserRef  `json:"updated_by"`
 }
 
 // ProcedureInput is POST /v1/ai/procedures.
 type ProcedureInput struct {
-	Name         string       `json:"name" maxLength:"400"`
-	When         string       `json:"when" maxLength:"1200"`
-	Instructions string       `json:"instructions" maxLength:"32000"`
-	Enabled      *bool        `json:"enabled,omitempty" doc:"Default true"`
-	Channels     *[]string    `json:"channels,omitempty" maxItems:"2" doc:"Default [\"chat\", \"email\"]"`
-	BotIDs       *[]uuid.UUID `json:"bot_ids,omitempty" maxItems:"50" doc:"Default []: every bot"`
+	Name         string                 `json:"name" maxLength:"400"`
+	When         string                 `json:"when" maxLength:"1200"`
+	Instructions string                 `json:"instructions" maxLength:"32000"`
+	Enabled      *bool                  `json:"enabled,omitempty" doc:"Default true"`
+	Channels     *[]string              `json:"channels,omitempty" maxItems:"2" doc:"Default [\"chat\", \"email\"]"`
+	BotIDs       *[]uuid.UUID           `json:"bot_ids,omitempty" maxItems:"50" doc:"Default []: every bot"`
+	Actions      *ProcedureActionsInput `json:"actions,omitempty" doc:"Default: none"`
 }
 
 // ProcedurePatch is PATCH /v1/ai/procedures/{id}; absent members keep their value.
 type ProcedurePatch struct {
-	Name         *string      `json:"name,omitempty" maxLength:"400"`
-	When         *string      `json:"when,omitempty" maxLength:"1200"`
-	Instructions *string      `json:"instructions,omitempty" maxLength:"32000"`
-	Enabled      *bool        `json:"enabled,omitempty"`
-	Channels     *[]string    `json:"channels,omitempty" maxItems:"2"`
-	BotIDs       *[]uuid.UUID `json:"bot_ids,omitempty" maxItems:"50"`
+	Name         *string                `json:"name,omitempty" maxLength:"400"`
+	When         *string                `json:"when,omitempty" maxLength:"1200"`
+	Instructions *string                `json:"instructions,omitempty" maxLength:"32000"`
+	Enabled      *bool                  `json:"enabled,omitempty"`
+	Channels     *[]string              `json:"channels,omitempty" maxItems:"2"`
+	BotIDs       *[]uuid.UUID           `json:"bot_ids,omitempty" maxItems:"50"`
+	Actions      *ProcedureActionsInput `json:"actions,omitempty" doc:"Replaces every action; absent members are off"`
+}
+
+// ProcedureActionsInput is ProcedureActions in a request; absent members are off.
+type ProcedureActionsInput struct {
+	Reply         bool        `json:"reply,omitempty"`
+	AssignTeamIDs []uuid.UUID `json:"assign_team_ids,omitempty" maxItems:"50"`
+	AssignUserIDs []uuid.UUID `json:"assign_user_ids,omitempty" maxItems:"100"`
+	Unassign      bool        `json:"unassign,omitempty"`
+	Statuses      []string    `json:"statuses,omitempty" maxItems:"5"`
+	Priority      bool        `json:"priority,omitempty"`
+	AskTools      bool        `json:"ask_tools,omitempty"`
+}
+
+// ProcedureActions is what a procedure's runs may do (contracts/agent.md "Procedures"),
+// each off by default. Assigning is limited to the teams and members chosen here.
+type ProcedureActions struct {
+	Reply         bool        `json:"reply" doc:"Reply to the customer as the mailbox's or widget's bot; a suggested reply where Ollie only drafts"`
+	AssignTeamIDs []uuid.UUID `json:"assign_team_ids" maxItems:"50" doc:"Teams a run may move the ticket to"`
+	AssignUserIDs []uuid.UUID `json:"assign_user_ids" maxItems:"100" doc:"Members a run may assign the ticket to"`
+	Unassign      bool        `json:"unassign" doc:"Take the ticket's assignee off"`
+	Statuses      []string    `json:"statuses" maxItems:"5" doc:"Statuses a run may set"`
+	Priority      bool        `json:"priority" doc:"Set the priority, up or down"`
+	AskTools      bool        `json:"ask_tools" doc:"Propose connected tools set to ask first: the call waits in a note for a teammate"`
+}
+
+// assigns reports whether a run may assign at all.
+func (a ProcedureActions) assigns() bool {
+	return len(a.AssignTeamIDs) > 0 || len(a.AssignUserIDs) > 0 || a.Unassign
+}
+
+// orEmpty is never null in JSON.
+func (a ProcedureActions) orEmpty() ProcedureActions {
+	if a.AssignTeamIDs == nil {
+		a.AssignTeamIDs = []uuid.UUID{}
+	}
+	if a.AssignUserIDs == nil {
+		a.AssignUserIDs = []uuid.UUID{}
+	}
+	if a.Statuses == nil {
+		a.Statuses = []string{}
+	}
+	return a
 }
 
 // ProcedureRef is a procedure the agent used, as replies, activities and test results
@@ -293,6 +339,45 @@ func cleanProcedureBots(ctx context.Context, q db.Querier, wid uuid.UUID, in []u
 	return out, nil
 }
 
+// cleanProcedureActions checks the teams and members are the workspace's (members who work
+// tickets) and the statuses are ticket statuses, each once, statuses in their usual order.
+func cleanProcedureActions(ctx context.Context, q db.Querier, wid uuid.UUID, in ProcedureActionsInput) (ProcedureActions, error) {
+	uniq := func(ids []uuid.UUID) []uuid.UUID {
+		out := []uuid.UUID{}
+		for _, id := range ids {
+			if !slices.Contains(out, id) {
+				out = append(out, id)
+			}
+		}
+		return out
+	}
+	out := ProcedureActions{Reply: in.Reply, Unassign: in.Unassign, Priority: in.Priority, AskTools: in.AskTools,
+		AssignTeamIDs: uniq(in.AssignTeamIDs), AssignUserIDs: uniq(in.AssignUserIDs), Statuses: []string{}}
+	for _, st := range in.Statuses {
+		if !slices.Contains(domain.Statuses, st) {
+			return out, httpx.Validation("actions.statuses must be ticket statuses: " + strings.Join(domain.Statuses, ", "))
+		}
+	}
+	for _, st := range domain.Statuses {
+		if slices.Contains(in.Statuses, st) {
+			out.Statuses = append(out.Statuses, st)
+		}
+	}
+	var teams, members int
+	if err := q.QueryRow(ctx, `SELECT (SELECT count(*) FROM teams WHERE workspace_id = $1 AND id = ANY($2)),
+		(SELECT count(*) FROM members WHERE workspace_id = $1 AND user_id = ANY($3) AND role <> 'viewer')`,
+		wid, out.AssignTeamIDs, out.AssignUserIDs).Scan(&teams, &members); err != nil {
+		return out, err
+	}
+	if teams != len(out.AssignTeamIDs) {
+		return out, httpx.Validation("actions.assign_team_ids must be teams of this workspace")
+	}
+	if members != len(out.AssignUserIDs) {
+		return out, httpx.Validation("actions.assign_user_ids must be members of this workspace who work tickets")
+	}
+	return out, nil
+}
+
 // --- Store ------------------------------------------------------------------------------
 
 func (s *Service) createProcedure(ctx context.Context, p *auth.Principal, in ProcedureInput) (Procedure, error) {
@@ -324,6 +409,12 @@ func (s *Service) createProcedure(ctx context.Context, p *auth.Principal, in Pro
 				return err
 			}
 		}
+		actions := ProcedureActions{}.orEmpty()
+		if in.Actions != nil {
+			if actions, err = cleanProcedureActions(ctx, tx, wid, *in.Actions); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1::text || ':ai_procedures'))`, wid); err != nil {
 			return err
 		}
@@ -335,8 +426,8 @@ func (s *Service) createProcedure(ctx context.Context, p *auth.Principal, in Pro
 			return errProcedureLimit
 		}
 		id := ids.New()
-		if _, err := tx.Exec(ctx, `INSERT INTO ai_procedures (id, workspace_id, name, when_text, instructions, enabled, channels, bot_ids, created_by, updated_by)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)`, id, wid, name, when, instructions, enabled, channels, botIDs, p.ActorUserID()); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO ai_procedures (id, workspace_id, name, when_text, instructions, enabled, channels, bot_ids, actions, created_by, updated_by)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)`, id, wid, name, when, instructions, enabled, channels, botIDs, actions, p.ActorUserID()); err != nil {
 			return err
 		}
 		if out, err = loadProcedure(ctx, tx, wid, id); err != nil {
@@ -407,13 +498,22 @@ func (s *Service) updateProcedure(ctx context.Context, p *auth.Principal, id uui
 				cur.BotIDs, changes = bs, append(changes, "bot_ids")
 			}
 		}
+		if in.Actions != nil {
+			as, err := cleanProcedureActions(ctx, tx, wid, *in.Actions)
+			if err != nil {
+				return err
+			}
+			if !reflect.DeepEqual(as, cur.Actions) {
+				cur.Actions, changes = as, append(changes, "actions")
+			}
+		}
 		if len(changes) == 0 {
 			out = cur
 			return nil
 		}
 		if _, err := tx.Exec(ctx, `UPDATE ai_procedures SET name = $3, when_text = $4, instructions = $5, enabled = $6, channels = $7, bot_ids = $8,
-			updated_by = $9, updated_at = now() WHERE workspace_id = $1 AND id = $2`,
-			wid, id, cur.Name, cur.When, cur.Instructions, cur.Enabled, cur.Channels, cur.BotIDs, p.ActorUserID()); err != nil {
+			actions = $9, updated_by = $10, updated_at = now() WHERE workspace_id = $1 AND id = $2`,
+			wid, id, cur.Name, cur.When, cur.Instructions, cur.Enabled, cur.Channels, cur.BotIDs, cur.Actions, p.ActorUserID()); err != nil {
 			return err
 		}
 		if out, err = loadProcedure(ctx, tx, wid, id); err != nil {
@@ -433,7 +533,7 @@ func publishProcedure(ctx context.Context, tx pgx.Tx, wid uuid.UUID, typ string,
 	return err
 }
 
-const procedureSelect = `SELECT r.id, r.name, r.when_text, r.instructions, r.enabled, r.channels, r.bot_ids, r.created_at, r.updated_at,
+const procedureSelect = `SELECT r.id, r.name, r.when_text, r.instructions, r.enabled, r.channels, r.bot_ids, r.actions, r.created_at, r.updated_at,
 	u.id, u.name, u.email, u.avatar_url
 FROM ai_procedures r LEFT JOIN users u ON u.id = r.updated_by`
 
@@ -444,7 +544,7 @@ func scanProcedures(rows pgx.Rows) ([]Procedure, error) {
 		var pr Procedure
 		var uid *uuid.UUID
 		var uname, uemail, uavatar *string
-		if err := rows.Scan(&pr.ID, &pr.Name, &pr.When, &pr.Instructions, &pr.Enabled, &pr.Channels, &pr.BotIDs, &pr.CreatedAt, &pr.UpdatedAt,
+		if err := rows.Scan(&pr.ID, &pr.Name, &pr.When, &pr.Instructions, &pr.Enabled, &pr.Channels, &pr.BotIDs, &pr.Actions, &pr.CreatedAt, &pr.UpdatedAt,
 			&uid, &uname, &uemail, &uavatar); err != nil {
 			return nil, err
 		}
@@ -457,6 +557,7 @@ func scanProcedures(rows pgx.Rows) ([]Procedure, error) {
 		if pr.BotIDs == nil {
 			pr.BotIDs = []uuid.UUID{}
 		}
+		pr.Actions = pr.Actions.orEmpty()
 		out = append(out, pr)
 	}
 	return out, rows.Err()

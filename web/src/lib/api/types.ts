@@ -2990,11 +2990,39 @@ export type Procedure = {
   channels: ProcedureChannel[];
   /** [] = every bot. */
   bot_ids: string[];
+  /** What a run (an automation's run_procedure) may do besides notes, raising priority and connected tools. */
+  actions: ProcedureActions;
   created_at: string;
   updated_at: string;
   updated_by: UserRef | null;
 };
-export type ProcedureBody = { name: string; when: string; instructions: string; enabled?: boolean; channels?: ProcedureChannel[]; bot_ids?: string[] };
+/** Each off by default. */
+export type ProcedureActions = {
+  /** Reply to the customer as the mailbox's or widget's bot; a suggested reply where Ollie only drafts. */
+  reply: boolean;
+  /** Teams and members a run may assign to. */
+  assign_team_ids: string[];
+  assign_user_ids: string[];
+  /** Take the assignee off. */
+  unassign: boolean;
+  /** Statuses a run may set. */
+  statuses: TicketStatus[];
+  /** Set the priority, up or down. */
+  priority: boolean;
+  /** Propose connected tools set to ask first: the call waits in a note for a teammate. */
+  ask_tools: boolean;
+};
+/** One change a run made or tried, in ai_procedure_ran's steps. */
+export type ProcedureStep = { tool: string; outcome: "done" | "drafted" | "asked" | "refused"; detail?: string };
+export type ProcedureBody = {
+  name: string;
+  when: string;
+  instructions: string;
+  enabled?: boolean;
+  channels?: ProcedureChannel[];
+  bot_ids?: string[];
+  actions?: Partial<ProcedureActions>;
+};
 export type ProcedureRef = { id: string; name: string };
 
 /** contracts/agent.md "Tests". */

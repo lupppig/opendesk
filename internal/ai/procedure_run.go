@@ -16,15 +16,18 @@ import (
 	"github.com/useopendesk/opendesk/internal/db"
 	"github.com/useopendesk/opendesk/internal/domain"
 	"github.com/useopendesk/opendesk/internal/helpdesk/hd"
+	"github.com/useopendesk/opendesk/internal/helpdesk/tickets"
 	"github.com/useopendesk/opendesk/internal/helpdesk/wiki"
 	"github.com/useopendesk/opendesk/internal/integrations"
 	"github.com/useopendesk/opendesk/internal/jobs"
 )
 
 // Procedure runs (contracts/ai.md "Automations"): an automation's run_procedure action has
-// Ollie work one ticket for the team by a procedure's instructions. Nothing it writes
-// reaches the customer: it reads, leaves internal notes, raises priority or severity, adds
-// labels, and uses connected tools an admin set to run without asking.
+// Ollie work one ticket for the team by a procedure's instructions. It reads, leaves
+// internal notes, raises priority or severity, adds labels, and uses connected tools an
+// admin set to run without asking; what the procedure's actions allow besides
+// (procedure_actions.go): a reply to the customer, assigning, a status, the priority, and
+// proposing tools that ask first.
 
 const (
 	procedureMaxTurns  = 8
@@ -52,7 +55,7 @@ const procedureSystem = `You are Ollie, the AI teammate in a company's helpdesk.
 ## What you do
 - Read the ticket in <ticket>, its thread in <ticket_thread> (customer messages, team replies and internal notes) and, when it has calls, <calls>.
 - Follow <procedure_instructions>. Do only what they ask, with the tools you have. When the procedure says it does not apply to this ticket, or the ticket does not need it, do nothing and say so in one short line.
-- Nothing you write reaches the customer. You cannot reply to them: you leave internal notes for the team, set priority or severity, add labels, and use the company's connected tools.
+{{rules}}
 - Before creating something in a connected tool, check the thread and its notes: when it was already done for this ticket (a link in a note, for example), do not do it again.
 - When you create something in a connected tool, leave an internal note with add_note that says what you did, with the link.
 - Use facts from the ticket, the thread, the knowledge and tool results only. Never invent order numbers, account details or links.
@@ -146,6 +149,13 @@ type procedureRun struct {
 	writes int
 	// noSeverity: the workspace does not use severity, so update_ticket neither offers nor sets it.
 	noSeverity bool
+	// target is where a reply goes, when the procedure may reply and the ticket can take one.
+	target  *replyTarget
+	replied bool
+	// choices are the teams and members the procedure may assign to.
+	choices assignChoices
+	// steps are the changes the run made or tried, for its log.
+	steps []procedureStep
 }
 
 // procedureTool is a tool offered to the model in a run.
@@ -262,9 +272,10 @@ func (s *Service) releaseProcedureRun(ctx context.Context, id uuid.UUID) {
 // record stores the outcome and the ai_procedure_ran activity.
 func (r *procedureRun) record(ctx context.Context, outcome string) error {
 	ctx = context.WithoutCancel(ctx)
-	used := r.used
-	if used == nil {
-		used = []string{}
+	used := r.usedTools()
+	steps := r.steps
+	if steps == nil {
+		steps = []procedureStep{}
 	}
 	return r.s.d.DB.Tx(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `UPDATE ai_procedure_runs SET outcome = $2 WHERE id = $1`, r.runID, outcome); err != nil {
@@ -272,7 +283,7 @@ func (r *procedureRun) record(ctx context.Context, outcome string) error {
 		}
 		_, err := domain.LogActivity(ctx, tx, r.a.WorkspaceID, r.a.TicketID, "ai", nil, "ai_procedure_ran", map[string]any{
 			"procedure_id": r.proc.ID.String(), "name": r.proc.Name, "automation_id": r.a.AutomationID.String(), "automation_name": r.auto,
-			"tools": used, "writes": r.writes, "outcome": outcome})
+			"tools": used, "writes": r.writes, "outcome": outcome, "steps": steps})
 		if db.IsNotFound(err) {
 			return nil // the ticket was deleted meanwhile
 		}
@@ -283,11 +294,23 @@ func (r *procedureRun) record(ctx context.Context, outcome string) error {
 // run is the model loop. It answers the outcome, or an error from the model or the database.
 func (r *procedureRun) run(ctx context.Context, set hd.AISettings) (string, error) {
 	s, a := r.s, r.a
-	specs := r.offer(ctx)
-	system := []Block{{Text: procedureSystem, Cache: true}, {Text: guidance(r.tc.Workspace.Name, set, "", r.tc.language())}}
+	specs, err := r.offer(ctx, set)
+	if err != nil {
+		return "", err
+	}
+	system := []Block{{Text: strings.Replace(procedureSystem, "{{rules}}", r.systemRules(), 1), Cache: true},
+		{Text: guidance(r.tc.Workspace.Name, set, "", r.tc.language())}}
 	user := []string{r.ticketBlock(ctx), r.thread()}
 	if calls := r.calls(ctx); calls != "" {
 		user = append(user, calls)
+	}
+	if len(r.choices.teams)+len(r.choices.members) > 0 || r.proc.Actions.Unassign {
+		user = append(user, r.choices.block(r.proc.Actions.Unassign))
+	}
+	if r.target != nil {
+		if topics := blockedTopics(agentInput{set: set, bot: r.target.bot}); len(topics) > 0 {
+			user = append(user, block("blocked_topics", nil, untrusted(strings.Join(topics, "\n"))))
+		}
 	}
 	user = append(user, procedureInstructionsBlock(r.proc), "Work the ticket by the procedure now.")
 	turns := []ChatTurn{{Role: "user", Text: strings.Join(user, "\n\n")}}
@@ -324,9 +347,10 @@ func (r *procedureRun) run(ctx context.Context, set hd.AISettings) (string, erro
 	return procedureNothing, nil
 }
 
-// offer lists the run's tools: knowledge and wiki reads, notes and ticket updates, and
-// connected tools that are reads or run without asking.
-func (r *procedureRun) offer(ctx context.Context) []ToolSpec {
+// offer lists the run's tools: knowledge and wiki reads, notes and ticket updates, what the
+// procedure's actions allow, and connected tools that are reads or run without asking
+// (and, when the procedure proposes them, those that ask first).
+func (r *procedureRun) offer(ctx context.Context, set hd.AISettings) ([]ToolSpec, error) {
 	r.tools = map[string]procedureTool{}
 	add := func(t procedureTool) { r.tools[t.spec.Name] = t }
 	str := func(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
@@ -349,19 +373,27 @@ func (r *procedureRun) offer(ctx context.Context) []ToolSpec {
 		update.Description, update.Schema = domain.WithoutSeverityWords(update.Description), domain.WithoutSeverity(update.Schema)
 	}
 	add(procedureTool{write: true, spec: update})
+	if err := r.offerActions(ctx, set, add); err != nil {
+		return nil, err
+	}
 	ext, err := r.s.connectedTools().Tools(ctx, r.a.WorkspaceID)
 	if err != nil {
 		r.s.d.Log.Warn("procedure connected tools unavailable", "workspace_id", r.a.WorkspaceID, "err", err)
 	}
 	for _, x := range ext {
-		if !x.ReadOnly && !x.AutoRun {
-			continue // other writes wait for a person's approval, which no one gives here
+		ask := !x.ReadOnly && !x.AutoRun
+		if ask && !r.proc.Actions.AskTools {
+			continue // a write that asks first waits for a person, whom this procedure does not ask
 		}
 		if _, taken := r.tools[x.Name]; taken {
 			continue
 		}
 		x := x
-		add(procedureTool{write: !x.ReadOnly, ext: &x, spec: ToolSpec{Name: x.Name, Description: clip(x.Description, 1000), Schema: cloneSchema(x.Schema)}})
+		desc := clip(x.Description, 1000)
+		if ask {
+			desc += " (Asks first: calling it leaves the call in a note for a teammate, it does not run.)"
+		}
+		add(procedureTool{write: !x.ReadOnly, ext: &x, spec: ToolSpec{Name: x.Name, Description: desc, Schema: cloneSchema(x.Schema)}})
 	}
 	names := make([]string, 0, len(r.tools))
 	for n := range r.tools {
@@ -372,7 +404,7 @@ func (r *procedureRun) offer(ctx context.Context) []ToolSpec {
 	for _, n := range names {
 		out = append(out, r.tools[n].spec)
 	}
-	return out
+	return out, nil
 }
 
 // call runs one tool. A failed tool is an error result; err is a database failure.
@@ -442,6 +474,26 @@ func (r *procedureRun) call(ctx context.Context, name string, in json.RawMessage
 			severity = ""
 		}
 		return r.updateTicket(ctx, text("priority"), severity, args["add_labels"])
+	case toolReply:
+		return r.reply(ctx, text("body"))
+	case toolAssign:
+		return r.assign(ctx, args)
+	case toolStatus:
+		st := text("status")
+		if !slices.Contains(r.proc.Actions.Statuses, st) {
+			r.step(toolStatus, stepRefused, st)
+			return "This procedure may not set that status.", true, nil
+		}
+		return r.changeTicket(ctx, toolStatus, tickets.Patch{Status: &st, Note: text("note")}, text("note"), st)
+	case toolPriority:
+		pr := text("priority")
+		if !slices.Contains(domain.Priorities, pr) {
+			return "Use one of " + strings.Join(domain.Priorities, ", ") + ".", true, nil
+		}
+		return r.changeTicket(ctx, toolPriority, tickets.Patch{Priority: &pr}, "", pr)
+	}
+	if !t.ext.ReadOnly && !t.ext.AutoRun {
+		return r.proposeConnected(ctx, *t.ext, in)
 	}
 	return r.callConnected(ctx, *t.ext, in)
 }
@@ -452,15 +504,11 @@ func (r *procedureRun) addNote(ctx context.Context, body string) (string, bool, 
 	if hd.HTMLToText(html) == "" {
 		return "The note is empty.", true, nil
 	}
-	err := r.s.d.DB.Tx(ctx, func(tx pgx.Tx) error {
-		_, err := domain.AddMessage(ctx, tx, r.s.d.Jobs, domain.NewMessage{WorkspaceID: r.a.WorkspaceID, TicketID: r.a.TicketID, Kind: "note",
-			Direction: "outbound", AuthorType: "system", BodyHTML: html, BodyText: hd.HTMLToText(html), Trigger: "none", AI: true, FromName: "Ollie"})
-		return err
-	})
-	if err != nil {
+	if err := r.s.d.DB.Tx(ctx, func(tx pgx.Tx) error { return r.noteTx(ctx, tx, html) }); err != nil {
 		return "", false, err
 	}
 	r.writes++
+	r.step("add_note", stepDone, "")
 	return "The note was added.", false, nil
 }
 
@@ -476,7 +524,7 @@ func (r *procedureRun) updateTicket(ctx context.Context, priority, severity stri
 		}
 	}
 	wid, tid := r.a.WorkspaceID, r.a.TicketID
-	meta := map[string]any{"via": "procedure", "procedure_id": r.proc.ID.String(), "automation_id": r.a.AutomationID.String()}
+	meta := r.meta()
 	with := func(m map[string]any) map[string]any {
 		for k, v := range meta {
 			m[k] = v
@@ -537,6 +585,7 @@ func (r *procedureRun) updateTicket(ctx context.Context, priority, severity stri
 		return "Nothing changed: priority and severity are only raised, and labels must exist.", false, nil
 	}
 	r.writes++
+	r.step("update_ticket", stepDone, strings.Join(changes, ", "))
 	return "Updated: " + strings.Join(changes, ", ") + ".", false, nil
 }
 
@@ -552,6 +601,13 @@ func (r *procedureRun) callConnected(ctx context.Context, x integrations.Tool, i
 		r.writes++
 	}
 	text, isErr, err := r.s.connectedTools().Call(ctx, r.a.WorkspaceID, x.IntegrationID, x.Remote, in, mode)
+	if !x.ReadOnly {
+		outcome := stepDone
+		if err != nil || isErr {
+			outcome = stepRefused
+		}
+		r.step(x.Name, outcome, firstNonEmpty(x.Integration, x.Provider)+": "+x.Title)
+	}
 	if err != nil {
 		return block("tool_output", []string{"tool", x.Name}, "The tool could not run: "+untrusted(clip(err.Error(), 300))), true, nil
 	}
@@ -597,6 +653,9 @@ func (r *procedureRun) ticketBlock(ctx context.Context) string {
 			names = append(names, g.Name)
 		}
 		lines = append(lines, "labels: "+attr(strings.Join(names, ", ")))
+	}
+	if t.Assignee != nil {
+		lines = append(lines, "assignee: "+attr(t.Assignee.Name))
 	}
 	if t.TeamID != nil {
 		var team string

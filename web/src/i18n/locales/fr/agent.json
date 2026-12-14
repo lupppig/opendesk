@@ -582,6 +582,26 @@
       "botsHint": "Seulement les conversations auxquelles ces bots répondent. Laissez vide pour tous les bots.",
       "enabled": "Activée",
       "create": "Créer la procédure"
+    },
+    "run": {
+      "title": "Lors d’une exécution par une automatisation",
+      "hint": "Ce qu’Ollie peut aussi faire quand une automatisation exécute cette procédure. Les notes, la hausse de priorité et les outils qui s’exécutent sans demander sont toujours permis. Chaque changement apparaît sur le ticket comme venant d’Ollie.",
+      "reply": "Répondre au client",
+      "replyHint": "Une fois par exécution, en tant que bot de la boîte ou du widget. Là où Ollie ne fait que rédiger, la réponse attend comme suggestion.",
+      "assign": "Attribuer",
+      "assignHint": "Seulement aux équipes et personnes choisies.",
+      "teams": "Équipes",
+      "people": "Personnes",
+      "noTeams": "Aucune équipe",
+      "noPeople": "Personne",
+      "unassign": "Peut retirer l’attribution",
+      "status": "Changer le statut",
+      "statusHint": "Seulement vers les statuts choisis.",
+      "noStatuses": "Aucun statut",
+      "priority": "Changer la priorité",
+      "priorityHint": "À la hausse ou à la baisse.",
+      "askTools": "Proposer les outils qui demandent d’abord",
+      "askToolsHint": "L’outil ne s’exécute pas. Son appel attend dans une note qu’un coéquipier le lance."
     }
   }
 }

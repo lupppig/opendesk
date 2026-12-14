@@ -575,6 +575,26 @@
       "botsHint": "Nur Unterhaltungen, die diese Bots beantworten. Leer lassen für jeden Bot.",
       "enabled": "An",
       "create": "Ablauf erstellen"
+    },
+    "run": {
+      "title": "Bei einem Automationslauf",
+      "hint": "Was Ollie zusätzlich tun darf, wenn eine Automation diese Prozedur ausführt. Notizen, das Erhöhen der Priorität und Tools, die ohne Nachfrage laufen, sind immer erlaubt. Jede Änderung erscheint am Ticket als Ollies.",
+      "reply": "Dem Kunden antworten",
+      "replyHint": "Einmal pro Lauf, als Bot des Postfachs oder Widgets. Wo Ollie nur Entwürfe schreibt, wartet die Antwort als Vorschlag.",
+      "assign": "Zuweisen",
+      "assignHint": "Nur an die Teams und Personen, die Sie wählen.",
+      "teams": "Teams",
+      "people": "Personen",
+      "noTeams": "Keine Teams",
+      "noPeople": "Niemand",
+      "unassign": "Darf die Zuweisung entfernen",
+      "status": "Status setzen",
+      "statusHint": "Nur auf die Status, die Sie wählen.",
+      "noStatuses": "Keine Status",
+      "priority": "Priorität setzen",
+      "priorityHint": "Nach oben oder unten.",
+      "askTools": "Tools vorschlagen, die zuerst fragen",
+      "askToolsHint": "Das Tool läuft nicht. Sein Aufruf wartet in einer Notiz auf ein Teammitglied."
     }
   }
 }

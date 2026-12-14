@@ -582,6 +582,26 @@
       "botsHint": "Solo las conversaciones que responden estos bots. Déjalo vacío para todos los bots.",
       "enabled": "Activado",
       "create": "Crear procedimiento"
+    },
+    "run": {
+      "title": "En una ejecución de automatización",
+      "hint": "Lo que Ollie también puede hacer cuando una automatización ejecuta este procedimiento. Las notas, subir la prioridad y las herramientas que funcionan sin preguntar siempre están permitidas. Cada cambio aparece en el ticket como de Ollie.",
+      "reply": "Responder al cliente",
+      "replyHint": "Una vez por ejecución, como el bot del buzón o del widget. Donde Ollie solo redacta, la respuesta queda como sugerencia.",
+      "assign": "Asignar",
+      "assignHint": "Solo a los equipos y personas que elijas.",
+      "teams": "Equipos",
+      "people": "Personas",
+      "noTeams": "Ningún equipo",
+      "noPeople": "Nadie",
+      "unassign": "Puede quitar la asignación",
+      "status": "Cambiar estado",
+      "statusHint": "Solo a los estados que elijas.",
+      "noStatuses": "Ningún estado",
+      "priority": "Cambiar prioridad",
+      "priorityHint": "Hacia arriba o hacia abajo.",
+      "askTools": "Proponer herramientas que preguntan primero",
+      "askToolsHint": "La herramienta no se ejecuta. Su llamada espera en una nota a un compañero."
     }
   }
 }

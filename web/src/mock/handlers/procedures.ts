@@ -2,7 +2,8 @@
 // the server's limits, and the procedure a playground or test answer follows,
 // picked by matching the visitor's words against each procedure's "when" line.
 
-import type { Procedure, ProcedureChannel, ProcedureRef } from "@/lib/api/types";
+import type { Procedure, ProcedureActions, ProcedureChannel, ProcedureRef, TicketStatus } from "@/lib/api/types";
+import { NO_ACTIONS, orderedStatuses } from "@/lib/procedures";
 import { db, userRef, type WsData } from "../db";
 import { botsOf } from "../bots";
 import { publish } from "../gateway";
@@ -22,13 +23,13 @@ const lists = new WeakMap<WsData, Procedure[]>();
 export function proceduresOf(ws: WsData): Procedure[] {
   let l = lists.get(ws);
   if (!l) {
-    l = ws === db.workspaces[0] ? seed() : [];
+    l = ws === db.workspaces[0] ? seed(ws) : [];
     lists.set(ws, l);
   }
   return l;
 }
 
-function seed(): Procedure[] {
+function seed(ws: WsData): Procedure[] {
   const by = userRef(db.meId);
   const make = (name: string, when: string, instructions: string, days: number, extra: Partial<Procedure> = {}): Procedure => ({
     id: uuid(),
@@ -38,6 +39,7 @@ function seed(): Procedure[] {
     enabled: true,
     channels: ["chat", "email"],
     bot_ids: [],
+    actions: NO_ACTIONS,
     created_at: ago(days * DAY),
     updated_at: ago(days * DAY),
     updated_by: by,
@@ -64,8 +66,23 @@ function seed(): Procedure[] {
       30,
       { enabled: false },
     ),
+    make(
+      DOUBLE_CHARGE,
+      "A customer says they or their readers were charged twice",
+      "1. Raise the priority to high.\n2. Move the ticket to Billing.\n3. Reply: thank them, say what was charged twice as they describe it, and that Billing answers within one business day. Promise no refund.\n4. Set the ticket to pending.",
+      3,
+      {
+        id: DOUBLE_CHARGE_ID,
+        channels: [],
+        actions: { ...NO_ACTIONS, reply: true, assign_team_ids: ws.teams.filter((x) => x.name === "Billing").map((x) => x.id), statuses: ["pending"], priority: true },
+      },
+    ),
   ];
 }
+
+/** The seeded automation-only procedure, which the demo shows a run of (seed.ts). */
+export const DOUBLE_CHARGE = "Double charges";
+export const DOUBLE_CHARGE_ID = uuid();
 
 // ─── Validation ────────────────────────────────────────────────────────────
 
@@ -99,6 +116,28 @@ function cleanBots(ws: WsData, v: unknown): string[] {
   const known = new Set(botsOf(ws).map((b) => b.id));
   if (ids.some((id) => !known.has(id))) throw invalid("bot_ids must be bots of this workspace");
   return ids;
+}
+
+const STATUSES: TicketStatus[] = ["open", "pending", "on_hold", "solved", "closed"];
+
+function cleanActions(ws: WsData, v: unknown): ProcedureActions {
+  if (!isRecord(v)) throw invalid("actions must be an object");
+  const ids = (x: unknown, known: Set<string>, what: string) => {
+    if (x === undefined) return [];
+    if (!Array.isArray(x) || x.some((i) => typeof i !== "string" || !known.has(i))) throw invalid(what);
+    return [...new Set(x as string[])];
+  };
+  const statuses = v.statuses === undefined ? [] : v.statuses;
+  if (!Array.isArray(statuses) || statuses.some((x) => !STATUSES.includes(x as TicketStatus))) throw invalid("actions.statuses must be ticket statuses: open, pending, on_hold, solved, closed");
+  return {
+    reply: v.reply === true,
+    assign_team_ids: ids(v.assign_team_ids, new Set(ws.teams.map((x) => x.id)), "actions.assign_team_ids must be teams of this workspace"),
+    assign_user_ids: ids(v.assign_user_ids, new Set(ws.members.filter((m) => m.role !== "viewer").map((m) => m.user_id)), "actions.assign_user_ids must be members of this workspace who work tickets"),
+    unassign: v.unassign === true,
+    statuses: orderedStatuses(statuses as TicketStatus[]),
+    priority: v.priority === true,
+    ask_tools: v.ask_tools === true,
+  };
 }
 
 function audit(ws: WsData, action: string, p: Procedure, data: Record<string, unknown> = {}) {
@@ -174,6 +213,7 @@ export function registerProcedures() {
       enabled: b.enabled === undefined ? true : b.enabled === true,
       channels: b.channels === undefined ? ["chat", "email"] : cleanChannels(b.channels),
       bot_ids: b.bot_ids === undefined ? [] : cleanBots(ctx.ws, b.bot_ids),
+      actions: b.actions === undefined ? NO_ACTIONS : cleanActions(ctx.ws, b.actions),
       created_at: now,
       updated_at: now,
       updated_by: userRef(db.meId),
@@ -200,7 +240,8 @@ export function registerProcedures() {
     }
     if ("channels" in b) next.channels = cleanChannels(b.channels);
     if ("bot_ids" in b) next.bot_ids = cleanBots(ctx.ws, b.bot_ids);
-    const changes = (["name", "when", "instructions", "enabled", "channels", "bot_ids"] as const).filter((k) => JSON.stringify(next[k]) !== JSON.stringify(p[k]));
+    if ("actions" in b) next.actions = cleanActions(ctx.ws, b.actions);
+    const changes = (["name", "when", "instructions", "enabled", "channels", "bot_ids", "actions"] as const).filter((k) => JSON.stringify(next[k]) !== JSON.stringify(p[k]));
     if (!changes.length) return p;
     Object.assign(p, next, { updated_at: nowIso(), updated_by: userRef(db.meId) });
     audit(ctx.ws, "ai.procedure_updated", p, { changes });

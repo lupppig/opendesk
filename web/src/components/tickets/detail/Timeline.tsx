@@ -20,6 +20,7 @@ import { isSeverity, pct } from "@/lib/decisions";
 import { MessageItem, type ThreadActions } from "./MessageItem";
 import { LiveAgentReply } from "./AgentReply";
 import { WhyPopover } from "./WhyPopover";
+import { ProcedureLog } from "./ProcedureLog";
 import { CallEntry } from "./CallEntry";
 import { latestMessageFloor, stickToBottom, type Stick } from "./stickToBottom";
 import { BotFace } from "@/components/bots/BotFace";
@@ -392,6 +393,10 @@ function ActivityLine({ a }: { a: Activity }) {
       {a.type === "ai_skipped" && <SkippedWhy data={a.data} ollie={ollie} />}
       {ai && <DecisionMeta a={a} ollie={ollie} />}
       {a.type === "ai_handoff" && <HandoffWhy data={a.data} ollie={ollie} />}
+      {a.type === "ai_procedure_ran" && <ProcedureLog data={a.data} />}
+      {a.type !== "ai_procedure_ran" && a.data.via === "procedure" && typeof a.data.procedure_name === "string" && (
+        <span className="min-w-0 shrink truncate text-[11px] text-fg-4">{t("activity.viaProcedure", { name: a.data.procedure_name })}</span>
+      )}
       <span className="flex-1" />
       <Tooltip content={fullDate(a.created_at)}>
         <time dateTime={a.created_at} className="mono shrink-0 text-[10.5px] text-fg-4">

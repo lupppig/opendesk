@@ -589,6 +589,26 @@
       "botsHint": "Pouze konverzace, na které odpovídají tito boti. Pro všechny boty ponechte prázdné.",
       "enabled": "Zapnuto",
       "create": "Vytvořit postup"
+    },
+    "run": {
+      "title": "Při spuštění automatizací",
+      "hint": "Co dalšího smí Ollie udělat, když tento postup spustí automatizace. Poznámky, zvýšení priority a nástroje, které běží bez ptaní, jsou povolené vždy. Každá změna se na tiketu zobrazí jako změna od Ollie.",
+      "reply": "Odpovědět zákazníkovi",
+      "replyHint": "Jednou za spuštění, jako bot schránky nebo widgetu. Kde Ollie jen navrhuje, odpověď čeká jako návrh.",
+      "assign": "Přiřadit",
+      "assignHint": "Jen týmům a lidem, které vyberete.",
+      "teams": "Týmy",
+      "people": "Lidé",
+      "noTeams": "Žádné týmy",
+      "noPeople": "Nikdo",
+      "unassign": "Smí zrušit přiřazení",
+      "status": "Nastavit stav",
+      "statusHint": "Jen na stavy, které vyberete.",
+      "noStatuses": "Žádné stavy",
+      "priority": "Nastavit prioritu",
+      "priorityHint": "Nahoru i dolů.",
+      "askTools": "Navrhovat nástroje, které se nejdřív ptají",
+      "askToolsHint": "Nástroj se nespustí. Jeho volání čeká v poznámce na kolegu."
     }
   }
 }

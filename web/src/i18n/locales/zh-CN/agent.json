@@ -568,6 +568,26 @@
       "botsHint": "仅限这些机器人回复的会话。留空则适用于所有机器人。",
       "enabled": "开启",
       "create": "创建流程"
+    },
+    "run": {
+      "title": "在自动化运行时",
+      "hint": "当自动化运行此流程时，Ollie 还可以做什么。备注、提高优先级以及无需询问即可运行的工具始终允许。每项更改都会以 Ollie 的名义显示在工单上。",
+      "reply": "回复客户",
+      "replyHint": "每次运行一次，以邮箱或小组件的机器人身份。在 Ollie 只能起草的地方，回复会作为建议回复等待。",
+      "assign": "分配",
+      "assignHint": "仅限你选择的团队和成员。",
+      "teams": "团队",
+      "people": "成员",
+      "noTeams": "无团队",
+      "noPeople": "无成员",
+      "unassign": "可取消分配",
+      "status": "设置状态",
+      "statusHint": "仅限你选择的状态。",
+      "noStatuses": "无状态",
+      "priority": "设置优先级",
+      "priorityHint": "可升可降。",
+      "askTools": "提议需先询问的工具",
+      "askToolsHint": "工具不会运行。其调用会在备注中等待同事处理。"
     }
   }
 }

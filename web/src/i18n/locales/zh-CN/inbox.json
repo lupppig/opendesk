@@ -528,6 +528,7 @@
     "procedureRan": "<b>{{who}}</b> 运行了<b>{{name}}</b>",
     "procedureNothing": "<b>{{who}}</b> 运行了<b>{{name}}</b>：无需处理",
     "procedureFailed": "<b>{{who}}</b> 未能完成<b>{{name}}</b>",
+    "viaProcedure": "通过 {{name}}",
     "aiSuggested": "<b>{{who}}</b> 建议了一条回复",
     "aiSuggestedSent": "<b>{{who}}</b> 发送了 {{ollie}} 建议的回复",
     "handoffCustomer": "客户要求人工服务",
@@ -1223,5 +1224,22 @@
   "wiki": {
     "title": "Wiki",
     "untitled": "无标题"
+  },
+  "procedureLog": {
+    "open_other": "{{count}} 项更改",
+    "title": "{{name}} 做了什么",
+    "reply_to_customer": "回复了客户",
+    "replyDrafted": "写了一条建议回复",
+    "assign_ticket": "已分配：{{detail}}",
+    "set_status": "将状态设为{{detail}}",
+    "set_priority": "将优先级设为{{detail}}",
+    "add_note": "留下了一条内部备注",
+    "update_ticket": "更新了{{detail}}",
+    "tool": "使用了{{detail}}",
+    "outcome": {
+      "drafted": "等待同事处理",
+      "asked": "需先确认，留给同事",
+      "refused": "未执行"
+    }
   }
 }

@@ -612,22 +612,37 @@ interface Procedure {
   enabled: boolean              // default true
   channels: ("chat" | "email")[] // where the agent may pick it by its `when`, default both; [] = only when an automation runs it
   bot_ids: string[]             // [] = every bot (default); else only conversations answered as one of these bots (contracts/bots.md)
+  actions: ProcedureActions     // what a run (contracts/ai.md "Ollie runs a procedure") may do besides notes, raising priority and connected tools
   created_at: string; updated_at: string
   updated_by: UserRef | null
+}
+
+// Each off by default.
+interface ProcedureActions {
+  reply: boolean                // reply to the customer, once per run
+  assign_team_ids: string[]     // teams a run may move the ticket to (≤ 50)
+  assign_user_ids: string[]     // members who work tickets (not viewers) a run may assign it to (≤ 100)
+  unassign: boolean             // take the assignee off
+  statuses: ("open" | "pending" | "on_hold" | "solved" | "closed")[] // statuses a run may set, once each, in the order of the statuses
+  priority: boolean             // set the priority, higher or lower
+  ask_tools: boolean            // propose connected tools set to ask first (never run)
 }
 ```
 
 | method | path | body → response |
 | --- | --- | --- |
 | GET | `/v1/ai/procedures` | → `{data: Procedure[]}` (oldest first) |
-| POST | `/v1/ai/procedures` | `{name, when, instructions, enabled?, channels?, bot_ids?}` → `201 Procedure` |
+| POST | `/v1/ai/procedures` | `{name, when, instructions, enabled?, channels?, bot_ids?, actions?}` → `201 Procedure` |
 | GET | `/v1/ai/procedures/{id}` | → `Procedure` |
 | PATCH | `/v1/ai/procedures/{id}` | any of the POST fields → `Procedure` |
 | DELETE | `/v1/ai/procedures/{id}` | → `204` |
 
 - Admin only, reads included (`settings:read` / `settings:write` for API keys); the routes work while
   AI is off. At most 50 per workspace (`422 limit_reached`). `bot_ids` must be bots of the workspace
-  (`422`); a bot a procedure names cannot be deleted (`409 bot_in_use`, contracts/bots.md).
+  (`422`); a bot a procedure names cannot be deleted (`409 bot_in_use`, contracts/bots.md). `actions` in a
+  request replaces every action, absent members off; its teams must be the workspace's, its members
+  members who work tickets, its statuses ticket statuses (`422`). A team or member removed later is
+  left out of what a run may pick.
 - Audit `ai.procedure_created`, `ai.procedure_updated` (`{name, changes: [keys]}`), `ai.procedure_deleted`,
   with the name, never the instructions. Events `ai_procedure.created` / `.updated` (`{procedure}`) and
   `.deleted` (`{procedure_id}`) go to admins (`events.Event.Admins`).
@@ -635,8 +650,9 @@ interface Procedure {
   results record the ones it read.
 - An automation's `run_procedure` action has Ollie run a procedure on a ticket for the team, whatever its
   `channels` (`[]` makes a procedure for automations only): its own prompt and tools, internal notes,
-  ticket updates and connected tools set to run without asking, never a reply (`contracts/ai.md`
-  "Automations").
+  ticket updates and connected tools set to run without asking, and what its `actions` allow: a reply,
+  assigning, a status, the priority, proposing tools that ask first (`contracts/ai.md` "Ollie runs a
+  procedure"). The agent in a chat or an email reads the instructions only; `actions` apply to runs.
 
 ## Working on a ticket
 

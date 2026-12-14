@@ -150,7 +150,8 @@ Tools turned off in settings are neither offered nor run. `disabled_tools`, `ask
   it is written.
 - A procedure an automation runs (`contracts/ai.md` "Automations") calls reads, and writes on
   `auto_tools` only (`CallAuto`); a create-style write's link on the provider's hosts is linked to its
-  ticket the same way, `actor_type: "ai"` with no user.
+  ticket the same way, `actor_type: "ai"` with no user. A procedure with `ask_tools` is also offered the
+  writes that ask first, and never runs them: the call becomes Ollie's internal note for a teammate.
 
 ## Events
 

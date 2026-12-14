@@ -46,6 +46,7 @@ import {
 } from "./content";
 import { contactRef, db, defaultRouting, userRef, type WsData } from "./db";
 import { seedPhone } from "./phone";
+import { DOUBLE_CHARGE, DOUBLE_CHARGE_ID } from "./handlers/procedures";
 import { seedWhatsApp } from "./whatsapp";
 import { brandLogo, logoMark, portrait } from "./avatars";
 import { teammatePresence, type Meta } from "./gateway";
@@ -1537,7 +1538,55 @@ function seedMargin(): WsData {
   seedMarginFields(ws, { maya: uid("maya"), jonas: uid("jonas"), lea: uid("lea"), priya: uid("priya") });
   seedPhone(ws, userRef(uid("jonas"))!);
   seedWhatsApp(ws, userRef(uid("jonas"))!);
+  seedProcedureRun(ws);
   return ws;
+}
+
+/** An automation ran the double-charge procedure on a new ticket: Ollie raised the priority, replied and set it to pending. */
+function seedProcedureRun(ws: WsData) {
+  const t = ws.tickets.find((x) => x.subject === "Refund for a paid subscriber");
+  const p = { id: DOUBLE_CHARGE_ID, name: DOUBLE_CHARGE };
+  if (!t) return;
+  const at = (n: number) => iso(Date.parse(t.created_at) + n * 1000);
+  const via = { via: "procedure", procedure_id: p.id, procedure_name: p.name, automation_id: uuid() };
+  const ai = (type: string, data: Record<string, unknown>, n: number) => {
+    addActivity(ws, t, type, data, null, at(n), false).actor = { type: "ai", user: null };
+  };
+  ai("priority_changed", { from: t.priority, to: "high", ...via }, 20);
+  t.priority = "high";
+  const reply = addMessage(
+    ws,
+    t,
+    {
+      kind: "reply",
+      direction: "outbound",
+      html: "<p>Hi, thanks for letting us know. We see one of your readers was charged twice for an annual subscription. Our billing team will look at both charges and get back to you within one business day.</p>",
+      bot: "Ollie",
+      at: at(24),
+    },
+    { publish: false },
+  );
+  ai("ai_answered", { message_id: reply.id, sources: [], tools: ["set_priority"], procedures: [{ id: p.id, name: p.name }], channel: "email", ...via }, 24);
+  ai("status_changed", { from: t.status, to: "pending", ...via }, 26);
+  t.status = "pending";
+  ai(
+    "ai_procedure_ran",
+    {
+      procedure_id: p.id,
+      name: p.name,
+      automation_id: via.automation_id,
+      automation_name: "Billing on new tickets",
+      tools: ["set_priority", "reply_to_customer", "set_status"],
+      writes: 3,
+      outcome: "done",
+      steps: [
+        { tool: "set_priority", outcome: "done", detail: "high" },
+        { tool: "reply_to_customer", outcome: "done" },
+        { tool: "set_status", outcome: "done", detail: "pending" },
+      ],
+    },
+    27,
+  );
 }
 
 const byNumber = (ws: WsData, n: number) => ws.tickets.find((t) => t.number === n);

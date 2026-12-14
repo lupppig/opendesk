@@ -1,10 +1,10 @@
 // The procedure editor (contracts/agent.md "Procedures"): name, "Use this
-// when", markdown instructions, channels and bots, and a one-time copy of a
-// wiki page's text into the instructions.
+// when", markdown instructions, channels and bots, what a run may do, and a
+// one-time copy of a wiki page's text into the instructions.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot as BotIcon, ChevronDown, NotebookText } from "lucide-react";
-import { useState } from "react";
+import { Bot as BotIcon, ChevronDown, CircleDot, NotebookText, UserRound, Users } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/dialog";
@@ -14,9 +14,10 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import { Counter } from "@/components/agent/bits";
 import { api } from "@/lib/api/endpoints";
-import type { Procedure, ProcedureBody, ProcedureChannel } from "@/lib/api/types";
+import type { Procedure, ProcedureActions, ProcedureBody, ProcedureChannel, TicketStatus } from "@/lib/api/types";
 import { htmlToMarkdown } from "@/lib/markdown";
-import { PROCEDURE_INSTRUCTIONS_MAX, PROCEDURE_NAME_MAX, PROCEDURE_WHEN_MAX, procedureProblems } from "@/lib/procedures";
+import { NO_ACTIONS, orderedStatuses, PROCEDURE_INSTRUCTIONS_MAX, PROCEDURE_NAME_MAX, PROCEDURE_WHEN_MAX, procedureProblems } from "@/lib/procedures";
+import { useDisplay } from "@/components/tickets/fields";
 import { q, qk, upsertInList } from "@/lib/queries";
 import { cn } from "@/lib/cn";
 
@@ -46,13 +47,14 @@ function EditorForm({ procedure, onClose }: { procedure: Procedure | null; onClo
   const [channels, setChannels] = useState<ProcedureChannel[]>(procedure?.channels ?? CHANNELS);
   const [botIds, setBotIds] = useState<string[]>(procedure?.bot_ids ?? []);
   const [enabled, setEnabled] = useState(procedure?.enabled ?? true);
+  const [actions, setActions] = useState<ProcedureActions>(procedure?.actions ?? NO_ACTIONS);
   const [tried, setTried] = useState(false);
   const problems = procedureProblems({ name, when, instructions });
   const valid = Object.keys(problems).length === 0;
 
   const save = useMutation({
     mutationFn: () => {
-      const body: ProcedureBody = { name: name.trim(), when: when.trim(), instructions: instructions.trim(), enabled, channels, bot_ids: botIds };
+      const body: ProcedureBody = { name: name.trim(), when: when.trim(), instructions: instructions.trim(), enabled, channels, bot_ids: botIds, actions };
       return procedure ? api.ai.procedures.update(procedure.id, body) : api.ai.procedures.create(body);
     },
     onSuccess: (p) => {
@@ -123,6 +125,8 @@ function EditorForm({ procedure, onClose }: { procedure: Procedure | null; onClo
           <BotsPicker values={botIds} onChange={setBotIds} />
         </section>
 
+        <RunActions value={actions} onChange={setActions} />
+
         <label className="flex items-center justify-between gap-3 rounded-lg border border-line bg-sunken/60 px-3.5 py-2.5">
           <span className="text-[12.5px] font-medium text-fg">{t("procedures.editor.enabled")}</span>
           <Switch checked={enabled} onCheckedChange={setEnabled} aria-label={t("procedures.editor.enabled")} />
@@ -142,7 +146,12 @@ function BotsPicker({ values, onChange }: { values: string[]; onChange: (v: stri
   const { t } = useTranslation("agent");
   const { data: bots } = useQuery(q.bots());
   const items: PickerItem[] = (bots ?? []).map((b) => ({ value: b.id, label: b.name }));
-  const names = values.map((id) => bots?.find((b) => b.id === id)?.name).filter(Boolean);
+  return <MultiPicker values={values} onChange={onChange} items={items} icon={<BotIcon />} empty={t("procedures.everyBot")} label={t("procedures.editor.bots")} />;
+}
+
+/** A multi-select behind a field-like button that lists the chosen labels. */
+function MultiPicker({ values, onChange, items, icon, empty, label }: { values: string[]; onChange: (v: string[]) => void; items: PickerItem[]; icon: ReactNode; empty: string; label: string }) {
+  const names = values.map((id) => items.find((i) => i.value === id)?.label).filter(Boolean);
   return (
     <Picker
       multi
@@ -153,14 +162,79 @@ function BotsPicker({ values, onChange }: { values: string[]; onChange: (v: stri
       trigger={
         <button
           type="button"
-          className="flex h-8 w-full max-w-[360px] items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-left text-[12.5px] text-fg transition-colors hover:bg-hover"
+          aria-label={label}
+          className="flex h-8 w-full max-w-[360px] items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-left text-[12.5px] text-fg transition-colors hover:bg-hover [&>svg:first-child]:size-3.5 [&>svg:first-child]:shrink-0 [&>svg:first-child]:text-fg-3"
         >
-          <BotIcon className="size-3.5 shrink-0 text-fg-3" />
-          <span className={cn("min-w-0 flex-1 truncate", !names.length && "text-fg-3")}>{names.length ? names.join(", ") : t("procedures.everyBot")}</span>
+          {icon}
+          <span className={cn("min-w-0 flex-1 truncate", !names.length && "text-fg-3")}>{names.length ? names.join(", ") : empty}</span>
           <ChevronDown className="size-3.5 shrink-0 text-fg-4" />
         </button>
       }
     />
+  );
+}
+
+/** What a run may do when an automation runs the procedure, each off until chosen. */
+function RunActions({ value, onChange }: { value: ProcedureActions; onChange: (v: ProcedureActions) => void }) {
+  const { t } = useTranslation("agent");
+  const display = useDisplay();
+  const { data: teams } = useQuery(q.teams());
+  const { data: members } = useQuery(q.members());
+  const set = <K extends keyof ProcedureActions>(k: K, v: ProcedureActions[K]) => onChange({ ...value, [k]: v });
+  const teamItems: PickerItem[] = (teams ?? []).map((x) => ({ value: x.id, label: x.name }));
+  const memberItems: PickerItem[] = (members ?? []).filter((m) => m.role !== "viewer").map((m) => ({ value: m.user.id, label: m.user.name }));
+  const statusItems: PickerItem[] = display.statuses().map((s) => ({ value: s, label: display.status(s) }));
+
+  return (
+    <section className="flex flex-col gap-2">
+      <div>
+        <h3 className="text-[12.5px] font-medium text-fg">{t("procedures.run.title")}</h3>
+        <p className="text-[12px] text-fg-3">{t("procedures.run.hint")}</p>
+      </div>
+      <div className="divide-y divide-line rounded-lg border border-line">
+        <ActionRow label={t("procedures.run.reply")} hint={t("procedures.run.replyHint")}>
+          <Switch checked={value.reply} onCheckedChange={(v) => set("reply", v)} aria-label={t("procedures.run.reply")} />
+        </ActionRow>
+        <ActionRow label={t("procedures.run.assign")} hint={t("procedures.run.assignHint")}>
+          <div className="flex w-full flex-col gap-2">
+            <MultiPicker values={value.assign_team_ids} onChange={(v) => set("assign_team_ids", v)} items={teamItems} icon={<Users />} empty={t("procedures.run.noTeams")} label={t("procedures.run.teams")} />
+            <MultiPicker values={value.assign_user_ids} onChange={(v) => set("assign_user_ids", v)} items={memberItems} icon={<UserRound />} empty={t("procedures.run.noPeople")} label={t("procedures.run.people")} />
+            <label className="flex items-center gap-2 text-[12.5px] text-fg">
+              <Switch checked={value.unassign} onCheckedChange={(v) => set("unassign", v)} aria-label={t("procedures.run.unassign")} />
+              {t("procedures.run.unassign")}
+            </label>
+          </div>
+        </ActionRow>
+        <ActionRow label={t("procedures.run.status")} hint={t("procedures.run.statusHint")}>
+          <MultiPicker
+            values={value.statuses}
+            onChange={(v) => set("statuses", orderedStatuses(v as TicketStatus[]))}
+            items={statusItems}
+            icon={<CircleDot />}
+            empty={t("procedures.run.noStatuses")}
+            label={t("procedures.run.status")}
+          />
+        </ActionRow>
+        <ActionRow label={t("procedures.run.priority")} hint={t("procedures.run.priorityHint")}>
+          <Switch checked={value.priority} onCheckedChange={(v) => set("priority", v)} aria-label={t("procedures.run.priority")} />
+        </ActionRow>
+        <ActionRow label={t("procedures.run.askTools")} hint={t("procedures.run.askToolsHint")}>
+          <Switch checked={value.ask_tools} onCheckedChange={(v) => set("ask_tools", v)} aria-label={t("procedures.run.askTools")} />
+        </ActionRow>
+      </div>
+    </section>
+  );
+}
+
+function ActionRow({ label, hint, children }: { label: string; hint: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2 px-3.5 py-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+      <div className="min-w-0 sm:max-w-[260px]">
+        <div className="text-[12.5px] font-medium text-fg">{label}</div>
+        <p className="text-[12px] text-fg-3">{hint}</p>
+      </div>
+      <div className="flex shrink-0 sm:w-[240px] sm:justify-end">{children}</div>
+    </div>
   );
 }
 
